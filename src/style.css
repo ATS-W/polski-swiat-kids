@@ -85,3 +85,13 @@
 .word-quiz-choice .illustration{font-size:42px}
 @media(max-width:700px){.dictionary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dictionary-card{gap:8px;padding:10px}.dictionary-art{flex-basis:46px;height:46px}.dictionary-art .illustration{font-size:30px}.dictionary-copy b{font-size:16px}.word-speak{width:32px;height:32px}.word-quiz-panel{padding:16px}.word-quiz-choices{gap:8px}.word-quiz-choice{padding:10px 5px}.word-quiz-choice .illustration{font-size:34px}}
 @media(max-width:390px){.dictionary-grid{grid-template-columns:1fr}}
+
+.lesson-learn-copy{display:flex;flex-direction:column;align-items:center;gap:6px;margin:12px auto 18px;text-align:center}
+.lesson-learn-copy b{font-size:clamp(28px,5vw,42px);letter-spacing:.02em}
+.lesson-learn-copy span{font-size:18px;color:var(--muted,#777184)}
+.lesson-learn-copy p{margin:4px 0;color:var(--muted,#777184)}
+.lesson-next{min-width:180px;margin:8px auto 0}
+.lesson-picture-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.picture-option{display:grid;place-items:center;min-height:110px}
+.picture-option .illustration{font-size:clamp(42px,8vw,66px)}
+@media(max-width:600px){.picture-option{min-height:88px;padding:8px}.picture-option .illustration{font-size:44px}}
