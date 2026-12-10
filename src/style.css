@@ -109,3 +109,23 @@
 @keyframes guidePop{0%{transform:scale(.94);opacity:.65}65%{transform:scale(1.025)}100%{transform:scale(1);opacity:1}}
 @media(max-width:600px){.lesson-guide{gap:9px;min-height:62px;margin:8px auto 2px}.lesson-guide-dragon{flex-basis:54px;height:54px;border-radius:18px}.lesson-guide-dragon .illustration{font-size:36px}.lesson-guide-bubble{padding:10px 12px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.lesson-guide-dragon{animation:none}.lesson-stage.answer-pop .lesson-guide-bubble{animation:none}}
+
+/* Course stars and celebratory lesson finish */
+.course-stats{align-items:center}
+.course-stats span{font-size:13px}
+.path-stars{color:#e8a43e!important;font-size:13px!important;letter-spacing:2px;font-weight:1000}
+.path-row:nth-child(odd){padding-left:clamp(0px,2.4vw,18px)}
+.path-row:nth-child(even){padding-right:clamp(0px,2.4vw,18px)}
+.path-lesson.done{position:relative}
+.path-lesson.done:after{content:"★";position:absolute;right:-5px;top:-7px;width:23px;height:23px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#fff0bd;color:#c58b28;font-size:13px;box-shadow:0 2px 5px #6b522522}
+.lesson-finish{overflow:hidden;position:relative}
+.earned-stars{display:flex;justify-content:center;gap:12px;margin:12px auto 8px}
+.earned-stars span{display:grid;place-items:center;width:54px;height:54px;border-radius:18px;background:#fff3c9;color:#e8a43e;font-size:36px;text-shadow:0 2px 0 #f6d98b;box-shadow:0 5px 0 #f2dfaa;animation:starEarn .55s cubic-bezier(.2,.8,.2,1) both}
+.earned-stars span:nth-child(2){animation-delay:.12s}
+.earned-stars span:nth-child(3){animation-delay:.24s}
+.star-celebration{color:#bd8730!important;font-weight:900!important}
+.finish-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.finish-actions .primary,.finish-actions .secondary{min-width:180px;margin:0}
+@keyframes starEarn{0%{opacity:0;transform:translateY(18px) scale(.5) rotate(-18deg)}70%{transform:translateY(-5px) scale(1.12) rotate(7deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+@media(max-width:600px){.path-row:nth-child(odd){padding-left:5px}.path-row:nth-child(even){padding-right:5px}.earned-stars span{width:48px;height:48px;font-size:32px}.finish-actions{flex-direction:column}.finish-actions .primary,.finish-actions .secondary{width:100%}}
+@media(prefers-reduced-motion:reduce){.earned-stars span{animation:none}}
