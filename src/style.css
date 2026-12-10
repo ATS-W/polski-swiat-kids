@@ -95,3 +95,17 @@
 .picture-option{display:grid;place-items:center;min-height:110px}
 .picture-option .illustration{font-size:clamp(42px,8vw,66px)}
 @media(max-width:600px){.picture-option{min-height:88px;padding:8px}.picture-option .illustration{font-size:44px}}
+
+/* Leo's in-lesson coaching and friendly answer feedback */
+.lesson-guide{display:flex;align-items:center;justify-content:center;gap:12px;max-width:520px;margin:12px auto 4px;min-height:74px}
+.lesson-guide-dragon{display:grid;place-items:center;flex:0 0 64px;height:64px;border-radius:22px;background:#fff2df;box-shadow:0 5px 0 #f4dfc5;animation:leoBob 2.4s ease-in-out infinite}
+.lesson-guide-dragon .illustration{font-size:43px}
+.lesson-guide-bubble{position:relative;flex:1;padding:13px 17px;border-radius:18px;background:#eff8f2;color:#3d765d;font-size:14px;font-weight:850;line-height:1.45;text-align:left;box-shadow:0 4px 12px #33466b0a}
+.lesson-guide-bubble:before{content:"";position:absolute;left:-8px;top:23px;border-width:8px 9px 8px 0;border-style:solid;border-color:transparent #eff8f2 transparent transparent}
+.lesson-stage.answer-pop .lesson-guide-bubble{animation:guidePop .35s ease-out}
+.lesson-stage.answer-shake .lesson-guide-bubble{background:#fff7e9;color:#916c32}
+.lesson-stage.answer-shake .lesson-guide-bubble:before{border-right-color:#fff7e9}
+@keyframes leoBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+@keyframes guidePop{0%{transform:scale(.94);opacity:.65}65%{transform:scale(1.025)}100%{transform:scale(1);opacity:1}}
+@media(max-width:600px){.lesson-guide{gap:9px;min-height:62px;margin:8px auto 2px}.lesson-guide-dragon{flex-basis:54px;height:54px;border-radius:18px}.lesson-guide-dragon .illustration{font-size:36px}.lesson-guide-bubble{padding:10px 12px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.lesson-guide-dragon{animation:none}.lesson-stage.answer-pop .lesson-guide-bubble{animation:none}}
