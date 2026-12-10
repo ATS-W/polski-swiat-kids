@@ -41,3 +41,26 @@
  .path-play{flex-basis:32px;width:32px;height:32px}
  .lesson-options{gap:7px}
 }
+
+/* OpenMoji illustrations: consistent local-learning artwork sourced from the open set */
+.illustration{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;flex:none}
+.illustration img{display:block;width:1em;height:1em;object-fit:contain}
+.illustration-fallback{display:none;font-size:1em;line-height:1}
+.brand-mark .illustration{font-size:35px}
+.leo-art{font-size:1em}
+.leo-art img{width:1em;height:1em}
+.word-picture .illustration{font-size:58px}
+.sound-word .illustration{font-size:48px}
+.lesson-prompt-visual>.illustration{font-size:1em}
+.path-lesson .illustration{font-size:32px}
+.parent-lessons .illustration{font-size:25px}
+.finish-mascot .illustration{font-size:1em}
+.quest-leo .illustration{font-size:1em}
+.quest-target .illustration{font-size:42px}
+.quest-choice .illustration{font-size:30px}
+@media(max-width:700px){
+ .brand-mark .illustration{font-size:31px}
+ .word-picture .illustration{font-size:40px}
+ .sound-word .illustration{font-size:42px}
+ .path-lesson .illustration{font-size:27px}
+}
