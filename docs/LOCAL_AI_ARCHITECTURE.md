@@ -7,7 +7,7 @@ Run Leo's language model on the owner's Windows computer. Keep the learning webs
 ## Target architecture
 
 - **Source:** private GitHub repository.
-- **Website:** static hosting with a free tier. Before moving from GitHub Pages, verify that the chosen host can deploy from a private repository on its free plan.
+- **Website:** Cloudflare Pages is the preferred candidate. Its current Git integration documentation explicitly supports both private and public GitHub repositories. Verify current free-plan quotas when creating the project. GitHub Pages on GitHub Free is limited to public repositories; Pages sites are public even when the source repository is private.
 - **Model runtime:** Ollama on Windows.
 - **Local API:** a small Node.js service bound only to `127.0.0.1`, forwarding a narrowly defined tutoring request to Ollama.
 - **Remote connection:** Cloudflare Tunnel from a named hostname to the local API. Do not expose Ollama's port directly.
