@@ -403,6 +403,8 @@
 /* Build-a-word mini game */
 .game-launch.build-launch{background:linear-gradient(135deg,#fff1d6,#f3e8ff);border-color:#e4c9f5}
 .build-game{max-width:760px;margin-inline:auto}
+.build-actions{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.build-actions button{margin:0;min-width:min(100%,180px)}
 .build-target{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;padding:18px 12px}
 .build-target .illustration{font-size:clamp(64px,15vw,112px)}
 .build-target .sound-word{min-width:150px}
