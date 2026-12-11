@@ -53,3 +53,7 @@ Learning illustrations are loaded from the **OpenMoji** color SVG collection (ve
 All emojis designed by OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0.
 
 The app uses the original OpenMoji artwork without modifying the SVG illustrations. The SVGs are loaded from the CDN, so an internet connection is needed to display them; the rest of the app remains hosted by the selected static host.
+
+## Leo mascot
+
+The project includes a locally bundled, original SVG mascot at `src/leo.svg`. It is used in the header, home screen, adventure scenes, and the persistent tutor panel. The character follows the approved friendly green-dragon direction and is animated with CSS, so the app does not need to fetch its mascot from a third-party host at runtime.
