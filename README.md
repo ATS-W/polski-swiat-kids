@@ -1,6 +1,6 @@
-# Polski Świat Kids
+# Leo’s Language World
 
-A playful language-learning platform for children, with Polish and English learning areas and a separate parent area. The interface currently supports Russian and Polish.
+**Świat Języków Leo** — a playful language-learning platform for children, with Polish and English learning areas and a separate parent area. The learning companion is Leo the dragon. The interface currently supports Russian and Polish.
 
 ## Features
 - Russian / Polish interface toggle.
