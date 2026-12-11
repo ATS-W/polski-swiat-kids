@@ -416,3 +416,22 @@
 .build-tile:active{transform:translateY(2px);box-shadow:0 1px 0 #e7dcf6}
 .build-tile:disabled{opacity:.5}
 @media(max-width:520px){.build-target{gap:10px}.build-slots{gap:7px}.build-slot{min-width:48px;height:54px;border-radius:13px}.build-tiles{gap:9px}.build-tile{min-width:60px;min-height:56px;padding:8px 12px}}
+
+
+/* Leo is a visible character companion, not a text-chat widget */
+.leo-companion{position:fixed;right:16px;bottom:14px;z-index:1000;width:min(310px,calc(100vw - 24px));font-family:inherit;pointer-events:none}
+.leo-companion-row{display:flex;align-items:flex-end;gap:9px;pointer-events:none}
+.leo-companion-avatar{position:relative;display:grid;place-items:center;flex:0 0 76px;height:82px;border-radius:26px 26px 20px 20px;background:linear-gradient(145deg,#fff1d7,#f4d8ff);border:3px solid #fff;box-shadow:0 7px 22px #34234a30;pointer-events:auto;animation:leoBob 3s ease-in-out infinite}
+.leo-companion-avatar span{font-size:54px;filter:drop-shadow(0 3px 1px #0002)}
+.leo-companion-avatar i{position:absolute;right:5px;top:3px;color:#e8a52d;font-size:19px;font-style:normal}
+.leo-companion-bubble{position:relative;flex:1;margin-bottom:8px;padding:10px 12px;border:2px solid #e8defb;border-radius:17px 17px 17px 5px;background:#fff;color:#3d3552;box-shadow:0 6px 20px #34234a20;pointer-events:auto}
+.leo-companion-bubble:before{content:"";position:absolute;left:-8px;bottom:10px;width:13px;height:13px;transform:rotate(45deg);background:#fff;border-left:2px solid #e8defb;border-bottom:2px solid #e8defb}
+.leo-companion-bubble b{display:block;color:#7555bd;font-size:13px}
+.leo-companion-bubble p{margin:3px 0 0;font-size:12px;line-height:1.35}
+.leo-companion-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 0 84px;pointer-events:auto}
+.leo-companion-actions button{min-height:38px;padding:7px 8px;border:1px solid #e5dcf5;border-radius:12px;background:#fff;color:#51436f;font:inherit;font-size:11px;font-weight:850;box-shadow:0 3px 10px #34234a12;cursor:pointer}
+.leo-companion-actions button:first-child{grid-column:1/-1;background:#7657d8;color:#fff;border-color:#7657d8}
+.leo-companion-toggle{display:block;margin:7px 0 0 auto;padding:6px 11px;border:0;border-radius:999px;background:#7657d8;color:#fff;font:inherit;font-size:11px;font-weight:850;box-shadow:0 4px 14px #49328b33;pointer-events:auto;cursor:pointer}
+@keyframes leoBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(max-width:600px){.leo-companion{right:8px;bottom:8px;width:min(285px,calc(100vw - 16px))}.leo-companion-avatar{flex-basis:64px;height:70px;border-radius:22px}.leo-companion-avatar span{font-size:45px}.leo-companion-bubble{padding:8px 10px}.leo-companion-bubble p{font-size:11px}.leo-companion-actions{margin-left:70px;gap:5px}.leo-companion-actions button{font-size:10px;min-height:36px}}
+@media(prefers-reduced-motion:reduce){.leo-companion-avatar{animation:none}}
