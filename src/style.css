@@ -365,3 +365,20 @@
 /* Leo’s Language World brand lockup */
 .brand{font-size:16px;letter-spacing:-.25px}.brand small{font-size:8px;letter-spacing:1.8px}
 @media(max-width:600px){.topbar{gap:7px}.brand{font-size:13px;letter-spacing:-.35px}.brand-mark{font-size:29px}.brand small{font-size:7px;letter-spacing:1.2px}.lang-switch button{padding:6px 9px}}
+
+/* Persistent Leo learning companion and guided in-page navigation */
+.leo-coach-widget{position:fixed;right:18px;bottom:18px;z-index:1000;width:min(360px,calc(100vw - 28px));font-family:inherit}
+.leo-coach-launch{display:flex;align-items:center;gap:10px;margin-left:auto;padding:10px 15px;border:0;border-radius:999px;background:#7657d8;color:#fff;font:inherit;font-weight:900;box-shadow:0 8px 26px #49328b44;cursor:pointer}
+.leo-coach-launch .leo-coach-dragon{font-size:25px}.leo-coach-launch i{font-style:normal;font-size:20px;margin-left:4px}
+.leo-coach-panel{margin-bottom:10px;padding:14px;border:1px solid #e6e2f2;border-radius:22px;background:#fff;color:#302b40;box-shadow:0 14px 40px #27203b30;max-height:min(72vh,620px);overflow:auto}
+.leo-coach-title{display:flex;align-items:center;gap:10px}.leo-coach-title>span{display:grid;place-items:center;width:45px;height:45px;border-radius:15px;background:#fff2df;font-size:28px}.leo-coach-title>div{display:flex;flex:1;flex-direction:column;gap:3px}.leo-coach-title b{font-size:15px}.leo-coach-title small,.leo-coach-privacy{font-size:11px;color:#8a8498}.leo-coach-title>button{border:0;background:#f2eff8;border-radius:10px;width:32px;height:32px;font-size:21px;color:#63577b}
+.leo-coach-guidance{margin:12px 0;padding:12px 13px;border-radius:15px;background:#f2efff;color:#55428c;font-size:13px;font-weight:750;line-height:1.45}
+.leo-coach-show{width:100%;padding:11px;border:0;border-radius:13px;background:#7657d8;color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.leo-coach-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.leo-coach-shortcuts button{padding:9px 5px;border:1px solid #e7e2f0;border-radius:12px;background:#fff;color:#51446f;font:inherit;font-size:12px;font-weight:850}
+.leo-coach-chat{display:grid;gap:7px;max-height:180px;overflow:auto;margin-top:10px}.leo-coach-msg{display:grid;gap:3px;padding:8px 10px;border-radius:12px;background:#f7f6fa;font-size:12px;line-height:1.4}.leo-coach-msg.user{background:#edf3ff}.leo-coach-msg b{font-size:11px;color:#6954a3}.leo-coach-msg span{overflow-wrap:anywhere}
+.leo-coach-compose{display:flex;gap:7px;margin-top:9px}.leo-coach-compose input{flex:1;min-width:0;padding:11px 12px;border:1px solid #e4dfed;border-radius:12px;font:inherit;font-size:13px}.leo-coach-compose button{width:43px;border:0;border-radius:12px;background:#7657d8;color:#fff;font-size:19px}
+.leo-coach-privacy{display:block;margin-top:7px}
+.leo-spotlight{position:relative!important;z-index:20!important;outline:4px solid #f4b942!important;outline-offset:5px!important;box-shadow:0 0 0 9999px #241b3b38,0 0 24px #f4b942aa!important;animation:leoSpotlight 1.4s ease-in-out infinite alternate}
+@keyframes leoSpotlight{from{outline-offset:4px}to{outline-offset:9px}}
+@media(max-width:600px){.leo-coach-widget{right:10px;bottom:10px;width:min(340px,calc(100vw - 20px))}.leo-coach-panel{padding:12px;max-height:68vh}.leo-coach-launch{padding:9px 13px}.leo-coach-guidance{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.leo-spotlight{animation:none}}
