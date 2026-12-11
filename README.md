@@ -20,9 +20,16 @@ npm run preview
 ```
 
 ## Current publishing setup
-The project currently has a GitHub Pages deployment workflow configured for the repository path `/polski-swiat-kids/`. GitHub Actions builds and deploys the `dist` directory. In repository Settings → Pages, select **GitHub Actions** as the build and deployment source if it is not already selected.
+The source repository is intentionally public, and the website is published through GitHub Pages. GitHub Actions builds and deploys the `dist` directory. The site is public; do not put private information or secrets in the repository or browser app.
 
-The long-term goal is to keep source code in a private GitHub repository while publishing the static website on Cloudflare Pages. Cloudflare Pages currently supports private GitHub repositories through its Git integration. GitHub Pages on GitHub Free is limited to public repositories, and a published Pages site is public even if its source repository is private. Check current Cloudflare free-plan quotas before migration.
+## Security
+- Dependabot checks npm packages and GitHub Actions weekly.
+- CodeQL scans JavaScript/TypeScript on pushes, pull requests, and a weekly schedule.
+- An npm audit workflow checks dependencies for high-severity known vulnerabilities.
+- See [SECURITY.md](SECURITY.md) for reporting and security rules.
+- GitHub account-level security controls such as secret-scanning push protection, private vulnerability reporting, and branch rules must also be reviewed in repository settings. These controls are not all configurable through repository files.
+
+A public repository exposes all committed source and history. Vite variables prefixed with `VITE_` are compiled into public browser code and must never contain secrets. Never commit tokens, passwords, private keys, `.env` files, or children's personal information.
 
 ## Progress and privacy
 Learning progress is currently stored locally in the browser. It is not synchronized between devices. Chat history is not intended to be stored by the local-AI design. Avoid entering children's personal information.
