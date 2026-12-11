@@ -398,3 +398,19 @@
 .reminder-toggle input{width:19px;height:19px;accent-color:#7657d8}.reminder-controls button{grid-column:1/-1;margin:0;justify-self:start}
 .leo-reminder-settings>.muted{display:block;line-height:1.55;font-size:12px}
 @media(max-width:600px){.reminder-controls{grid-template-columns:1fr;gap:8px}.reminder-controls button{width:100%}}
+
+
+/* Build-a-word mini game */
+.game-launch.build-launch{background:linear-gradient(135deg,#fff1d6,#f3e8ff);border-color:#e4c9f5}
+.build-game{max-width:760px;margin-inline:auto}
+.build-target{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;padding:18px 12px}
+.build-target .illustration{font-size:clamp(64px,15vw,112px)}
+.build-target .sound-word{min-width:150px}
+.build-slots{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px auto 22px;min-height:62px}
+.build-slot{display:grid;place-items:center;min-width:58px;height:58px;padding:0 10px;border:2px dashed #b7bfd0;border-radius:16px;background:#f8fafc;color:#344054;font-size:clamp(21px,5vw,30px);font-weight:800}
+.build-slot.filled{border-style:solid;border-color:#76b99a;background:#e8f7ef;color:#176b46}
+.build-tiles{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;min-height:66px}
+.build-tile{min-width:68px;min-height:58px;padding:10px 16px;border:2px solid #d5c3f1;border-radius:16px;background:#fff;color:#46336d;font-size:clamp(20px,5vw,28px);font-weight:800;box-shadow:0 3px 0 #e7dcf6;cursor:pointer;touch-action:manipulation}
+.build-tile:active{transform:translateY(2px);box-shadow:0 1px 0 #e7dcf6}
+.build-tile:disabled{opacity:.5}
+@media(max-width:520px){.build-target{gap:10px}.build-slots{gap:7px}.build-slot{min-width:48px;height:54px;border-radius:13px}.build-tiles{gap:9px}.build-tile{min-width:60px;min-height:56px;padding:8px 12px}}
