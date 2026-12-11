@@ -278,3 +278,46 @@
 .english-channel-panel{max-width:1000px;margin:18px auto 48px}
 .english-channel-panel .primary{display:inline-flex;align-items:center;text-decoration:none;padding:12px 16px;border-radius:13px}
 @media(max-width:600px){.english-level-intro{align-items:flex-start;flex-direction:column;gap:5px;padding:14px}.english-level-intro>b{font-size:21px}}
+
+
+/* English course for young beginners — no external video embeds or links */
+.english-course-summary{display:flex;align-items:center;gap:18px;max-width:900px;margin:18px auto 24px;padding:20px;border-radius:22px;background:#eef5ff;color:#344768}
+.english-mascot{display:grid;place-items:center;flex:0 0 76px;height:76px;border-radius:22px;background:#fff;font-size:48px}
+.english-course-summary b{font-size:19px}.english-course-summary p{margin:6px 0;color:#62718d;line-height:1.5}.english-course-summary strong{font-size:13px}
+.english-unit-list{display:grid;gap:11px;max-width:900px;margin:0 auto 24px}
+.english-unit-card{display:flex;align-items:center;gap:14px;width:100%;min-height:84px;padding:13px 16px;border:1px solid #e3e9f4;border-radius:19px;background:#fff;color:#34415d;text-align:left;box-shadow:0 4px 0 #e8edf5}
+.english-unit-card:disabled{opacity:.52;filter:grayscale(.4);box-shadow:none}
+.english-unit-card.completed{border-color:#b9e3c9;background:#f1fbf4}
+.english-unit-number{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:15px;background:#edf2ff;color:#5266a0;font-size:17px;font-weight:950}
+.english-unit-card.completed .english-unit-number{background:#d9f3e2;color:#23834a}
+.english-unit-copy{display:grid;gap:4px;min-width:0;flex:1}
+.english-unit-copy b{font-size:16px}.english-unit-copy small{color:#7a8499;line-height:1.35}
+.english-unit-status{font-size:23px}
+.english-footnote{max-width:900px;margin:0 auto 40px;color:#7a8499;text-align:center;font-size:13px}
+.english-word-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;max-width:900px;margin:20px auto}
+.english-word-card{position:relative;display:grid;justify-items:center;gap:7px;min-width:0;padding:16px 8px;border:1px solid #e4e9f3;border-radius:18px;background:#fff;color:#34415d;box-shadow:0 4px 0 #e8edf5}
+.english-word-card>span{font-size:clamp(34px,6vw,48px)}.english-word-card>b{font-size:16px}.english-word-card>small{color:#7a8499}.english-word-card>i{font-style:normal;font-size:13px}
+.english-phrase{display:grid;justify-items:center;gap:8px;max-width:600px;margin:18px auto;padding:18px;border-radius:18px;background:#f4f1ff;text-align:center}
+.english-phrase>b{font-size:20px;color:#57469a}.english-phrase>span{color:#7a7296}
+.english-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px auto 44px}
+.english-progress{height:9px;max-width:500px;margin:14px auto 7px;overflow:hidden;border-radius:20px;background:#e9edf5}
+.english-progress i{display:block;height:100%;border-radius:20px;background:#78c995;transition:width .2s}
+.english-question{max-width:650px;margin:20px auto 28px;padding:22px 18px;border:1px solid #e4e9f3;border-radius:24px;background:#fff;text-align:center}
+.english-listen-icon{font-size:42px;margin-bottom:8px}
+.english-answer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:22px 0 10px}
+.english-answer-card{display:grid;justify-items:center;gap:8px;min-width:0;min-height:125px;padding:12px 6px;border:2px solid #e6eaf4;border-radius:18px;background:#f7f8fd;color:#34415d}
+.english-answer-card>span{font-size:clamp(38px,7vw,54px)}.english-answer-card>b{font-size:15px;overflow-wrap:anywhere}
+.english-question .feedback{min-height:25px;font-weight:850}
+.text-button{display:block;margin:10px auto 35px;padding:10px 14px;border:0;background:transparent;color:#66738e;font-weight:800}
+@media(max-width:600px){
+ .english-course-summary{align-items:flex-start;padding:15px;gap:12px}
+ .english-mascot{flex-basis:58px;height:58px;border-radius:17px;font-size:38px}
+ .english-unit-card{min-height:75px;padding:11px;gap:10px}
+ .english-unit-number{flex-basis:40px;height:40px}
+ .english-word-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .english-word-card{padding:13px 6px}
+ .english-answer-grid{gap:7px}
+ .english-answer-card{min-height:105px;padding:8px 4px;border-radius:14px}
+ .english-answer-card>b{font-size:13px}
+ .english-question{padding:16px 10px}
+}
