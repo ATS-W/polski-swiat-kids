@@ -1,13 +1,14 @@
 # Polski Świat Kids
 
-A bilingual (Russian–Polish) playful Polish-learning app for children, built as a responsive web app.
+A playful language-learning platform for children, with Polish and English learning areas and a separate parent area. The interface currently supports Russian and Polish.
 
 ## Features
 - Russian / Polish interface toggle.
 - Interactive Polish alphabet cards with example words and speech synthesis.
 - Beginner-friendly activities that do not require typing.
 - English beginner course with adaptive progress tracking and a Leo tutor dashboard.
-- Local progress tracking in the current browser.
+- Parent dashboard for locally stored progress.
+- Responsive layout for phones, tablets and desktops.
 - Responsive layout for phones, tablets and desktops.
 - PWA manifest and service worker foundation.
 
@@ -31,8 +32,8 @@ The source repository is intentionally public, and the website is published thro
 
 A public repository exposes all committed source and history. Vite variables prefixed with `VITE_` are compiled into public browser code and must never contain secrets. Never commit tokens, passwords, private keys, `.env` files, or children's personal information.
 
-## Progress and privacy
-Learning progress is currently stored locally in the browser. It is not synchronized between devices. Chat history is not intended to be stored by the local-AI design. Avoid entering children's personal information.
+## Progress, accounts and privacy
+Learning progress in the currently deployed app is still stored locally in the browser and is not synchronized between devices. A proposed Supabase schema for adult parent accounts, child profiles, two-parent invitations, and shared Polish/English progress is available in `supabase/migrations/202612110001_parent_profiles.sql`. It is a database foundation only: authentication, invitations, and cloud progress sync are not connected to the website yet. Review `docs/PARENT_ACCOUNTS.md` before enabling it. Avoid entering children's personal information.
 
 ## Free local AI direction
 
