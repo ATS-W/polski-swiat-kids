@@ -321,3 +321,26 @@
  .english-answer-card>b{font-size:13px}
  .english-question{padding:16px 10px}
 }
+
+
+/* Adaptive English teacher dashboard and learner analytics */
+.english-teacher-dashboard{display:flex;align-items:center;gap:16px;max-width:900px;margin:18px auto;padding:18px 20px;border:1px solid #dfe8f7;border-radius:22px;background:linear-gradient(110deg,#f1f5ff,#f7f2ff);color:#354461}
+.english-teacher-avatar{display:grid;place-items:center;flex:0 0 66px;height:66px;border-radius:20px;background:#fff;font-size:43px}
+.english-teacher-dashboard b{font-size:17px}.english-teacher-dashboard p{margin:6px 0 0;color:#6b7891;line-height:1.45}
+.english-progress-dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:900px;margin:0 auto 18px}
+.english-progress-dashboard>div{display:grid;gap:4px;justify-items:center;padding:15px 7px;border:1px solid #e7ebf3;border-radius:17px;background:#fff}
+.english-progress-dashboard strong{font-size:24px;color:#425b91}.english-progress-dashboard span{font-size:12px;color:#7a8499;text-align:center}
+.english-recommendation{display:flex;align-items:flex-start;gap:14px;max-width:900px;margin:14px auto;padding:18px;border-radius:20px;background:#effaf2;border:1px solid #d8efdf}
+.english-recommendation-icon{font-size:34px}.english-recommendation>div:last-child{display:grid;gap:7px}.english-recommendation small{font-size:10px;font-weight:900;letter-spacing:.08em;color:#548565}.english-recommendation b{color:#315c42}.english-recommendation p{margin:0;color:#668171;font-size:13px}
+.english-weak-panel{display:grid;gap:12px;max-width:900px;margin:14px auto;padding:17px;border:1px solid #f1e4c9;border-radius:19px;background:#fffaf0}
+.english-weak-panel p{margin:5px 0 0;color:#897b62;font-size:13px}
+.english-weak-chips{display:flex;gap:8px;flex-wrap:wrap}.english-weak-chips span,.english-parent-weak span{padding:7px 10px;border-radius:12px;background:#fff0d6;color:#725b34;font-size:13px;font-weight:750}
+.english-unit-section{max-width:900px;margin:24px auto}.english-unit-section>h2{margin-bottom:5px}.english-unit-section>p{margin-top:0;color:#7a8499;font-size:13px}
+.english-teacher-tip{max-width:650px;margin:15px auto;padding:15px 17px;border-radius:17px;background:#f2f7ff;color:#42577e}.english-teacher-tip p{margin:5px 0 0;color:#71809a;font-size:13px;line-height:1.5}
+.english-parent-progress{border:1px solid #dfe8f7}.english-parent-weak{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 15px}.english-parent-weak span{background:#fff4e3}
+@media(max-width:600px){
+ .english-teacher-dashboard{padding:14px;gap:11px;align-items:flex-start}.english-teacher-avatar{flex-basis:54px;height:54px;font-size:36px}
+ .english-progress-dashboard{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .english-progress-dashboard>div{padding:12px 6px}.english-progress-dashboard strong{font-size:21px}
+ .english-recommendation{padding:14px;gap:10px}.english-weak-panel{padding:14px}
+}
