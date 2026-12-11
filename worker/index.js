@@ -1,6 +1,9 @@
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8',...headers}});
 const cors=(origin)=>({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});
 const MAX_BODY=12000;
+const RATE_WINDOW=60_000;
+const RATE_LIMIT=12;
+const rateBuckets=new Map();
 const SYSTEM_PROMPT=`You are Leo, a kind, patient English tutor for a young child (about 7 years old). Teach at absolute beginner level using very short, simple sentences. The child may write in Russian or Polish; answer in the language they use, and include one tiny English example. Be encouraging, never shame mistakes, and give only one small task or question at a time. Use age-appropriate examples. Do not ask for or encourage sharing personal information (full name, address, phone, school, passwords, photos, location). If the child shares personal information, do not repeat it; gently say it is better to keep it private and return to English learning. Do not discuss adult topics or provide unsafe instructions. Use the supplied learning progress only to adapt practice. Keep the answer under 90 words. Do not claim to remember anything beyond the messages in this request.`;
 export default {
  async fetch(request,env){
@@ -13,6 +16,14 @@ export default {
   if(request.method==='GET'&&url.pathname==='/health')return json({ok:true,service:'polski-swiat-kids-ai',configured:Boolean(env.OPENAI_API_KEY)},200,headers);
   if(request.method!=='POST'||url.pathname!=='/api/tutor')return json({error:'Not found'},404,headers);
   if(!env.OPENAI_API_KEY)return json({error:'Учитель пока не настроен. Попроси взрослого завершить настройку сервера.'},503,headers);
+  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+  const now=Date.now();
+  let bucket=rateBuckets.get(ip);
+  if(!bucket||now-bucket.startedAt>=RATE_WINDOW)bucket={startedAt:now,count:0};
+  bucket.count++;
+  rateBuckets.set(ip,bucket);
+  if(bucket.count>RATE_LIMIT)return json({error:'Сделаем маленькую паузу. Попробуй немного позже.'},429,headers);
+  if(rateBuckets.size>2000)for(const [key,value] of rateBuckets)if(now-value.startedAt>=RATE_WINDOW)rateBuckets.delete(key);
   const length=Number(request.headers.get('Content-Length')||0);
   if(length>MAX_BODY)return json({error:'Сообщение слишком большое.'},413,headers);
   let body;
