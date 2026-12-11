@@ -19,8 +19,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Check AI Worker syntax
+      - name: Check AI Worker syntax (legacy scaffold)
         run: node --check worker/index.js
+      - name: Check local Ollama API syntax
+        run: node --check local-ai/server.mjs
       - name: Build app
         run: npm run build
         env:
