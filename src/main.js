@@ -68,10 +68,11 @@ function header(){const nav=[['polish','🇵🇱',s.lang==='ru'?'Польски�
 function learningSchedule(){
  const days=[{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Главное направление: буквы, звуки и короткий урок.',reasonPl:'Główny kierunek: litery, dźwięki i krótka lekcja.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Закрепим польские буквы и слова.',reasonPl:'Utrwalimy polskie litery i słowa.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Небольшое дополнительное занятие по английскому.',reasonPl:'Krótkie dodatkowe ćwiczenie z angielskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Продолжим основной польский курс.',reasonPl:'Kontynuujemy główny kurs polskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Повторим знакомое и откроем новое.',reasonPl:'Powtórzymy znane rzeczy i poznamy coś nowego.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Играем со словами и слушаем английскую речь.',reasonPl:'Bawimy się słowami i słuchamy angielskiego.'},{key:'polish',minutes:8,ru:'Повторение',pl:'Powtórka',reasonRu:'Спокойно повторим то, что уже изучили.',reasonPl:'Spokojnie powtórzymy to, czego już się nauczyliśmy.'}];
  const d=days[new Date().getDay()],ru=s.lang==='ru';
- const weak=polishWeakLessons()[0],engWeak=englishWeakWords().length;
+ const weak=polishWeakLessons()[0],engWeak=englishWeakWords();
+ const polishErrors=weak?weak.errors:0,englishErrors=engWeak.reduce((n,w)=>n+englishWordStat(w[0]).errors,0);
  let selected=d;
- if(weak&&weak.errors>=2)selected={...d,key:'polish',ru:'Польский',pl:'Polski',reasonRu:'Лео заметил, что один из польских уроков стоит повторить. Сегодня уделим ему внимание.',reasonPl:'Leo zauważył, że warto powtórzyć jedną z polskich lekcji.'};
- else if(engWeak>=3&&d.key==='english')selected={...d,key:'english',reasonRu:'Повторим английские слова, которые пока даются труднее.',reasonPl:'Powtórzymy angielskie słowa, które sprawiają trudność.'};
+ if(polishErrors>=2&&polishErrors>=englishErrors)selected={...d,key:'polish',ru:'Польский',pl:'Polski',reasonRu:'Лео заметил, что один из польских уроков стоит повторить. Сегодня уделим ему внимание.',reasonPl:'Leo zauważył, że warto powtórzyć jedną z polskich lekcji.'};
+ else if(englishErrors>=2)selected={...d,key:'english',ru:'Английский',pl:'Angielski',reasonRu:'Повторим английские слова, которые пока даются труднее.',reasonPl:'Powtórzymy angielskie słowa, które sprawiają trudność.'};
  return {...selected,name:ru?selected.ru:selected.pl,reason:ru?selected.reasonRu:selected.reasonPl,day:new Date().toLocaleDateString(ru?'ru-RU':'pl-PL',{weekday:'long'})};
 }
 function recommendedStudy(preferred){
@@ -101,7 +102,7 @@ function startRecommendedStudy(preferred){
  leoCoachOpen=true;render();scrollTo(0,0);
 }
 function reminderTick(){
- if(!reminderSettings.enabled||!document||document.visibilityState!=='visible')return;
+ if(!reminderSettings.enabled||!document)return;
  const now=new Date(),today=dayKey(),hhmm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
  if(hhmm<reminderSettings.time||localStorage.getItem('psk-reminder-last')===today)return;
  localStorage.setItem('psk-reminder-last',today);
