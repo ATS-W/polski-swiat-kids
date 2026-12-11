@@ -19,7 +19,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npm run build
+      - name: Build app
+        run: npm run build
+        env:
+          VITE_AI_TUTOR_API: ${{ vars.VITE_AI_TUTOR_API }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
