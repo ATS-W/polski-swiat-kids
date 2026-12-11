@@ -15,6 +15,7 @@ export default {
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(request.method==='GET'&&url.pathname==='/health')return json({ok:true,service:'polski-swiat-kids-ai',configured:Boolean(env.OPENAI_API_KEY)},200,headers);
   if(request.method!=='POST'||url.pathname!=='/api/tutor')return json({error:'Not found'},404,headers);
+  if(origin!==allowed)return json({error:'Origin not allowed'},403,headers);
   if(!env.OPENAI_API_KEY)return json({error:'Учитель пока не настроен. Попроси взрослого завершить настройку сервера.'},503,headers);
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const now=Date.now();
