@@ -186,12 +186,13 @@ function leoCoachPanel(){
 }
 function leoShowGuide(){
  const guide=leoCoachCopy();
- if(s.page!==guide.page){s.page=guide.page;render();}
- const target=document.querySelector(guide.selector);
+ if(s.page!==guide.page){s.page=guide.page;}
  document.querySelectorAll('.leo-spotlight').forEach(x=>x.classList.remove('leo-spotlight'));
- if(target){target.classList.add('leo-spotlight');target.scrollIntoView({behavior:'smooth',block:'center'});leoCoachNotice=guide.hint;}
- else{leoCoachNotice=s.lang==='ru'?'Я пока не вижу нужной кнопки. Открой раздел, и я покажу следующий шаг.':'Nie widzę teraz tego przycisku. Otwórz sekcję, a pokażę następny krok.';}
+ const target=document.querySelector(guide.selector);
+ leoCoachNotice=target?guide.hint:(s.lang==='ru'?'Я пока не вижу нужную кнопку. Открой раздел, и я покажу следующий шаг.':'Nie widzę teraz tego przycisku. Otwórz sekcję, a pokażę następny krok.');
  leoCoachOpen=true;render();
+ const highlighted=document.querySelector(guide.selector);
+ if(highlighted){highlighted.classList.add('leo-spotlight');highlighted.scrollIntoView({behavior:'smooth',block:'center'});}
 }
 function leoFallbackCoachReply(message){
  const ru=s.lang==='ru',q=String(message||'').toLowerCase();
