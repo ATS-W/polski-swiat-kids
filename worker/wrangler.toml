@@ -1,0 +1,8 @@
+name = "polski-swiat-kids-ai"
+main = "index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://ats-w.github.io"
+OPENAI_MODEL = "gpt-6.2-astra"
