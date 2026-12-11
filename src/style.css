@@ -271,3 +271,10 @@
 .video-admin-list>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#f4f2fa}
 .video-admin-list>div span{min-width:0;overflow-wrap:anywhere;font-weight:800}
 @media(max-width:650px){.video-grid{grid-template-columns:1fr;gap:12px}.video-categories{gap:6px}.video-category{padding:9px 11px;font-size:12px}.video-admin-list>div{align-items:flex-start}}
+
+/* Separate English learning path */
+.english-level-intro{display:flex;align-items:center;gap:14px;max-width:1000px;margin:12px auto 20px;padding:17px 20px;border-radius:18px;background:#eef3ff;color:#405276}
+.english-level-intro>b{font-size:24px;white-space:nowrap}.english-level-intro>span{font-size:14px;line-height:1.5}
+.english-channel-panel{max-width:1000px;margin:18px auto 48px}
+.english-channel-panel .primary{display:inline-flex;align-items:center;text-decoration:none;padding:12px 16px;border-radius:13px}
+@media(max-width:600px){.english-level-intro{align-items:flex-start;flex-direction:column;gap:5px;padding:14px}.english-level-intro>b{font-size:21px}}
