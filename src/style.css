@@ -360,3 +360,8 @@
 .main-sections{grid-template-columns:repeat(3,minmax(0,1fr))}
 .polish-sections{max-width:1000px;margin:0 auto 38px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media(max-width:650px){.nav{gap:7px;padding:0 10px}.nav-item{min-height:50px;gap:5px;padding:8px 4px;flex-direction:column}.nav-item>span{font-size:19px}.nav-item>b{font-size:12px}.subnav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding:0 10px 5px}.subnav-item{white-space:nowrap;font-size:12px;padding:8px 10px}.main-sections,.polish-sections{grid-template-columns:1fr}.main-sections .feature-card,.polish-sections .feature-card{min-height:104px}}
+
+
+/* Leo’s Language World brand lockup */
+.brand{font-size:16px;letter-spacing:-.25px}.brand small{font-size:8px;letter-spacing:1.8px}
+@media(max-width:600px){.topbar{gap:7px}.brand{font-size:13px;letter-spacing:-.35px}.brand-mark{font-size:29px}.brand small{font-size:7px;letter-spacing:1.2px}.lang-switch button{padding:6px 9px}}
