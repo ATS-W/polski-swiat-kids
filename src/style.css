@@ -129,3 +129,56 @@
 @keyframes starEarn{0%{opacity:0;transform:translateY(18px) scale(.5) rotate(-18deg)}70%{transform:translateY(-5px) scale(1.12) rotate(7deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
 @media(max-width:600px){.path-row:nth-child(odd){padding-left:5px}.path-row:nth-child(even){padding-right:5px}.earned-stars span{width:48px;height:48px;font-size:32px}.finish-actions{flex-direction:column}.finish-actions .primary,.finish-actions .secondary{width:100%}}
 @media(prefers-reduced-motion:reduce){.earned-stars span{animation:none}}
+
+
+/* 32-letter island trail: connected serpentine game map */
+.game-route{max-width:900px!important;padding:clamp(14px,3vw,28px)!important;overflow:hidden}
+.route-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.route-heading h2{margin-bottom:4px}
+.route-count{flex:none;padding:9px 13px;border-radius:14px;background:#fff4d7;color:#9a702c;font-weight:900}
+.route-progress{height:11px;margin:17px 0 26px;background:#edf0f7;border-radius:20px;overflow:hidden}
+.route-progress i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#7ccba4,#f3bd65);transition:width .35s ease}
+.island-trail{display:grid;gap:17px;position:relative;padding:6px 0 12px}
+.island-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;position:relative;direction:ltr}
+.island-row:before{content:"";position:absolute;left:12.5%;right:12.5%;top:38px;border-top:4px dotted #d9e3dc;z-index:0}
+.island-row:after{content:"";position:absolute;top:38px;height:34px;border-left:4px dotted #d9e3dc;z-index:0}
+.island-row.turn-right:after{right:12.5%}
+.island-row.turn-left:after{left:12.5%}
+.island-row:last-child:after{display:none}
+.island-stop{position:relative;z-index:1;display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;text-align:center;padding:0 2px 6px}
+.island-node{display:grid;place-items:center;width:76px;height:76px;max-width:100%;border:5px solid #fff;border-radius:27px;background:#dfe4ec;color:#7e899d;box-shadow:0 5px 0 #cbd2de,0 8px 16px #34466b13;font-size:26px;font-weight:1000;transition:transform .18s,box-shadow .18s}
+.island-node:not(:disabled){cursor:pointer}
+.island-node:not(:disabled):active{transform:translateY(3px);box-shadow:0 2px 0 #cbd2de}
+.island-stop.completed .island-node{background:#ffcf72;box-shadow:0 5px 0 #e7ad4d,0 8px 16px #34466b13;color:#fff}
+.island-stop.current .island-node{background:#7dcea6;box-shadow:0 5px 0 #55ad83,0 8px 16px #34466b13;color:#fff;animation:islandPulse 2.2s ease-in-out infinite}
+.island-stop.locked .island-node{background:#e8eaf0;box-shadow:0 5px 0 #d5d8e1;color:#9aa2b1;cursor:not-allowed}
+.island-node .illustration{font-size:34px}
+.island-stop>b{font-size:clamp(11px,1.5vw,14px);line-height:1.2;color:#405276;overflow-wrap:anywhere}
+.island-stop>small{font-size:10px;line-height:1.2;color:#8791a5;min-height:12px}
+.island-stars{color:#e8a43e;font-size:13px;letter-spacing:1px;line-height:1}
+.island-enter{padding:5px 10px;border-radius:10px;background:#eff8f2;color:#438364;font-size:11px;font-weight:900}
+.route-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:15px;margin-top:22px;padding-top:16px;border-top:1px solid #edf0f5}
+.route-legend>span{display:flex;align-items:center;gap:6px;color:#7e899d;font-size:11px;font-weight:800}
+.legend-dot{width:10px;height:10px;border-radius:50%;background:#e8eaf0}
+.legend-dot.done{background:#ffbf59}.legend-dot.current{background:#70c69a}
+@keyframes islandPulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media(max-width:600px){
+ .game-route{padding:14px 10px!important;border-radius:20px}
+ .island-trail{gap:13px}
+ .island-row{gap:4px}
+ .island-row:before{top:29px;border-top-width:3px}
+ .island-row:after{top:29px;height:25px;border-left-width:3px}
+ .island-node{width:58px;height:58px;border-width:4px;border-radius:21px;font-size:21px;box-shadow:0 4px 0 #cbd2de,0 6px 12px #34466b10}
+ .island-stop.completed .island-node{box-shadow:0 4px 0 #e7ad4d,0 6px 12px #34466b10}
+ .island-stop.current .island-node{box-shadow:0 4px 0 #55ad83,0 6px 12px #34466b10}
+ .island-node .illustration{font-size:27px}
+ .island-stop>b{font-size:10px}
+ .island-stop>small{font-size:9px}
+ .island-enter{font-size:10px;padding:4px 7px}
+ .route-legend{gap:9px;margin-top:16px}
+ .route-legend>span{font-size:9px}
+ .route-heading h2{font-size:18px}
+ .route-count{font-size:11px;padding:7px 9px}
+}
+@media(max-width:360px){.island-node{width:51px;height:51px;border-radius:18px}.island-row:before{top:25px}.island-row:after{top:25px}.island-stop>b{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.island-stop.current .island-node{animation:none}}
