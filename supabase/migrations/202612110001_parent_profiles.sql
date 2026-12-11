@@ -26,6 +26,8 @@ create table public.child_guardians (
 create unique index child_guardians_one_owner
   on public.child_guardians(child_id) where role = 'owner';
 
+create index child_guardians_parent_lookup on public.child_guardians(parent_id, child_id);
+
 create table public.child_invites (
   id uuid primary key default gen_random_uuid(),
   child_id uuid not null references public.children(id) on delete cascade,
@@ -181,6 +183,12 @@ begin
   return v_child_id;
 end;
 $$;
+
+revoke all on function public.is_child_guardian(uuid) from public;
+revoke all on function public.is_child_owner(uuid) from public;
+revoke all on function public.add_child_owner() from public;
+grant execute on function public.is_child_guardian(uuid) to authenticated;
+grant execute on function public.is_child_owner(uuid) to authenticated;
 
 revoke all on function public.create_child_invite(uuid, text, timestamptz) from public;
 revoke all on function public.accept_child_invite(text) from public;
