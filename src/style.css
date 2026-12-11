@@ -388,3 +388,13 @@
 .leo-schedule{max-width:900px;margin:22px auto 34px;padding:20px 22px;border:1px solid #e6e9f4;border-radius:24px;background:linear-gradient(135deg,#fff 0%,#f4f1ff 100%);box-shadow:0 10px 28px #3c35600c;color:#34405d}
 .schedule-top{display:flex;align-items:center;gap:13px}.schedule-top>span{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;background:#e8e1ff;font-size:27px}.schedule-top small{font-size:10px;font-weight:900;letter-spacing:1.1px;color:#8067bd}.schedule-top h2{margin:4px 0 0;font-size:20px;color:#34466f}.leo-schedule>p{margin:14px 0 10px;line-height:1.55;color:#66718a}.schedule-meta{display:flex;gap:10px;flex-wrap:wrap}.schedule-meta span{padding:7px 10px;border-radius:999px;background:#fff;border:1px solid #e8e9f1;color:#66718a;font-size:12px;font-weight:750}.schedule-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.schedule-actions button{margin:0}.schedule-note{display:block;margin-top:12px;color:#858da0;font-size:11px;line-height:1.5}
 @media(max-width:600px){.leo-schedule{margin:16px 10px 25px;padding:16px;border-radius:19px}.schedule-top h2{font-size:17px}.schedule-top>span{width:45px;height:45px}.schedule-actions{display:grid;grid-template-columns:1fr}.schedule-actions button{width:100%}}
+
+
+/* Parent controls for daily lesson reminders */
+.leo-reminder-settings{border:1px solid #e6e1f3;background:linear-gradient(135deg,#fff,#f8f6ff)}
+.reminder-controls{display:grid;grid-template-columns:1fr minmax(130px,190px);align-items:center;gap:12px;margin:16px 0}
+.reminder-controls>label{font-weight:750;color:#59647c;font-size:14px}.reminder-controls>input[type=time]{width:100%;padding:11px 12px;border:1px solid #dfe3ef;border-radius:12px;background:#fff;color:#34466f;font:inherit;font-weight:800}
+.reminder-controls .reminder-toggle{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #e8eaf2}
+.reminder-toggle input{width:19px;height:19px;accent-color:#7657d8}.reminder-controls button{grid-column:1/-1;margin:0;justify-self:start}
+.leo-reminder-settings>.muted{display:block;line-height:1.55;font-size:12px}
+@media(max-width:600px){.reminder-controls{grid-template-columns:1fr;gap:8px}.reminder-controls button{width:100%}}
