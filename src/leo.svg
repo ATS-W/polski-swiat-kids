@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">Leo the friendly green dragon</title><desc id="desc">A cheerful little green dragon with small wings, a light belly and expressive eyes.</desc>
+<defs><linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9be56c"/><stop offset="1" stop-color="#45b96d"/></linearGradient><linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3bd"/><stop offset="1" stop-color="#f6d98b"/></linearGradient><linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b5ed83"/><stop offset="1" stop-color="#62c979"/></linearGradient></defs>
+<ellipse cx="258" cy="458" rx="150" ry="25" fill="#26324b" opacity=".12"/>
+<path d="M337 340c89 16 117 82 75 110-25 16-61 1-70-20 27 9 44-7 32-23-12-17-48-17-79-11z" fill="url(#skin)" stroke="#328c58" stroke-width="9" stroke-linejoin="round"/>
+<path d="M160 256c-77-100-111-53-91 8 11 34 39 61 85 67z" fill="url(#wing)" stroke="#328c58" stroke-width="10" stroke-linejoin="round"/>
+<path d="M161 275l-47-51 64 28 3-65 31 73z" fill="#d2f3a0" stroke="#328c58" stroke-width="7" stroke-linejoin="round"/>
+<path d="M335 250c82-100 117-53 96 8-11 34-39 61-85 67z" fill="url(#wing)" stroke="#328c58" stroke-width="10" stroke-linejoin="round"/>
+<path d="M355 269l48-48-65 24-3-63-31 72z" fill="#d2f3a0" stroke="#328c58" stroke-width="7" stroke-linejoin="round"/>
+<path d="M145 315c-7-65 39-126 116-132 83-6 145 47 143 128l-10 91c-5 49-46 72-137 72-89 0-127-28-126-83z" fill="url(#skin)" stroke="#328c58" stroke-width="11"/>
+<path d="M206 321c-7-33 10-63 49-70 44-8 77 19 78 59l-5 105c-2 26-22 38-59 38-38 0-57-14-59-40z" fill="url(#belly)" stroke="#d4b96c" stroke-width="7"/>
+<path d="M222 356h91M220 387h94M229 416h77" stroke="#e4c978" stroke-width="6" stroke-linecap="round"/>
+<path d="M179 200l-8-61c-2-17 17-24 27-9l36 51M309 178l31-52c9-16 30-10 29 8l-4 64" fill="#68c85f" stroke="#328c58" stroke-width="10" stroke-linejoin="round"/>
+<path d="M146 220c-7-68 37-123 111-130 84-8 143 43 143 112 0 75-58 123-135 123-70 0-111-38-119-105z" fill="url(#skin)" stroke="#328c58" stroke-width="11"/>
+<path d="M197 226c0-25 18-43 42-43s41 18 41 43-17 42-41 42-42-17-42-42zM290 219c0-25 18-43 42-43s41 18 41 43-17 42-41 42-42-17-42-42z" fill="#fff" stroke="#328c58" stroke-width="6"/>
+<ellipse cx="225" cy="226" rx="11" ry="17" fill="#26324b"/><ellipse cx="319" cy="219" rx="11" ry="17" fill="#26324b"/>
+<circle cx="229" cy="220" r="4" fill="#fff"/><circle cx="323" cy="213" r="4" fill="#fff"/>
+<path d="M245 276c18 13 40 14 57 0" fill="none" stroke="#28784e" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="181" cy="271" rx="18" ry="10" fill="#ff9d91" opacity=".65"/><ellipse cx="366" cy="264" rx="18" ry="10" fill="#ff9d91" opacity=".65"/>
+<path d="M260 300l-7 13 10 5 10-6-8-12" fill="#e9b65e" stroke="#328c58" stroke-width="4" stroke-linejoin="round"/>
+<path d="M164 397c-29 17-35 47-12 57 19 8 43-4 49-21M322 421c26 21 55 18 60-3 4-18-12-34-33-36" fill="url(#skin)" stroke="#328c58" stroke-width="9" stroke-linecap="round"/>
+<path d="M118 177l-13-15M392 151l15-18" stroke="#f2bd50" stroke-width="10" stroke-linecap="round"/>
+<path d="M110 100l8 17 18 3-14 11 3 18-15-9-16 8 4-18-12-12 18-2z" fill="#ffc85b"/>
+</svg>
