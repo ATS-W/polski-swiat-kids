@@ -22,7 +22,7 @@ npm run preview
 ## Current publishing setup
 The project currently has a GitHub Pages deployment workflow configured for the repository path `/polski-swiat-kids/`. GitHub Actions builds and deploys the `dist` directory. In repository Settings → Pages, select **GitHub Actions** as the build and deployment source if it is not already selected.
 
-The long-term goal is to keep source code in a private GitHub repository while publishing the static website on a free hosting tier. The free-hosting choice must be verified for private-repository support and current plan limits before migration.
+The long-term goal is to keep source code in a private GitHub repository while publishing the static website on Cloudflare Pages. Cloudflare Pages currently supports private GitHub repositories through its Git integration. GitHub Pages on GitHub Free is limited to public repositories, and a published Pages site is public even if its source repository is private. Check current Cloudflare free-plan quotas before migration.
 
 ## Progress and privacy
 Learning progress is currently stored locally in the browser. It is not synchronized between devices. Chat history is not intended to be stored by the local-AI design. Avoid entering children's personal information.
