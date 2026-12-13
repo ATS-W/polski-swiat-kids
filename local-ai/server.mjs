@@ -181,20 +181,20 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: 'polski-swiat-kids-local-ai',
       modelConfigured: Boolean(OLLAMA_MODEL),
-      ollamaAvailable
+      ollamaAvailable,
+      proxyAuthConfigured: Boolean(AI_PROXY_SECRET)
     });
   }
 
   if (req.method !== 'POST' || req.url !== '/api/tutor') return send(res, 404, { error: 'Not found' });
-  if (AI_PROXY_SECRET) {
-    const supplied = req.headers['x-worker-secret'] || '';
-    const a = Buffer.from(String(supplied));
-    const b = Buffer.from(AI_PROXY_SECRET);
-    const valid = a.length === b.length && a.length > 0 && (await import('node:crypto')).timingSafeEqual(a, b);
-    if (!valid) return send(res, 401, { error: 'Unauthorized proxy request' });
-  } else if (!origin || !ALLOWED_ORIGINS.has(origin)) {
-    return send(res, 403, { error: 'Origin not allowed' });
+  if (!AI_PROXY_SECRET) {
+    return send(res, 503, { error: 'Защищённое соединение с учебным шлюзом не настроено. Попроси взрослого запустить защищённый режим Лео.' });
   }
+  const supplied = req.headers['x-worker-secret'] || '';
+  const a = Buffer.from(String(supplied));
+  const b = Buffer.from(AI_PROXY_SECRET);
+  const valid = a.length === b.length && a.length > 0 && (await import('node:crypto')).timingSafeEqual(a, b);
+  if (!valid) return send(res, 401, { error: 'Worker secret mismatch' });
   if (!OLLAMA_MODEL) return send(res, 503, { error: 'Local model has not been selected yet.' }, origin ? corsHeaders(origin) : {});
 
   const ip = req.socket.remoteAddress || 'local';
