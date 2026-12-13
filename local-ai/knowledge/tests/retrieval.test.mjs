@@ -31,7 +31,7 @@ async function fixture(t) {
 
 test('Polish course retrieves Polish and shared teaching material only', async t => {
   const f = await fixture(t);
-  const results = await searchLanguageKnowledge({ language: 'Polish', query: 'polski alfabet litery', ...f });
+  const results = await searchLanguageKnowledge({ language: 'Polish', query: 'polski alfabet picture choice', ...f });
   assert.ok(results.some(item => item.source.includes('data/pl/')));
   assert.ok(results.some(item => item.source.includes('data/shared/')));
   assert.ok(results.every(item => !item.source.includes('data/en/') && !item.source.includes('data/general/')));
