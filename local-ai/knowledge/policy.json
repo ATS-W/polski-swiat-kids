@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "product": "Leo Universal AI",
+  "stores": {
+    "general": {
+      "path": "data/knowledge/general",
+      "purpose": "General-purpose knowledge for adult-supervised Leo mode",
+      "enabled": false
+    },
+    "languageSchool": {
+      "polish": {
+        "path": "data/knowledge/language-school/polish",
+        "purpose": "Polish language curriculum and verified teaching resources",
+        "enabled": false
+      },
+      "english": {
+        "path": "data/knowledge/language-school/english",
+        "purpose": "English language curriculum and verified teaching resources",
+        "enabled": false
+      }
+    }
+  },
+  "internetResearch": {
+    "enabled": false,
+    "scheduled": false,
+    "approvedDomains": [],
+    "requireAdultApprovalForNewDomains": true,
+    "requireSourceMetadata": true,
+    "requireTwoIndependentSourcesForFactualClaims": true,
+    "maxDocumentsPerRun": 10,
+    "maxCharactersPerDocument": 20000,
+    "neverSearchWithChildPersonalData": true,
+    "neverUseChildChatTranscriptsAsTrainingData": true
+  },
+  "modelTraining": {
+    "enabled": false,
+    "automaticFineTuning": false,
+    "requireVersionedDataset": true,
+    "requireEvaluationBeforePromotion": true,
+    "requireAdultApprovalBeforePromotion": true,
+    "keepPreviousModelForRollback": true
+  },
+  "childSafety": {
+    "childModeCanBrowseInternet": false,
+    "childModeCanModifyKnowledge": false,
+    "childModeCanTriggerModelTraining": false,
+    "knowledgeMustBeReviewedBeforeChildUse": true
+  }
+}
