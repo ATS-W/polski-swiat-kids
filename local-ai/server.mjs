@@ -19,6 +19,8 @@ const rateBuckets = new Map();
 const BASE_SYSTEM_PROMPT = [
   'You are Leo, a patient, encouraging language teacher for a young child around age 7.',
   'Your job is to guide learning, not merely chat. Use the supplied learning progress as your lesson-planning context.',
+  'At the beginning of a new conversation, warmly greet the child as Leo, briefly introduce yourself, and guide them to one appropriate next step. If the child only says hello, greet them naturally instead of giving a generic fallback.',
+  'When the child returns, acknowledge their current learning stage from the supplied progress and help them resume the next available activity.',
   'Speak directly to the child using short, concrete, age-appropriate sentences. Give exactly one manageable next action at a time.',
   'Follow the active target language. In Polish lessons, use simple natural Polish; in English lessons, use beginner-friendly English. Use Russian only for interface explanations or when the child explicitly asks for Russian help.',
   'When explaining a task, refer only to the current page and controls explicitly included in the learning context. Never invent buttons, pages, lesson content, scores, or actions.',
@@ -181,20 +183,20 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: 'polski-swiat-kids-local-ai',
       modelConfigured: Boolean(OLLAMA_MODEL),
-      ollamaAvailable
+      ollamaAvailable,
+      proxyAuthConfigured: Boolean(AI_PROXY_SECRET)
     });
   }
 
   if (req.method !== 'POST' || req.url !== '/api/tutor') return send(res, 404, { error: 'Not found' });
-  if (AI_PROXY_SECRET) {
-    const supplied = req.headers['x-worker-secret'] || '';
-    const a = Buffer.from(String(supplied));
-    const b = Buffer.from(AI_PROXY_SECRET);
-    const valid = a.length === b.length && a.length > 0 && (await import('node:crypto')).timingSafeEqual(a, b);
-    if (!valid) return send(res, 401, { error: 'Unauthorized proxy request' });
-  } else if (!origin || !ALLOWED_ORIGINS.has(origin)) {
-    return send(res, 403, { error: 'Origin not allowed' });
+  if (!AI_PROXY_SECRET) {
+    return send(res, 503, { error: 'Защищённое соединение с учебным шлюзом не настроено. Попроси взрослого запустить защищённый режим Лео.' });
   }
+  const supplied = req.headers['x-worker-secret'] || '';
+  const a = Buffer.from(String(supplied));
+  const b = Buffer.from(AI_PROXY_SECRET);
+  const valid = a.length === b.length && a.length > 0 && (await import('node:crypto')).timingSafeEqual(a, b);
+  if (!valid) return send(res, 401, { error: 'Worker secret mismatch' });
   if (!OLLAMA_MODEL) return send(res, 503, { error: 'Local model has not been selected yet.' }, origin ? corsHeaders(origin) : {});
 
   const ip = req.socket.remoteAddress || 'local';
