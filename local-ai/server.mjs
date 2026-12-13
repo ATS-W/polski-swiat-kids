@@ -75,6 +75,7 @@ function sanitizeProgress(raw) {
     polishLessonTotal: safeCount(raw.polishLessonTotal),
     polishAccuracy: Number.isFinite(raw.polishAccuracy) ? Math.max(0, Math.min(100, Math.round(raw.polishAccuracy))) : null,
     weakPolishLessons,
+    nextPolishLesson: raw.nextPolishLesson && typeof raw.nextPolishLesson === 'object' ? { id: safeCount(raw.nextPolishLesson.id), name: cleanText(raw.nextPolishLesson.name, 60) } : null,
     currentPolishLesson: raw.currentPolishLesson && typeof raw.currentPolishLesson === 'object' ? {
       id: safeCount(raw.currentPolishLesson.id),
       name: cleanText(raw.currentPolishLesson.name, 60),
