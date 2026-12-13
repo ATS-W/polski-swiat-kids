@@ -1,7 +1,7 @@
 import './style.css';
 import leoDragon from './leo.svg';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
-const AI_TUTOR_API=import.meta.env.VITE_LOCAL_AI_API||'';
+const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 function leoAccessCode(){let code=sessionStorage.getItem('psk-leo-access-code')||'';if(!code){code=(window.prompt(s.lang==='ru'?'Введите код доступа Лео, который выдал родитель.':'Wpisz kod dostępu do Leo otrzymany od rodzica.')||'').trim();if(code)sessionStorage.setItem('psk-leo-access-code',code);}return code;}
 let aiChatMessages=[];
 let aiChatBusy=false;
