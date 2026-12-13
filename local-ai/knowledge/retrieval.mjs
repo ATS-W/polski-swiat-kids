@@ -2,15 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LOCAL_AI_DIR = path.dirname(fileURLToPath(import.meta.url));
+const LOCAL_AI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_FILES_PER_COLLECTION = 60;
 const MAX_FILE_BYTES = 30_000;
 const MAX_RESULTS = 4;
 const MAX_EXCERPT_CHARS = 850;
 
 function tokens(value) {
-  return String(value || '').toLocaleLowerCase()
-    .normalize('NFC')
+  return String(value || '').toLocaleLowerCase().normalize('NFC')
     .match(/[\p{L}\p{N}]{2,}/gu) || [];
 }
 
@@ -53,24 +52,17 @@ function bestExcerpt(content, queryTokens) {
   const paragraphs = content.split(/\n\s*\n/).map(value => value.trim()).filter(Boolean);
   const ranked = paragraphs.map((text, index) => ({ text, index, score: scoreText(text, queryTokens) }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
-  const chosen = ranked.slice(0, 3).sort((a, b) => a.index - b.index).map(item => item.text);
-  const excerpt = (chosen.join('\n\n') || content).slice(0, MAX_EXCERPT_CHARS);
-  return excerpt;
+  return (ranked.slice(0, 3).sort((a, b) => a.index - b.index).map(item => item.text).join('\n\n') || content)
+    .slice(0, MAX_EXCERPT_CHARS);
 }
 
-/**
- * Read-only retrieval for the child language-school tutor.
- * It deliberately has no route to the general-assistant collection or quarantine.
- */
+/** Read-only retrieval for the child language-school tutor. */
 export async function searchLanguageKnowledge({
-  language,
-  query,
-  baseDir = LOCAL_AI_DIR,
+  language, query, baseDir = LOCAL_AI_DIR,
   policyPath = path.join(LOCAL_AI_DIR, 'knowledge', 'policy.json'),
   limit = MAX_RESULTS
 } = {}) {
   if (!['Polish', 'English'].includes(language) || typeof query !== 'string' || !query.trim()) return [];
-
   let policy;
   try {
     policy = JSON.parse(await fs.readFile(policyPath, 'utf8'));
@@ -78,33 +70,29 @@ export async function searchLanguageKnowledge({
     return [];
   }
 
+  const school = policy.stores?.languageSchool || policy.languageSchool;
   const languageKey = language === 'English' ? 'english' : 'polish';
-  const languageCollection = policy.languageSchool?.[languageKey];
-  const sharedCollection = policy.languageSchool?.sharedPedagogy;
-  const collections = [languageCollection, sharedCollection]
-    .filter(collection => collection?.enabled === true && typeof collection.path === 'string');
-
+  const collections = [school?.[languageKey], school?.sharedPedagogy]
+    .filter(item => item?.enabled === true && typeof item.path === 'string');
   if (!collections.length) return [];
+
   const queryTokens = tokens(query);
   if (!queryTokens.length) return [];
-
   const candidates = [];
   for (const collection of collections) {
-    const directory = path.resolve(baseDir, collection.path);
     const base = path.resolve(baseDir);
+    const directory = path.resolve(base, collection.path);
     if (directory !== base && !directory.startsWith(base + path.sep)) continue;
     const files = await listTextFiles(directory, collection.path);
     for (const file of files) {
-      let stat;
       try {
-        stat = await fs.stat(file.fullPath);
+        const stat = await fs.stat(file.fullPath);
         if (stat.size > MAX_FILE_BYTES) continue;
         const content = await fs.readFile(file.fullPath, 'utf8');
         const score = scoreText(content, queryTokens);
         if (score <= 0) continue;
-        const title = path.basename(file.relativePath).replace(/\.(md|txt)$/i, '').replace(/[-_]/g, ' ');
         candidates.push({
-          title,
+          title: path.basename(file.relativePath).replace(/\.(md|txt)$/i, '').replace(/[-_]/g, ' '),
           source: file.relativePath.split(path.sep).join('/'),
           score,
           excerpt: bestExcerpt(content, queryTokens)
@@ -114,7 +102,6 @@ export async function searchLanguageKnowledge({
       }
     }
   }
-
   return candidates.sort((a, b) => b.score - a.score)
     .slice(0, Math.max(1, Math.min(MAX_RESULTS, limit)))
     .map(({ title, source, excerpt }) => ({ title, source, excerpt }));
