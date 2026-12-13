@@ -4,24 +4,38 @@ Date: 2026-12-13
 
 ## Baseline findings
 
-- Polish currently has a 32-letter alphabet, a 32-stop lesson path, a picture/word dictionary, and four reusable games (memory pairs, missing picture, listen-and-choose, first-letter selection), plus adventures and parent progress.
-- English currently has 12 vocabulary units with word cards and a listen-and-choose flow. It has separate completion and word-practice statistics.
-- English was missing a dedicated A–Z alphabet screen and did not expose the shared games from its own navigation.
-- The parent dashboard reports Polish and English separately, but the main XP/stars counters are shared. This needs a deliberate data migration before XP/stars can be split without losing existing progress.
-- The shared game data source was Polish-only, so merely exposing the game screen in English would have presented Polish vocabulary. The update changes the game word bank to use English course vocabulary when opened from English Games.
-- Child-facing lesson explanations remain localized in the existing Russian/Polish interface.
+- Polish has a 32-letter alphabet, a 32-stop lesson path, a picture/word dictionary, five shared game types, an adventure, and a parent progress view.
+- English previously had 12 vocabulary topics, word cards, and listen-and-choose practice.
+- English was missing its own alphabet screen, shared games, adventures, and a separate XP/stars economy.
+- The parent dashboard had separate English word statistics but did not yet show separate English rewards and adventure progress.
 
-## Changes in this branch
+## Implemented in feature/english-course-parity
 
-1. Added an English A–Z alphabet with child-friendly picture-word examples, speech playback, and separately persisted learned-letter progress.
-2. Added English navigation shortcuts for Learning Path, Alphabet, and Games.
-3. Exposed the existing shared games in the English course and switched their vocabulary source to English words.
-4. Made the first-letter game use the active language's alphabet.
+1. English A–Z alphabet with picture-word examples, speech playback, and separately persisted learned-letter progress.
+2. English learning-path navigation and shortcuts for Alphabet, Games, and Adventures.
+3. English curriculum expanded from 12 to 26 sequential themed units. The first two units introduce letters A–J and their first words before the existing vocabulary themes.
+4. Existing memory, missing-picture, listening, first-letter, and word-building games use English vocabulary when opened from English Games. English speech synthesis is selected in those games.
+5. English adventure island path with listen-and-choose tasks, persistent progress, and its own rewards.
+6. English lesson, adventure, and word-building rewards use separate `psk-english-xp` and `psk-english-stars` storage keys. Existing Polish XP/stars remain in their original keys and are not overwritten by English activity.
+7. Parent area shows English alphabet, completed units, word mastery, accuracy, sessions, English XP/stars, and adventure progress alongside Polish progress.
+8. Parent reset now clears both language profiles together, consistent with the existing “reset all progress” confirmation.
+9. GitHub Actions now runs the production build for pull requests targeting main as well as manual runs and main pushes.
 
-## Remaining parity work
+## Validation checklist — run before merging
 
-- Expand English from 12 vocabulary topics to a structured sequential A1 pathway and add beginner phonics/blending lessons.
-- Add English adventures and equivalent parent reporting for English letters, lesson mastery, and game activity.
-- Split XP/stars by language while migrating existing shared counters safely.
-- Audit game word lists for phonics accuracy, ensure each round has enough unique distractors, and test every game end-to-end.
-- Validate on mobile and run a production build before merging.
+- [ ] `npm.cmd run build` succeeds on Windows and GitHub Actions.
+- [ ] English path starts with A–E and F–J and unlocks units in sequence.
+- [ ] All 26 alphabet letters can be selected, spoken, and marked learned.
+- [ ] Each of the five games works in English and uses English words/audio.
+- [ ] English adventure answers advance only on correct choices and persist after reload.
+- [ ] English XP/stars increase without changing Polish XP/stars; Polish rewards do not change English totals.
+- [ ] Parent area reports both language profiles accurately.
+- [ ] Reset clears both profiles only after confirmation.
+- [ ] Tablet and desktop layouts have no overflow, clipped controls, or unreachable buttons.
+- [ ] Local AI tutor follows the active target language in both courses.
+
+## Notes
+
+- Progress remains local to the current browser/device; cross-device synchronization requires an account/backend and is not included in this branch.
+- The English curriculum is a beginner/A1 starter pathway, not a complete certified CEFR A1–C2 curriculum. It needs educator review and further graded grammar, listening, speaking, and reading content.
+- Do not merge or publish until the validation checklist is completed.
