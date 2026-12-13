@@ -443,3 +443,25 @@
 
 .leo-companion-compose button[data-leo-mic]{background:#e8f2ff;color:#315b91;border:1px solid #c9ddf6}
 .leo-companion-compose button[data-leo-mic]:active{background:#d6e8ff}
+
+
+/* Leo's avatar is 30% larger and remains comfortable on small screens */
+.leo-companion{width:min(390px,calc(100vw - 24px))}
+.leo-companion-avatar{flex-basis:99px;height:107px;border-radius:32px 32px 25px 25px}
+.leo-companion-avatar .companion-dragon{width:88px;height:94px}
+.leo-companion-bubble{padding:13px 15px}
+.leo-companion-bubble b{font-size:15px}
+.leo-companion-bubble p{font-size:14px;line-height:1.45}
+.leo-companion-actions{margin-left:107px;gap:7px}
+.leo-companion-actions button{font-size:12px;min-height:42px}
+.leo-companion-compose{margin-left:107px}
+@media(max-width:600px){
+ .leo-companion{right:8px;bottom:8px;width:min(330px,calc(100vw - 16px))}
+ .leo-companion-avatar{flex-basis:83px;height:91px;border-radius:27px}
+ .leo-companion-avatar .companion-dragon{width:75px;height:80px}
+ .leo-companion-bubble{padding:10px 12px}
+ .leo-companion-bubble p{font-size:12px}
+ .leo-companion-actions{margin-left:90px;gap:5px}
+ .leo-companion-actions button{font-size:11px;min-height:38px}
+ .leo-companion-compose{margin-left:90px}
+}
