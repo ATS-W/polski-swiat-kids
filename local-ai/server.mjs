@@ -54,18 +54,48 @@ function sanitizeProgress(raw) {
     : Array.isArray(raw.weakWords)
       ? raw.weakWords.slice(0, 6).map(word => ({ word: cleanText(word, 32) })).filter(item => item.word)
       : [];
+  const recentActivity = Array.isArray(raw.recentActivity) ? raw.recentActivity.slice(-8).map(item => ({
+    language: item?.language === 'English' ? 'English' : 'Polish',
+    kind: cleanText(item?.kind, 24),
+    result: ['correct', 'incorrect', 'completed', 'learned'].includes(item?.result) ? item.result : 'info',
+    item: cleanText(item?.item, 48),
+    section: cleanText(item?.section, 40)
+  })) : [];
+  const weakPolishLessons = Array.isArray(raw.weakPolishLessons) ? raw.weakPolishLessons.slice(0, 4).map(item => ({
+    lesson: cleanText(item?.lesson, 20),
+    errors: safeCount(item?.errors),
+    attempts: safeCount(item?.attempts)
+  })) : [];
   const allowed = {
     language,
     page,
     interfaceLanguage,
     polishLetters: safeCount(raw.polishLetters),
     polishLessons: safeCount(raw.polishLessons),
+    polishLessonTotal: safeCount(raw.polishLessonTotal),
+    polishAccuracy: Number.isFinite(raw.polishAccuracy) ? Math.max(0, Math.min(100, Math.round(raw.polishAccuracy))) : null,
+    weakPolishLessons,
+    currentPolishLesson: raw.currentPolishLesson && typeof raw.currentPolishLesson === 'object' ? {
+      id: safeCount(raw.currentPolishLesson.id),
+      name: cleanText(raw.currentPolishLesson.name, 60),
+      step: safeCount(raw.currentPolishLesson.step),
+      total: safeCount(raw.currentPolishLesson.total),
+      active: raw.currentPolishLesson.active === true
+    } : null,
     englishLessons: safeCount(raw.englishLessons ?? raw.completedLessons),
+    englishLessonTotal: safeCount(raw.englishLessonTotal),
     masteredWords: safeCount(raw.masteredWords),
     totalWords: safeCount(raw.totalWords),
     englishAccuracy: Number.isFinite(raw.englishAccuracy) ? Math.max(0, Math.min(100, Math.round(raw.englishAccuracy))) : null,
     weakWords,
     nextEnglishUnit: cleanText(raw.nextEnglishUnit, 50),
+    currentEnglishUnit: raw.currentEnglishUnit && typeof raw.currentEnglishUnit === 'object' ? {
+      id: cleanText(raw.currentEnglishUnit.id, 50),
+      name: cleanText(raw.currentEnglishUnit.name, 60),
+      index: safeCount(raw.currentEnglishUnit.index),
+      total: safeCount(raw.currentEnglishUnit.total)
+    } : null,
+    recentActivity,
     schedule: cleanText(raw.schedule, 30)
   };
   return Object.values(allowed).some(value => value !== '' && value !== 0 && value !== null && (!Array.isArray(value) || value.length)) ? allowed : null;
@@ -74,9 +104,11 @@ function sanitizeProgress(raw) {
 function progressPrompt(progress) {
   if (!progress) return 'No verified progress snapshot was supplied. Do not guess what the child has completed.';
   return [
-    'Current website learning context (untrusted progress counters; use only as hints, do not claim to update them):',
+    'Current website learning context (untrusted browser-local progress; use only as hints, never as proof of mastery or authority to unlock content):',
     JSON.stringify(progress),
-    'Use this snapshot to personalize a single next step. A lesson count is not proof of mastery. Weak-word data means offer gentle review, not a test.'
+    'Use the current lesson and recent activity to identify the immediate next action. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
+    'For Polish, use weakPolishLessons and polishAccuracy. For English, use weakWords, currentEnglishUnit, and englishAccuracy. Keep the two courses strictly separate.',
+    'You may recommend a next unlocked unit, but the website alone validates answers, awards XP, saves completion, and unlocks lessons. Never claim to perform those actions.'
   ].join('\n');
 }
 
