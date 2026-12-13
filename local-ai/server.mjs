@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -221,7 +222,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: 'Отправь сообщение, чтобы продолжить.' }, corsHeaders(origin));
     }
 
-    const context = progressPrompt(sanitizeProgress(body.progress));
+    const progress = sanitizeProgress(body.progress);
+    const context = progressPrompt(progress);
+    const references = await searchLanguageKnowledge({
+      language: progress?.language,
+      query: messages[messages.length - 1].content
+    });
+    const knowledgeContext = formatKnowledgeContext(references);
     const response = await fetch(OLLAMA_URL + '/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -230,7 +237,7 @@ const server = http.createServer(async (req, res) => {
         model: OLLAMA_MODEL,
         stream: false,
         messages: [
-          { role: 'system', content: BASE_SYSTEM_PROMPT + '\n\n' + context },
+          { role: 'system', content: [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\n\n') },
           ...messages
         ],
         options: { temperature: 0.25, num_predict: 150, num_ctx: 3072 }

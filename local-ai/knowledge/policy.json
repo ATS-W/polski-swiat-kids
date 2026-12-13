@@ -10,13 +10,18 @@
     "languageSchool": {
       "polish": {
         "path": "data/knowledge/language-school/polish",
-        "purpose": "Polish language curriculum and verified teaching resources",
-        "enabled": false
+        "purpose": "Polish language curriculum and reviewed teaching resources",
+        "enabled": true
       },
       "english": {
         "path": "data/knowledge/language-school/english",
-        "purpose": "English language curriculum and verified teaching resources",
-        "enabled": false
+        "purpose": "English language curriculum and reviewed teaching resources",
+        "enabled": true
+      },
+      "sharedPedagogy": {
+        "path": "data/knowledge/shared-pedagogy",
+        "purpose": "Shared child-safe teaching methods",
+        "enabled": true
       }
     }
   },

@@ -1,0 +1,29 @@
+name: Local AI knowledge tests
+
+on:
+  push:
+    paths:
+      - "local-ai/**"
+      - ".github/workflows/local-ai-tests.yml"
+  pull_request:
+    paths:
+      - "local-ai/**"
+      - ".github/workflows/local-ai-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run local knowledge retrieval tests
+        run: node --test local-ai/knowledge/tests/*.test.mjs
+      - name: Check local AI module syntax
+        run: node --check local-ai/server.mjs && node --check local-ai/knowledge/retrieval.mjs

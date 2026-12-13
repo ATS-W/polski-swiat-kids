@@ -36,6 +36,6 @@ The API accepts short user/assistant chat messages and a sanitized learning-prog
 
 ## Universal knowledge roadmap
 
-The future two-domain knowledge system is specified in [Leo Universal AI](../docs/LEO_UNIVERSAL_AI.md). The configuration in `knowledge/policy.json` starts with internet research, knowledge stores and model training disabled. This is intentional: source approval, local indexing, child-mode routing and evaluation must be implemented and tested before enabling them.
+The first local retrieval stage is implemented. The child tutor searches reviewed Polish or English documents plus shared pedagogy, based on the active course. The general collection is not available to child mode. Internet research, quarantine ingestion, general-assistant mode and model training remain disabled until separately implemented and reviewed.
 
-Do not mistake retrieval from a knowledge base for model training. The first stage will use reviewed local documents (RAG); model fine-tuning is a later, separately approved process.
+Run the retrieval tests with `node --test .\\local-ai\\knowledge\\tests\\retrieval.test.mjs`. See [Leo Universal AI](../docs/LEO_UNIVERSAL_AI.md) for the staged roadmap. Retrieval (RAG) supplies reference passages at answer time; it does not change model weights.
