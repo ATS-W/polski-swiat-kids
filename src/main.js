@@ -86,13 +86,14 @@ function leoProgressSnapshot(){
  const englishCorrect=englishRows.reduce((n,x)=>n+(x.firstTry||0),0);
  const currentUnit=s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(x=>x.id===s.englishUnitId):null;
  const currentPolish=COURSE.find(x=>x.id===s.lessonId);
+ const nextPolishCourse=COURSE.find((x,i)=>!s.completedLessons.includes(x.id)&&(i===0||s.completedLessons.includes(COURSE[i-1].id)));
  const weakPolish=polishWeakLessons().slice(0,4).map(x=>({lesson:String(x.course.id),errors:x.errors,attempts:x.attempts}));
  const weakEnglish=englishWeakWords().slice(0,5).map(w=>{const z=englishWordStat(w[0]);return {word:w[0],errors:z.errors,firstTry:z.firstTry,streak:z.streak}});
  return {
   language:s.page.startsWith('english')?'English':'Polish',interfaceLanguage:s.lang,page:s.page,
   polishLetters:s.learned.length,polishLessons:s.completedLessons.length,polishLessonTotal:COURSE.length,
   polishAccuracy:polishAttempts?Math.round(polishCorrect/polishAttempts*100):null,
-  weakPolishLessons:weakPolish,currentPolishLesson:currentPolish?{id:currentPolish.id,name:courseName(currentPolish),step:s.lessonStep,total:currentPolish.tasks.length,active:s.lessonActive}:null,
+  weakPolishLessons:weakPolish,nextPolishLesson:nextPolishCourse?{id:nextPolishCourse.id,name:courseName(nextPolishCourse)}:null,currentPolishLesson:currentPolish?{id:currentPolish.id,name:courseName(currentPolish),step:s.lessonStep,total:currentPolish.tasks.length,active:s.lessonActive}:null,
   englishLessons:s.englishCompleted.length,englishLessonTotal:ENGLISH_COURSE.length,
   masteredWords:ENGLISH_COURSE.flatMap(u=>u.words).filter(w=>englishMastered(w[0])).length,
   totalWords:ENGLISH_COURSE.reduce((n,u)=>n+u.words.length,0),
