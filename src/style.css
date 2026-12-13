@@ -438,3 +438,5 @@
 @media(prefers-reduced-motion:reduce){.leo-companion-avatar{animation:none}}
 
 .video-language-switch{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:18px auto 10px}.video-safety-note{max-width:900px;margin:0 auto 42px;padding:12px 16px;border-radius:14px;background:#fff8e9;color:#74603b;font-size:13px;line-height:1.55}.video-card-copy a{font-size:12px;font-weight:800;color:var(--purple,#7856d8);text-decoration:none}.video-card-copy a:hover{text-decoration:underline}
+
+.leo-companion-compose{display:flex;gap:6px;margin:8px 0 0 84px;pointer-events:auto}.leo-companion-compose input{flex:1;min-width:0;padding:10px 11px;border:1px solid #e3dcef;border-radius:12px;background:#fff;color:#302b40;font:inherit;font-size:12px;box-shadow:0 3px 10px #34234a12}.leo-companion-compose input:focus{outline:2px solid #a88ce9;outline-offset:1px}.leo-companion-compose button{flex:0 0 38px;border:0;border-radius:12px;background:#7657d8;color:#fff;font-size:18px;font-weight:900;cursor:pointer;pointer-events:auto}@media(max-width:600px){.leo-companion-compose{margin-left:70px}.leo-companion-compose input{font-size:16px}}
