@@ -21,8 +21,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Check AI Worker syntax (legacy scaffold)
-        run: node --check worker/index.js
+      - name: Check Cloudflare gateway syntax
+        run: node --check cloudflare-worker/src/index.js
       - name: Check local Ollama API syntax
         run: node --check local-ai/server.mjs
       - name: Build app
