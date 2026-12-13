@@ -1,5 +1,7 @@
 name: Deploy Polski Świat Kids
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -31,7 +33,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  # Pull requests validate the build but never publish the site.
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
