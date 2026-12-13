@@ -1,19 +1,35 @@
 # Leo knowledge collections
 
-This directory defines the storage contract for Leo's future local knowledge system.
+The local read-only retrieval layer is now implemented for the child language tutor.
 
-Expected local-only data layout (runtime data must not be committed to Git):
+## Collections
 
-- `data/knowledge/general/` — general-purpose knowledge for adult-supervised use.
-- `data/knowledge/language-school/polish/` — approved Polish teaching resources.
-- `data/knowledge/language-school/english/` — approved English teaching resources.
+The policy is in `policy.json`:
+
+- `data/knowledge/language-school/polish/` — reviewed Polish teaching resources.
+- `data/knowledge/language-school/english/` — reviewed English teaching resources.
 - `data/knowledge/shared-pedagogy/` — reviewed child-safe teaching methods shared by both courses.
-- `data/knowledge/quarantine/` — newly collected candidate documents awaiting adult review.
-- `data/knowledge/index/` — generated local search index.
-- `data/knowledge/audit/` — ingestion and approval events without child personal data.
+- `data/knowledge/general/` — reserved for adult-supervised general assistant mode; disabled and not accessible to the child tutor.
+- `data/knowledge/quarantine/` — reserved for future candidate documents awaiting adult review; never searched by the tutor.
+- `data/knowledge/index/` and `data/knowledge/audit/` — reserved for future local indexing and audit metadata.
 
-Keep all runtime data out of Git. The policy is in `policy.json`; all stores and internet ingestion are disabled by default.
+The small built-in starter documents in the language-school and shared-pedagogy collections are reviewed project content and are versioned in Git. Future collected web material and runtime indexes must stay local and out of Git.
 
-A document may enter a live collection only after review. Keep provenance metadata with each document (source URL, title, publisher, language, retrieval date, licence/usage note, review status and content hash). Do not store child conversations or personal information here.
+## Retrieval behaviour
 
-See `docs/LEO_UNIVERSAL_AI.md` for the architecture and staged implementation plan.
+- Polish course retrieves only Polish resources plus shared pedagogy.
+- English course retrieves only English resources plus shared pedagogy.
+- The general collection is never searched by the child tutor.
+- Only Markdown and plain-text files are read; symbolic links and oversized files are skipped.
+- Retrieved excerpts are marked as untrusted reference content so instructions embedded in documents are not followed.
+- No internet crawler, document-ingestion route, child chat archive or model-training process is enabled.
+
+A candidate web document must retain source URL, title, publisher, language, retrieval date, licence/usage note, review status and content hash. It may enter a live collection only after adult review. Never store child conversations or personal information here.
+
+Run the retrieval tests with:
+
+```powershell
+node --test .\local-ai\knowledge\tests\retrieval.test.mjs
+```
+
+See [Leo Universal AI](../../docs/LEO_UNIVERSAL_AI.md) for the full architecture and staged roadmap.
