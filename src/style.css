@@ -500,3 +500,10 @@
 .leo-mode-option i{position:absolute;right:12px;top:10px;color:#6b58c6;font-style:normal;font-weight:900}
 .parent-mode-panel{margin-top:0}
 @media(max-width:650px){.leo-mode-panel{padding:16px}.leo-mode-options{grid-template-columns:1fr}.leo-mode-option{min-height:0;padding:13px}.leo-mode-option small{max-width:38ch}}
+
+
+/* Explicit next-step confirmation after a child accepts Leo's suggestion */
+.leo-companion-next{margin:8px 0 0 107px;pointer-events:auto}
+.leo-companion-next button{width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:13px;background:linear-gradient(135deg,#4b9b70,#267d58);color:#fff;font:inherit;font-size:13px;font-weight:900;box-shadow:0 4px 12px #267d5830;cursor:pointer}
+.leo-companion-next button:focus-visible{outline:3px solid #f4b942;outline-offset:3px}
+@media(max-width:600px){.leo-companion-next{margin-left:90px}.leo-companion-next button{min-height:40px;font-size:12px}}
