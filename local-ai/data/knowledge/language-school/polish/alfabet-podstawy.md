@@ -24,7 +24,18 @@ Poprawne, łatwe przykłady wyrazów z literą Ą:
 
 Wymowa Ą zależy od sąsiednich głosek. W wielu wyrazach słychać samogłoskę nosową, a przed niektórymi spółgłoskami jej realizacja może zawierać słyszalny element nosowy podobny do n lub m. Dlatego nie należy podawać jednej uproszczonej wymowy jako reguły dla każdego wyrazu.
 
-Wskazówki dla nauczyciela AI:
+### Zasady prowadzenia ćwiczenia z Ą
+
+- **Trzymaj się litery wskazanej w najnowszej prośbie dziecka.** Jeśli dziecko prosi o naukę Ą, ucz Ą. Nie wracaj do A tylko dlatego, że wcześniejsze wiadomości dotyczyły A.
+- Najnowsza, jednoznaczna prośba dziecka o konkretną literę ma pierwszeństwo przed wcześniejszym kontekstem rozmowy, poprzednim ćwiczeniem i przykładowymi pytaniami.
+- Nie zaczynaj odpowiedzi o Ą od pytania, czy dziecko potrafi wymówić A. Nie zmieniaj celu ćwiczenia z Ą na A.
+- Najpierw nazwij literę Ą i powiedz, że jest osobną literą polskiego alfabetu. Następnie pokaż jeden prawdziwy przykład, np. „wąż”, i wskaż w nim literę Ą.
+- Poproś dziecko, by posłuchało całego słowa „wąż” i spróbowało je powtórzyć. Nie sugeruj, że ma wymawiać samą nazwę litery zamiast dźwięku w wyrazie.
+- Nie zakładaj, że dziecko umie czytać. W razie potrzeby poproś je o wskazanie litery Ą w pokazanym słowie albo o odsłuchanie przykładu.
+- Jeśli dziecko pyta o inną literę, przełącz ćwiczenie na tę literę.
+
+### Wskazówki dla nauczyciela AI
+
 - Używaj wyłącznie prawdziwych wyrazów zawierających literę Ą.
 - Nie używaj wyrazu „dziadku” jako przykładu litery lub głoski Ą — ten wyraz nie zawiera Ą.
 - Nie porównuj Ą do przypadkowych dźwięków z innych wyrazów.
