@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CHILD_DATA_KEYS,
+  CHILD_PROFILES_KEY,
+  ACTIVE_CHILD_PROFILE_KEY,
+  createProfileStorage,
+  migrateLegacyProgress,
+  normalizeChildName,
+  profileStorageKey,
+  readChildProfiles,
+  resolveActiveProfileId
+} from '../child-profiles.js';
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+}
+
+test('accepts a first name or nickname and rejects unsafe/overlong input', () => {
+  assert.equal(normalizeChildName('  Łucja  '), 'Łucja');
+  assert.equal(normalizeChildName("Jean-Luc"), 'Jean-Luc');
+  assert.equal(normalizeChildName('A Very Long Full Name'), '');
+  assert.equal(normalizeChildName(''), '');
+  assert.equal(normalizeChildName('Masha<script>'), '');
+});
+
+test('reads only valid child profiles and resolves active profile safely', () => {
+  const storage = memoryStorage({
+    [CHILD_PROFILES_KEY]: JSON.stringify([
+      { id: 'child-12345678', name: 'Artur', createdAt: '2026-12-14' },
+      { id: 'bad id', name: 'Ignore' }
+    ]),
+    [ACTIVE_CHILD_PROFILE_KEY]: 'missing-profile'
+  });
+  const profiles = readChildProfiles(storage);
+  assert.equal(profiles.length, 1);
+  assert.equal(resolveActiveProfileId(storage, profiles), 'child-12345678');
+});
+
+test('keeps progress separate for two child profiles', () => {
+  const storage = memoryStorage();
+  let active = 'child-aaaaaaaa';
+  const scoped = createProfileStorage(storage, () => active);
+  scoped.setItem('psk-xp', '25');
+  active = 'child-bbbbbbbb';
+  assert.equal(scoped.getItem('psk-xp'), null);
+  scoped.setItem('psk-xp', '4');
+  active = 'child-aaaaaaaa';
+  assert.equal(scoped.getItem('psk-xp'), '25');
+  active = 'child-bbbbbbbb';
+  assert.equal(scoped.getItem('psk-xp'), '4');
+});
+
+test('keeps parent PIN and shared settings global', () => {
+  const storage = memoryStorage();
+  let active = 'child-aaaaaaaa';
+  const scoped = createProfileStorage(storage, () => active);
+  scoped.setItem('psk-parent-pin-v1', 'hashed-pin');
+  scoped.setItem('psk-lang', 'ru');
+  active = 'child-bbbbbbbb';
+  assert.equal(scoped.getItem('psk-parent-pin-v1'), 'hashed-pin');
+  assert.equal(scoped.getItem('psk-lang'), 'ru');
+});
+
+test('migrates existing progress into the first profile without overwriting existing profile data', () => {
+  const storage = memoryStorage({
+    'psk-xp': '42',
+    'psk-polish-stats': '{"tasks":{"1:0":{"correct":3}}}'
+  });
+  migrateLegacyProgress(storage, 'child-aaaaaaaa');
+  assert.equal(storage.getItem(profileStorageKey('child-aaaaaaaa', 'psk-xp')), '42');
+  assert.equal(storage.getItem(profileStorageKey('child-aaaaaaaa', 'psk-polish-stats')), '{"tasks":{"1:0":{"correct":3}}}');
+  storage.setItem(profileStorageKey('child-aaaaaaaa', 'psk-xp'), '99');
+  storage.setItem('psk-xp', '7');
+  migrateLegacyProgress(storage, 'child-aaaaaaaa');
+  assert.equal(storage.getItem(profileStorageKey('child-aaaaaaaa', 'psk-xp')), '99');
+});
+
+test('scopes every known learning and Leo history key to the active profile', () => {
+  for (const key of CHILD_DATA_KEYS) {
+    assert.equal(profileStorageKey('child-aaaaaaaa', key), 'psk-child-profile:child-aaaaaaaa:' + key);
+  }
+});
