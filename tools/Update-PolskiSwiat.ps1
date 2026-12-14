@@ -119,6 +119,24 @@ try {
     Write-Log 'Checking GitHub main for updates.'
     Invoke-Git @('fetch', '--prune', 'origin')
 
+    # Refresh this updater from trusted origin/main before running update logic.
+    # Fetching does not replace the PowerShell script already executing.
+    $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
+    $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
+    $normalizeLines = { param([string]$Text) [regex]::Replace($Text, '\r\n?', "`n").TrimEnd() }
+    if ((& $normalizeLines $localUpdaterContent) -ne (& $normalizeLines $remoteUpdaterContent)) {
+        $temporaryUpdater = "$PSCommandPath.new"
+        Set-Content -LiteralPath $temporaryUpdater -Value $remoteUpdaterContent -Encoding UTF8
+        Move-Item -LiteralPath $temporaryUpdater -Destination $PSCommandPath -Force
+        $lock.Dispose()
+        $lock = $null
+        $restartArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+        if ($Scheduled) { $restartArgs += '-Scheduled' }
+        & (Join-Path $PSHOME 'powershell.exe') @restartArgs
+        exit $LASTEXITCODE
+    }
+
     $oldSha = (& git rev-parse HEAD).Trim()
     $newSha = (& git rev-parse "origin/$Branch").Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Git commit IDs.' }
