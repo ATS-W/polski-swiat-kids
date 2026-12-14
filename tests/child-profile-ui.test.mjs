@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 
 test('app starts with a parent-only profile setup gate when no child profile exists', () => {
-  assert.match(main, /readChildProfiles\(window\.localStorage\)\.length===0&&s\.page!=='parents'/);
+  assert.match(main, /!readChildProfiles\(window\.localStorage\)\.length&&s\.page!=='parents'/);
   assert.match(main, /data-page="parents"/);
 });
 
