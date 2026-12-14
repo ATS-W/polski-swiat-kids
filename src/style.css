@@ -486,3 +486,17 @@
  .leo-guide-pointer{top:-43px;font-size:11px;max-width:min(210px,72vw)}
 }
 @media(prefers-reduced-motion:reduce){.leo-guide-pointer{animation:none}}
+
+
+/* Leo learning modes: guided path, independent practice, and free play */
+.leo-mode-panel{margin:18px 0 26px;padding:22px;border-radius:24px;background:linear-gradient(120deg,#f0edff,#eaf5ff);box-shadow:0 8px 24px #33466b0b}
+.leo-mode-heading small{font-size:10px;font-weight:900;letter-spacing:1.6px;color:#8067c9}
+.leo-mode-heading h2{margin:6px 0;color:#30436d;font-size:21px}
+.leo-mode-heading p{margin:0 0 14px;color:#75819a;font-size:13px}
+.leo-mode-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.leo-mode-option{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:130px;padding:16px;border:2px solid transparent;border-radius:17px;background:#fff;color:#34466f;text-align:left}
+.leo-mode-option>span{font-size:25px}.leo-mode-option b{font-size:14px}.leo-mode-option small{font-size:11px;line-height:1.45;color:#78849a}
+.leo-mode-option.active{border-color:#8067d8;background:#faf8ff;box-shadow:0 4px 14px #8067d822}
+.leo-mode-option i{position:absolute;right:12px;top:10px;color:#6b58c6;font-style:normal;font-weight:900}
+.parent-mode-panel{margin-top:0}
+@media(max-width:650px){.leo-mode-panel{padding:16px}.leo-mode-options{grid-template-columns:1fr}.leo-mode-option{min-height:0;padding:13px}.leo-mode-option small{max-width:38ch}}
