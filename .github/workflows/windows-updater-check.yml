@@ -1,0 +1,44 @@
+name: Windows updater script checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'INSTALL_AUTO_UPDATE.ps1'
+      - 'REMOVE_AUTO_UPDATE.ps1'
+      - 'tools/**.ps1'
+      - '.github/workflows/windows-updater-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'INSTALL_AUTO_UPDATE.ps1'
+      - 'REMOVE_AUTO_UPDATE.ps1'
+      - 'tools/**.ps1'
+      - '.github/workflows/windows-updater-check.yml'
+jobs:
+  powershell-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            'INSTALL_AUTO_UPDATE.ps1',
+            'REMOVE_AUTO_UPDATE.ps1',
+            'tools/Update-PolskiSwiat.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Error ("PowerShell parse errors in {0}" -f $file)
+              $errors | Format-List
+              exit 1
+            }
+            Write-Host ("Syntax OK: {0}" -f $file)
+          }
