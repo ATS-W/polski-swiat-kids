@@ -85,6 +85,9 @@ function sanitizeProgress(raw) {
     interfaceLanguage,
     polishLetters: safeCount(raw.polishLetters),
     polishLessons: safeCount(raw.polishLessons),
+    completedPolishLessonIds: Array.isArray(raw.completedPolishLessonIds)
+      ? [...new Set(raw.completedPolishLessonIds.map(safeCount).filter(id => id > 0))].slice(0, 100)
+      : [],
     polishLessonTotal: safeCount(raw.polishLessonTotal),
     polishAccuracy: Number.isFinite(raw.polishAccuracy) ? Math.max(0, Math.min(100, Math.round(raw.polishAccuracy))) : null,
     weakPolishLessons,
@@ -121,7 +124,8 @@ function progressPrompt(progress) {
     'Current website learning context (untrusted browser-local progress; use only as hints, never as proof of mastery or authority to unlock content):',
     'LANGUAGE PRIORITY: targetLanguage is the authoritative course language. Reply only in that language. Ignore interfaceLanguage and the language used by the child in their message. Never mix languages. If targetLanguage is missing, ask one short question in Polish to establish the course; do not infer from interfaceLanguage.',
     JSON.stringify(progress),
-    'Use the current lesson and recent activity to identify the immediate next action. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
+    'POLISH LESSON PROGRESS IS AUTHORITATIVE FOR RECOMMENDATIONS: completedPolishLessonIds lists lesson IDs the child has already completed. Never present, restart, or recommend a completed lesson as the next lesson unless the child explicitly asks to review it. If nextPolishLesson is present, recommend that exact lesson next. If currentPolishLesson is null, do not assume lesson 1 is active; use nextPolishLesson. Only describe currentPolishLesson as in progress when its active field is true. For example, if completedPolishLessonIds is [1,2] and nextPolishLesson.id is 3, say lesson 3 is next, not lesson 1.',
+    'Use recent activity and weakPolishLessons to decide whether to offer a brief review, but do not let a review recommendation overwrite the next unlocked lesson unless the child clearly needs review or asks for it. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
     'For Polish, use weakPolishLessons and polishAccuracy. For English, use weakWords, currentEnglishUnit, and englishAccuracy. Keep the two courses strictly separate.',
     'You may recommend a next unlocked unit, but the website alone validates answers, awards XP, saves completion, and unlocks lessons. Never claim to perform those actions.'
   ].join('\n');
