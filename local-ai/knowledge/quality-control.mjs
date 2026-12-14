@@ -37,7 +37,7 @@ function requestedList(message) {
   const countMatch = text.match(/\b(\d{1,2})\b|\b(one|two|three|four|five|jeden|jedna|dwa|dwie|trzy|cztery|pięć)\b/i);
   const countWords = { one: 1, two: 2, three: 3, four: 4, five: 5, jeden: 1, jedna: 1, dwa: 2, dwie: 2, trzy: 3, cztery: 4, pięć: 5 };
   const count = countMatch ? Number(countMatch[1] || countWords[countMatch[2]?.toLowerCase()]) : 0;
-  const letterMatch = text.match(/(?:letter|litera)\s+([A-ZĄĆĘŁŃÓŚŹŻ])/i);
+  const letterMatch = text.match(/(?:letter|liter[aeę])\s+([A-ZĄĆĘŁŃÓŚŹŻ])/i);
   const begins = /begin(?:ning)?\s+with|start(?:ing)?\s+with|zaczyn\p{L}*\s+się\s+na|na\s+literę/iu.test(text);
   return count >= 1 && count <= 5 && letterMatch && begins
     ? { count, letter: letterMatch[1].toLocaleUpperCase() }
