@@ -47,7 +47,7 @@ test('rejects incorrect count, unverified meaning, excessive length and false pr
   const result = validateReply({
     language: 'English',
     userMessage: enRequest,
-    reply: '1. Ball — A ball is used for playing.\n2. Book — A book is a fruit.\nI have unlocked your next lesson and awarded XP. This is a very long extra explanation that is not suitable for a young beginner.'
+    reply: '1. Ball — A ball is used for playing.\n2. Book — A book is a fruit.\nI have unlocked your next lesson and awarded XP. This is a very long extra explanation that is not suitable for a young beginner because it contains too many details, repeats the same idea several times, uses difficult vocabulary, adds unrelated information, and continues long after the child has already received the simple answer that was requested.'
   });
   assert.equal(result.ok, false);
   assert.ok(result.failures.some(item => item.code === 'exact-count'));
