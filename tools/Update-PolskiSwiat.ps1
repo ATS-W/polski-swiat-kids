@@ -106,6 +106,15 @@ try {
     if ($dirty.Count -gt 0) { throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.' }
 
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
+    if ($apiWasRunning) {
+        $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
+        if ([string]::IsNullOrWhiteSpace($persistentSecret)) {
+            $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Machine')
+        }
+        if ([string]::IsNullOrWhiteSpace($persistentSecret) -and [string]::IsNullOrWhiteSpace($env:AI_PROXY_SECRET)) {
+            throw 'AI_PROXY_SECRET is not available persistently. The update was stopped before changing files so the running API cannot be left offline.'
+        }
+    }
 
     Write-Log 'Checking GitHub main for updates.'
     Invoke-Git @('fetch', '--prune', 'origin', $Branch)
