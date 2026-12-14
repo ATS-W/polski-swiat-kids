@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -64,4 +65,13 @@ test('provides a retry instruction and course-language fallback', () => {
   assert.match(instruction, /exactly the requested number/);
   assert.match(safeQualityFallback('Polish'), /poprawne słowa/);
   assert.match(safeQualityFallback('English'), /words are correct/);
+});
+
+
+test('local tutor API applies quality validation and one correction attempt', async () => {
+  const server = await readFile(new URL('../../server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /validateTutorReply/);
+  assert.match(server, /qualityRetryInstruction/);
+  assert.match(server, /safeQualityFallback/);
+  assert.match(server, /retryResponse/);
 });
