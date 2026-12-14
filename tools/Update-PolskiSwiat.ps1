@@ -117,7 +117,7 @@ try {
     }
 
     Write-Log 'Checking GitHub main for updates.'
-    Invoke-Git @('fetch', '--prune', 'origin', $Branch)
+    Invoke-Git @('fetch', '--prune', 'origin')
 
     $oldSha = (& git rev-parse HEAD).Trim()
     $newSha = (& git rev-parse "origin/$Branch").Trim()
