@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
+import { validateTutorReply, qualityRetryInstruction, safeQualityFallback } from './quality-control.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -261,8 +262,65 @@ const server = http.createServer(async (req, res) => {
 
     if (!response.ok) return send(res, 502, { error: 'Лео пока не может ответить. Попробуй позже.' }, corsHeaders(origin));
     const result = await response.json();
-    const reply = typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+    let reply = typeof result.message?.content === 'string' ? result.message.content.trim() : '';
     if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
+
+    // Run deterministic checks only when the active course is known.
+    // Unknown vocabulary outside the curated starter sets is not falsely marked as incorrect.
+    if (progress?.language) {
+      const validation = validateTutorReply({
+        reply,
+        userMessage: messages[messages.length - 1].content,
+        language: progress.language,
+        progressLanguage: progress.language
+      });
+
+      if (!validation.ok) {
+        console.warn('[Leo Quality Control] First draft rejected:', validation.issues.join(', '));
+        const retryInstruction = qualityRetryInstruction(validation, progress.language);
+        try {
+          const retryResponse = await fetch(OLLAMA_URL + '/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(180_000),
+            body: JSON.stringify({
+              model: OLLAMA_MODEL,
+              stream: false,
+              messages: [
+                { role: 'system', content: [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\\n\\n') },
+                ...messages.slice(-6),
+                { role: 'assistant', content: reply },
+                { role: 'user', content: retryInstruction }
+              ],
+              options: { temperature: 0.15, num_predict: 150, num_ctx: 3072 }
+            })
+          });
+          if (retryResponse.ok) {
+            const retryResult = await retryResponse.json();
+            const retryReply = typeof retryResult.message?.content === 'string' ? retryResult.message.content.trim() : '';
+            const retryValidation = validateTutorReply({
+              reply: retryReply,
+              userMessage: messages[messages.length - 1].content,
+              language: progress.language,
+              progressLanguage: progress.language
+            });
+            if (retryReply && retryValidation.ok) {
+              reply = retryReply;
+            } else {
+              console.warn('[Leo Quality Control] Retry rejected:', retryValidation.issues.join(', ') || 'empty_reply');
+              reply = safeQualityFallback(progress.language);
+            }
+          } else {
+            console.warn('[Leo Quality Control] Retry request failed with HTTP', retryResponse.status);
+            reply = safeQualityFallback(progress.language);
+          }
+        } catch {
+          console.warn('[Leo Quality Control] Retry request failed.');
+          reply = safeQualityFallback(progress.language);
+        }
+      }
+    }
+
     return send(res, 200, { reply: reply.slice(0, 1400) }, corsHeaders(origin));
   } catch (error) {
     const status = error.status || 502;
