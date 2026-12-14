@@ -26,3 +26,13 @@ Leo only observes interactions inside the learning page and the learning statist
 - The 45-second pause hint depends on the page remaining open and visible.
 - Progress remains local to this browser/device as in the current app.
 - A model-generated hint depends on the local AI server and protected gateway being available. The visual pointer and built-in guidance do not require AI availability.
+
+
+## Learning modes — guided foundation
+
+The app offers three locally persisted modes:
+- **Guided learning** (default): selecting it opens the next recommended unlocked lesson or review. Leo's companion is opened and gives a short step-by-step welcome.
+- **Independent practice**: the child remains in the current area and chooses lessons or games; Leo remains available on request.
+- **Free play**: opens the game hub for the currently selected language. The child chooses the activity.
+
+The mode selector appears on the home screen and in the parent area. It stores only the mode name in this browser (psk-leo-learning-mode); it does not transmit a child profile or add tracking. Selecting a mode never submits an answer or awards XP. Guided mode delegates lesson selection to the existing recommendedStudy/startRecommendedStudy logic, which respects unlocked lessons and existing review signals. Free play opens the game hub but does not start a game automatically.
