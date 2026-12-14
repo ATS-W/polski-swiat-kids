@@ -133,7 +133,7 @@ try {
 
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $bundle = Join-Path $BackupDir "polski-swiat-$stamp.bundle"
-    Invoke-Git @('bundle', 'create', $bundle, $oldSha)
+    Invoke-Git @('bundle', 'create', $bundle, 'refs/heads/main')
 
     if ($apiWasRunning) { Stop-LeoApi }
 
