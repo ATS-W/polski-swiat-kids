@@ -10,7 +10,7 @@ import {
   profileStorageKey,
   readChildProfiles,
   resolveActiveProfileId
-} from '../child-profiles.js';
+} from '../src/child-profiles.js';
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
