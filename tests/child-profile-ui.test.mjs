@@ -25,5 +25,5 @@ test('all learning progress reads and writes use profile-scoped storage', () => 
 
 test('Leo receives the active first name as part of the current progress snapshot', () => {
   assert.match(main, /childName:activeChildProfile\(\)\?\.name\|\|''/);
-  assert.match(main, /Привет, '\)+escHtml\(childName\)/);
+  assert.ok(main.includes("childName?(ru?'Привет, ':'Cześć, ')+escHtml(childName)"));
 });
