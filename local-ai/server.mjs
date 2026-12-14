@@ -63,7 +63,7 @@ function sanitizeProgress(raw) {
   const page = cleanText(raw.page, 40);
   const interfaceLanguage = ['ru', 'pl'].includes(raw.interfaceLanguage) ? raw.interfaceLanguage : '';
   const childNameCandidate = cleanText(raw.childName, 24);
-  const childName = /^[\\p{L}][\\p{L}'’ -]{0,23}$/u.test(childNameCandidate) && childNameCandidate.split(/\\s+/).length <= 2 ? childNameCandidate : '';
+  const childName = /^[\p{L}][\p{L}'’ -]{0,23}$/u.test(childNameCandidate) && childNameCandidate.split(/\s+/).length <= 2 ? childNameCandidate : '';
   const weakWords = Array.isArray(raw.weakEnglishWords)
     ? raw.weakEnglishWords.slice(0, 5).map(item => ({
         word: cleanText(item?.word, 32),
