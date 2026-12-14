@@ -1,0 +1,167 @@
+[CmdletBinding()]
+param([switch]$Scheduled)
+
+$ErrorActionPreference = 'Stop'
+$RepoUrl = 'https://github.com/ATS-W/polski-swiat-kids'
+$Branch = 'main'
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$StateDir = Join-Path $env:LOCALAPPDATA 'PolskiSwiatKids'
+$LogFile = Join-Path $StateDir 'auto-update.log'
+$LockFile = Join-Path $StateDir 'update.lock'
+$BackupDir = Join-Path $StateDir 'backups'
+$ApiUrl = 'http://127.0.0.1:8788'
+
+New-Item -ItemType Directory -Force -Path $StateDir, $BackupDir | Out-Null
+
+function Write-Log([string]$Message) {
+    $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
+    Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
+}
+
+function Invoke-Git([string[]]$GitArgs) {
+    & git @GitArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw ('git {0} failed with exit code {1}' -f ($GitArgs -join ' '), $LASTEXITCODE)
+    }
+}
+
+function Get-LeoApiProcesses {
+    @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+        Where-Object { $_.CommandLine -match 'local-ai[\\/]+server\.mjs' })
+}
+
+function Stop-LeoApi {
+    foreach ($process in (Get-LeoApiProcesses)) {
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 2
+}
+
+function Start-LeoApi {
+    $secret = $env:AI_PROXY_SECRET
+    if ([string]::IsNullOrWhiteSpace($secret)) {
+        $secret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
+    }
+    if ([string]::IsNullOrWhiteSpace($secret)) {
+        $secret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Machine')
+    }
+    if ([string]::IsNullOrWhiteSpace($secret)) {
+        throw 'AI_PROXY_SECRET is not available in the scheduled task environment. Set it as a persistent Windows user environment variable before enabling automatic API restarts.'
+    }
+
+    $env:AI_PROXY_SECRET = $secret
+    if ([string]::IsNullOrWhiteSpace($env:OLLAMA_MODEL)) {
+        $savedModel = [Environment]::GetEnvironmentVariable('OLLAMA_MODEL', 'User')
+        if ([string]::IsNullOrWhiteSpace($savedModel)) { $savedModel = 'qwen2.5:3b' }
+        $env:OLLAMA_MODEL = $savedModel
+    }
+    if ([string]::IsNullOrWhiteSpace($env:ALLOWED_ORIGINS)) {
+        $env:ALLOWED_ORIGINS = 'http://localhost:5173,https://ats-w.github.io'
+    }
+
+    $node = (Get-Command node.exe -ErrorAction Stop).Source
+    Start-Process -FilePath $node -ArgumentList @('local-ai/server.mjs') -WorkingDirectory $ProjectRoot -WindowStyle Hidden | Out-Null
+
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Seconds 2
+        try {
+            $health = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 3
+            if ($health.ok -and $health.modelConfigured -and $health.ollamaAvailable -and $health.proxyAuthConfigured) {
+                return
+            }
+        } catch { }
+    }
+    throw 'Leo local API did not pass its health check after restart.'
+}
+
+$lock = $null
+$apiWasRunning = $false
+$oldSha = $null
+$updated = $false
+
+try {
+    $lock = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+} catch {
+    exit 0
+}
+
+try {
+    Set-Location $ProjectRoot
+
+    if (-not (Test-Path (Join-Path $ProjectRoot '.git'))) { throw 'This folder is not a Git working copy.' }
+    if (-not (Test-Path (Join-Path $ProjectRoot 'package-lock.json'))) { throw 'package-lock.json is missing; refusing an automatic dependency update.' }
+    if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { throw 'Git is not installed or not available in PATH.' }
+    if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'npm is not installed or not available in PATH.' }
+
+    $remote = (& git remote get-url origin).Trim()
+    if ($LASTEXITCODE -ne 0 -or $remote -notmatch '^(https://github\.com/ATS-W/polski-swiat-kids(\.git)?|git@github\.com:ATS-W/polski-swiat-kids(\.git)?)$') {
+        throw 'The origin remote does not match the expected ATS-W/polski-swiat-kids repository.'
+    }
+
+    $branchName = (& git branch --show-current).Trim()
+    if ($branchName -ne $Branch) { throw "Expected local branch '$Branch'; found '$branchName'. No files were changed." }
+
+    $dirty = @(& git status --porcelain --untracked-files=all)
+    if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the working tree.' }
+    if ($dirty.Count -gt 0) { throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.' }
+
+    $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
+
+    Write-Log 'Checking GitHub main for updates.'
+    Invoke-Git @('fetch', '--prune', 'origin', $Branch)
+
+    $oldSha = (& git rev-parse HEAD).Trim()
+    $newSha = (& git rev-parse "origin/$Branch").Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the Git commit IDs.' }
+
+    if ($oldSha -eq $newSha) {
+        Write-Log 'Already up to date.'
+        exit 0
+    }
+
+    & git merge-base --is-ancestor $oldSha $newSha
+    if ($LASTEXITCODE -ne 0) { throw 'Remote main is not a fast-forward of this local checkout. No update was applied.' }
+
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $bundle = Join-Path $BackupDir "polski-swiat-$stamp.bundle"
+    Invoke-Git @('bundle', 'create', $bundle, $oldSha)
+
+    if ($apiWasRunning) { Stop-LeoApi }
+
+    try {
+        Invoke-Git @('merge', '--ff-only', "origin/$Branch")
+        & npm.cmd ci --ignore-scripts
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
+
+        & npm.cmd run build
+        if ($LASTEXITCODE -ne 0) { throw 'The production build failed.' }
+
+        if ($apiWasRunning) { Start-LeoApi }
+        $updated = $true
+        Write-Log "Update successful: $oldSha -> $newSha"
+    } catch {
+        $failure = $_.Exception.Message
+        Write-Log "Update failed; rolling back: $failure"
+        if ($apiWasRunning) { Stop-LeoApi }
+        Invoke-Git @('reset', '--hard', $oldSha)
+        & npm.cmd ci --ignore-scripts
+        & npm.cmd run build
+        if ($apiWasRunning) {
+            try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
+        }
+        throw $failure
+    }
+
+    Get-ChildItem -LiteralPath $BackupDir -Filter '*.bundle' -File |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip 5 |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+
+    if ($updated) { Write-Log 'Update process completed.' }
+} catch {
+    Write-Log "ERROR: $($_.Exception.Message)"
+    if (-not $Scheduled) { Write-Error $_ }
+    exit 1
+} finally {
+    if ($lock) { $lock.Dispose() }
+}
