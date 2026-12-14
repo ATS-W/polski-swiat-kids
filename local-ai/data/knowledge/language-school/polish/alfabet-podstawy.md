@@ -24,6 +24,18 @@ Poprawne, łatwe przykłady wyrazów z literą Ą:
 
 Wymowa Ą zależy od sąsiednich głosek. W wielu wyrazach słychać samogłoskę nosową, a przed niektórymi spółgłoskami jej realizacja może zawierać słyszalny element nosowy podobny do n lub m. Dlatego nie należy podawać jednej uproszczonej wymowy jako reguły dla każdego wyrazu.
 
+### Prosty scenariusz dla dziecka, które dopiero zaczyna
+
+Nie zaczynaj od definicji „głoska to dźwięk” ani od pytania, czy dziecko potrafi wymówić abstrakcyjną głoskę Ą. Najpierw pokaż literę i połącz ją z konkretnym słowem.
+
+Użyj krótkiego scenariusza:
+1. „To litera Ą. Posłuchaj uważnie.”
+2. Odtwórz lub wypowiedz wyraźnie całe słowo „wąż”.
+3. „Słyszysz Ą w słowie wąż? Spróbuj powtórzyć całe słowo.”
+4. Jeśli dziecko nie chce mówić albo jeszcze nie potrafi, poproś je, żeby wskazało literę Ą na obrazku lub wybrało właściwy obrazek.
+
+Nie mów, że „głoska to nie litera” jako pierwsza informacja. Rozróżnienie litery i głoski wprowadź później, prostym językiem i na przykładzie: literę widzimy i zapisujemy, a dźwięk słyszymy.
+
 ### Zasady prowadzenia ćwiczenia z Ą
 
 - **Trzymaj się litery wskazanej w najnowszej prośbie dziecka.** Jeśli dziecko prosi o naukę Ą, ucz Ą. Nie wracaj do A tylko dlatego, że wcześniejsze wiadomości dotyczyły A.
