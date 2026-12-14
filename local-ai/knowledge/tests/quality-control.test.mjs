@@ -5,7 +5,7 @@ import {
   validateTutorReply,
   qualityRetryInstruction,
   safeQualityFallback
-} from '../quality-control.mjs';
+} from '../../quality-control.mjs';
 
 test('accepts a correct Polish beginner vocabulary list', () => {
   const result = validateTutorReply({
