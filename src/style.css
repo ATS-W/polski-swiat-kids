@@ -465,3 +465,24 @@
  .leo-companion-actions button{font-size:11px;min-height:38px}
  .leo-companion-compose{margin-left:90px}
 }
+
+/* Leo's interactive teacher mode: visible pointer and a more expressive companion */
+.leo-guide-pointer{position:absolute;z-index:30;left:50%;top:-48px;transform:translateX(-50%);width:max-content;max-width:min(250px,75vw);padding:9px 12px;border:2px solid #fff;border-radius:14px;background:#7657d8;color:#fff;font-size:12px;font-weight:900;line-height:1.35;text-align:center;white-space:normal;box-shadow:0 7px 22px #35245b55;pointer-events:none;animation:leoPointerNudge .8s ease-in-out infinite alternate}
+.leo-guide-pointer:after{content:"";position:absolute;left:50%;bottom:-8px;width:13px;height:13px;transform:translateX(-50%) rotate(45deg);background:#7657d8;border-right:2px solid #fff;border-bottom:2px solid #fff}
+.leo-spotlight{scroll-margin:150px!important}
+.leo-companion{width:min(430px,calc(100vw - 24px))}
+.leo-companion-avatar{flex-basis:116px;height:126px;border-radius:36px 36px 28px 28px}
+.leo-companion-avatar .companion-dragon{width:104px;height:112px}
+.leo-companion-bubble{padding:14px 16px}
+.leo-companion-bubble p{font-size:14px;line-height:1.5}
+.leo-companion-actions button{min-height:44px;font-size:12px}
+@keyframes leoPointerNudge{from{margin-top:0}to{margin-top:5px}}
+@media(max-width:600px){
+ .leo-companion{width:min(350px,calc(100vw - 16px))}
+ .leo-companion-avatar{flex-basis:92px;height:100px;border-radius:29px}
+ .leo-companion-avatar .companion-dragon{width:83px;height:88px}
+ .leo-companion-bubble{padding:10px 12px}
+ .leo-companion-bubble p{font-size:12px}
+ .leo-guide-pointer{top:-43px;font-size:11px;max-width:min(210px,72vw)}
+}
+@media(prefers-reduced-motion:reduce){.leo-guide-pointer{animation:none}}
