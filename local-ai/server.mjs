@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
+import { sanitizeChildName } from './knowledge/child-name.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -62,8 +63,7 @@ function sanitizeProgress(raw) {
   const language = requestedLanguage === 'English' ? 'English' : requestedLanguage === 'Polish' ? 'Polish' : '';
   const page = cleanText(raw.page, 40);
   const interfaceLanguage = ['ru', 'pl'].includes(raw.interfaceLanguage) ? raw.interfaceLanguage : '';
-  const childNameCandidate = cleanText(raw.childName, 24);
-  const childName = /^[\p{L}][\p{L}'’ -]{0,23}$/u.test(childNameCandidate) && childNameCandidate.split(/\s+/).length <= 2 ? childNameCandidate : '';
+  const childName = sanitizeChildName(raw.childName);
   const weakWords = Array.isArray(raw.weakEnglishWords)
     ? raw.weakEnglishWords.slice(0, 5).map(item => ({
         word: cleanText(item?.word, 32),
