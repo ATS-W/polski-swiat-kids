@@ -26,4 +26,4 @@ jobs:
       - name: Run local knowledge retrieval tests
         run: node --test local-ai/knowledge/tests/*.test.mjs
       - name: Check local AI module syntax
-        run: node --check local-ai/server.mjs && node --check local-ai/knowledge/retrieval.mjs
+        run: node --check local-ai/server.mjs && node --check local-ai/knowledge/retrieval.mjs && node --check local-ai/quality-control.mjs
