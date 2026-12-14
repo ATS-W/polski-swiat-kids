@@ -80,8 +80,10 @@ function recordLeoActivity(kind,details={}){
 }
 function leoCurrentTaskContext(){
  if(s.page==='lessons'&&s.lessonActive){
-  const course=COURSE.find(x=>x.id===s.lessonId),task=course?.tasks[s.lessonStep],stat=polishTaskStat(s.lessonId,s.lessonStep);
-  return {area:'polish-lesson',lesson:course?courseName(course):'',step:s.lessonStep+1,total:course?.tasks.length||0,taskType:task?.kind||'choice',prompt:task?(s.lang==='ru'?task.prompt:task.pl):'',attempts:stat.attempts,errors:stat.errors};
+  const course=COURSE.find(x=>x.id===s.lessonId),task=course?.tasks[s.lessonStep];
+  if(!task)return {area:'polish-lesson-complete',lesson:course?courseName(course):''};
+  const stat=polishTaskStat(s.lessonId,s.lessonStep);
+  return {area:'polish-lesson',lesson:course?courseName(course):'',step:s.lessonStep+1,total:course?.tasks.length||0,taskType:task.kind||'choice',prompt:s.lang==='ru'?task.prompt:task.pl,attempts:stat.attempts,errors:stat.errors};
  }
  if(s.page==='english'&&s.englishUnitId){
   const unit=s.englishUnitId==='__review__'?null:ENGLISH_COURSE.find(x=>x.id===s.englishUnitId),word=s.englishDeck[s.englishIndex];
@@ -314,9 +316,9 @@ function leoCoachCopy(){
  const ru=s.lang==='ru';
  if(s.page==='lessons'&&s.lessonActive){
   const course=COURSE.find(x=>x.id===s.lessonId),task=course?.tasks[s.lessonStep];
-  if(task){const learn=task.kind==='learn',selector=learn?'[data-lesson-next]':'[data-lesson-answer]';
-   return {text:ru?'Я рядом! Сейчас мы изучаем '+courseName(course)+'. '+(learn?'Послушай слово, затем нажми «Дальше».':'Посмотри на задание и выбери один из вариантов.'):'Jestem tutaj! Teraz uczymy się: '+courseName(course)+'. '+(learn?'Posłuchaj słowa, a potem kliknij „Dalej”.':'Przeczytaj zadanie i wybierz jedną odpowiedź.'),selector,hint:ru?(learn?'Нажми «Дальше» здесь.':'Выбери один из вариантов ответа здесь.'):(learn?'Kliknij tutaj „Dalej”.':'Wybierz tutaj jedną odpowiedź.'),page:'lessons'};
-  }
+  if(!task)return {text:ru?'Ты закончил этот урок! Давай вернёмся к учебному пути.':'Ukończyłeś tę lekcję! Wróćmy do ścieżki nauki.',selector:'[data-lesson-map]',hint:ru?'Нажми, чтобы вернуться к карте уроков.':'Kliknij, aby wrócić do mapy lekcji.',page:'lessons'};
+  const learn=task.kind==='learn',selector=learn?'[data-lesson-next]':'[data-lesson-answer]';
+  return {text:ru?'Я рядом! Сейчас мы изучаем '+courseName(course)+'. '+(learn?'Послушай слово, затем нажми «Дальше».':'Посмотри на задание и выбери один из вариантов.'):'Jestem tutaj! Teraz uczymy się: '+courseName(course)+'. '+(learn?'Posłuchaj słowa, a potem kliknij „Dalej”.':'Przeczytaj zadanie i wybierz jedną odpowiedź.'),selector,hint:ru?(learn?'Нажми «Дальше» здесь.':'Выбери один из вариантов ответа здесь.'):(learn?'Kliknij tutaj „Dalej”.':'Wybierz tutaj jedną odpowiedź.'),page:'lessons'};
  }
  if((s.page==='games'||s.page==='english-games')&&s.gameMode!=='hub'){
   const selectors={memory:'[data-memory-card]:not([disabled])',missing:s.missingPhase==='show'?'[data-missing-hide]':'[data-missing-choice]:not([disabled])',sound:s.soundAnswered?'[data-sound-next]':'[data-game-sound-prompt]',build:s.buildSolved?'[data-build-next]':'[data-build-tile]',first:'[data-choice]'};
@@ -334,7 +336,7 @@ function leoCoachCopy(){
  english:{text:ru?'Будем учить английский по картинкам и на слух.':'Będziemy uczyć się angielskiego przez obrazki i słuchanie.',selector:'[data-english-start]:not([disabled])',hint:ru?'Выбери первую доступную тему.':'Wybierz pierwszy dostępny temat.',page:'english'},'english-alphabet':{text:ru?'Здесь мы изучаем 26 английских букв.':'Tutaj poznajemy 26 liter angielskiego alfabetu.',selector:'[data-en-letter]',hint:ru?'Выбери букву и послушай её.':'Wybierz literę i posłuchaj jej.',page:'english-alphabet'},'english-adventures':{text:ru?'В английских приключениях мы слушаем слова и исследуем острова.':'W angielskich przygodach słuchamy słów i odkrywamy wyspy.',selector:'[data-english-adventure-answer]',hint:ru?'Послушай слово и выбери правильный ответ.':'Posłuchaj słowa i wybierz poprawną odpowiedź.',page:'english-adventures'},'english-games':{text:ru?'Здесь игры используют английские слова.':'W tych grach ćwiczymy angielskie słowa.',selector:'[data-game-start]',hint:ru?'Выбери игру, чтобы rozpocząć.':'Wybierz grę, aby rozpocząć.',page:'english-games'},
  parents:{text:ru?'Здесь родители могут посмотреть учебный прогресс.':'Tutaj rodzice mogą sprawdzić postępy w nauce.',selector:'.parent-panel',hint:ru?'Это раздел для взрослых.':'To sekcja dla dorosłych.',page:'parents'}
  };
- if(s.page==='english'&&s.englishUnitId){return {text:ru?'Слушай слово и выбирай подходящую картинку. Если трудно — попроси меня объяснить.':'Posłuchaj słowa i wybierz odpowiedni obrazek. Jeśli to trudne — poproś mnie o wyjaśnienie.',selector:s.englishIndex===-1?'[data-english-practice]':'[data-english-say]',hint:ru?'Нажми сюда, чтобы продолжить урок.':'Kliknij tutaj, aby kontynuować lekcję.',page:'english'}}
+ if(s.page==='english'&&s.englishUnitId){const selector=s.englishIndex===-1?'[data-english-practice]':s.englishAnswered?'[data-english-next]':'[data-english-answer]';return {text:ru?'Я вижу твой английский урок. Послушай слово и выбери подходящую картинку. Если трудно — я подскажу.':'Widzę twoją lekcję angielskiego. Posłuchaj słowa i wybierz odpowiedni obrazek. Jeśli to trudne — podpowiem.',selector,hint:ru?(s.englishIndex===-1?'Нажми, чтобы начать упражнение.':s.englishAnswered?'Нажми, чтобы перейти дальше.':'Выбери подходящую картинку.'):(s.englishIndex===-1?'Kliknij, aby rozpocząć ćwiczenie.':s.englishAnswered?'Kliknij, aby przejść dalej.':'Wybierz odpowiedni obrazek.'),page:'english'}}
  if(s.page==='english'&&!s.englishUnitId){const weak=englishWeakWords();if(weak.length){return {text:ru?'Я посмотрел на твои ответы. Некоторые слова пока требуют практики. Давай повторим их вместе.':'Przejrzałem twoje odpowiedzi. Niektóre słowa wymagają jeszcze ćwiczeń. Powtórzmy je razem.',selector:'[data-english-review]',hint:ru?'Нажми «Повторить сложные слова». Я подготовил для тебя короткую тренировку.':'Kliknij „Powtórz trudne słowa”. Przygotowałem krótkie ćwiczenie.',page:'english'}}}
  return map[s.page]||map.home;
 }
