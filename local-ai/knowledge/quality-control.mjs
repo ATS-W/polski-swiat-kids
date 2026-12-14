@@ -57,7 +57,7 @@ function languageCheck(reply, language) {
   const otherHits = tokens.filter(token => other.has(token));
   const ownHits = tokens.filter(token => own.has(token));
   // Short vocabulary items may be shared across languages; require a clear cluster of foreign-language markers.
-  return otherHits.length >= 2 && ownHits.length === 0
+  return otherHits.length >= 2
     ? { ok: false, code: 'language-mix', detail: 'The reply contains markers from the wrong course language.' }
     : { ok: true, code: 'language-lock' };
 }
