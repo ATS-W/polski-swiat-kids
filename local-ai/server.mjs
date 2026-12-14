@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
+import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -244,25 +245,63 @@ const server = http.createServer(async (req, res) => {
       query: messages[messages.length - 1].content
     });
     const knowledgeContext = formatKnowledgeContext(references);
-    const response = await fetch(OLLAMA_URL + '/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(180_000),
-      body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        stream: false,
-        messages: [
-          { role: 'system', content: [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\n\n') },
-          ...messages
-        ],
-        options: { temperature: 0.25, num_predict: 150, num_ctx: 3072 }
-      })
+    const language = progress?.language || 'Polish';
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\n\n');
+
+    async function generate(systemContent) {
+      const response = await fetch(OLLAMA_URL + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(180_000),
+        body: JSON.stringify({
+          model: OLLAMA_MODEL,
+          stream: false,
+          messages: [
+            { role: 'system', content: systemContent },
+            ...messages
+          ],
+          options: { temperature: 0.15, num_predict: 150, num_ctx: 3072 }
+        })
+      });
+      if (!response.ok) return '';
+      const result = await response.json();
+      return typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+    }
+
+    let reply = await generate(baseSystem);
+    if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
+
+    let quality = validateReply({
+      reply,
+      language,
+      userMessage: messages[messages.length - 1].content
     });
 
-    if (!response.ok) return send(res, 502, { error: 'Лео пока не может ответить. Попробуй позже.' }, corsHeaders(origin));
-    const result = await response.json();
-    const reply = typeof result.message?.content === 'string' ? result.message.content.trim() : '';
-    if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
+    if (!quality.ok) {
+      console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
+      const retryInstruction = qualityRetryPrompt(
+        quality.failures,
+        language,
+        messages[messages.length - 1].content
+      );
+      const retryReply = await generate([baseSystem, retryInstruction].join('\n\n'));
+      const retryQuality = retryReply ? validateReply({
+        reply: retryReply,
+        language,
+        userMessage: messages[messages.length - 1].content
+      }) : { ok: false, failures: [{ code: 'retry-empty' }] };
+
+      if (retryQuality.ok) {
+        reply = retryReply;
+      } else {
+        console.warn('[Leo quality control] Retry rejected; using reviewed fallback:', retryQuality.failures.map(item => item.code).join(', '));
+        reply = fallbackReply({
+          language,
+          userMessage: messages[messages.length - 1].content
+        });
+      }
+    }
+
     return send(res, 200, { reply: reply.slice(0, 1400) }, corsHeaders(origin));
   } catch (error) {
     const status = error.status || 502;
