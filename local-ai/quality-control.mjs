@@ -53,7 +53,7 @@ function requestedList(message, language) {
     : /\b(words?|examples?)\b/u.test(text);
   const letterMatch = language === 'Polish'
     ? text.match(/\b(?:liter(?:ę|a)|na\s+literę)\s+([a-ząćęłńóśźż])/u)
-    : text.match(/\b(?:letter|beginning with)\s+([a-z])/u);
+    : (text.match(/\bletter\s+([a-z])\b/u) || text.match(/\bbeginning with\s+([a-z])\b/u));
   return asksForWords && letterMatch
     ? { count: Number.isInteger(count) ? count : null, letter: letterMatch[1] }
     : null;
