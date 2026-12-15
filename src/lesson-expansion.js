@@ -24,10 +24,10 @@ const polishTopics = [
 export function createPolishThemeCourses(startId) {
  let nextId=Number(startId);
  return polishTopics.map(topic=>{
-  const tasks=topic.words.map(([word,translation,visual])=>({kind:'learn',prompt:'Poznaj nowe słowo',pl:'Poznaj nowe słowo',visual,word,translation,speak:word}));
-  for(const index of [1,3]){const [word]=topic.words[index];tasks.push({kind:'pictureQuiz',prompt:'Posłuchaj słowa i wybierz obrazek',pl:'Posłuchaj słowa i wybierz obrazek',visual:'🔊',speak:word,choices:topic.words.map(([id,,visual])=>({id,visual})),answer:word});}
+  const tasks=topic.words.map(([word,translation,visual])=>({kind:'learn',prompt:'Познакомься с новым словом',pl:'Poznaj nowe słowo',visual,word,translation,speak:word}));
+  for(const index of [1,3]){const [word]=topic.words[index];tasks.push({kind:'pictureQuiz',prompt:'Послушай слово и выбери картинку',pl:'Posłuchaj słowa i wybierz obrazek',visual:'🔊',speak:word,choices:topic.words.map(([id,,visual])=>({id,visual})),answer:word});}
   const [phrase,phraseRu,phrasePl,visual]=topic.phrase;
-  tasks.push({prompt:'Posłuchaj zdania i wybierz jego znaczenie',pl:'Posłuchaj zdania i wybierz jego znaczenie',visual,word:phrase,speak:phrase,choices:[phraseRu,topic.words[0][1],topic.words[2][1]],answer:phraseRu});
+  tasks.push({prompt:'Послушай предложение и выбери его значение',pl:'Posłuchaj zdania i wybierz jego znaczenie',visual,word:phrase,speak:phrase,choices:[phrasePl,topic.words[0][0],topic.words[2][0]],answer:phrasePl,choicesRu:[phraseRu,topic.words[0][1],topic.words[2][1]],answerRu:phraseRu});
   return {id:nextId++,topic:{ru:topic.ru,pl:topic.pl},level:topic.level,icon:topic.icon,tasks};
  });
 }
