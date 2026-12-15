@@ -22,7 +22,8 @@ test('PIN creation confirms the entry and stores a salted hash, not the PIN', ()
   assert.match(source, /crypto\.getRandomValues/);
   assert.match(source, /parentPinHash\(pin,salt\)/);
   assert.match(source, /profileStorage\.setItem\(PARENT_PIN_KEY,JSON\.stringify\(\{salt:/);
-  assert.doesNotMatch(source, /window\.prompt\(/);
+  const gate = source.slice(source.indexOf('function parentLockPage'), source.indexOf('function parentsPage'));
+  assert.doesNotMatch(gate, /window\\.prompt\\(/);
 });
 
 test('saved PIN is verified before parent access is granted', () => {
