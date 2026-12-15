@@ -23,3 +23,24 @@ test('unlock button invokes the parent PIN gate', () => {
 test('lock button clears the temporary parent session and rerenders', () => {
   assert.match(source, /hasAttribute\('data-parent-lock'\)\)\{sessionStorage\.removeItem\(PARENT_UNLOCK_KEY\);render\(\);return;\}/);
 });
+
+test('parent PIN setup uses an inline form instead of browser prompt dialogs', () => {
+  assert.match(source, /data-parent-pin-form/);
+  assert.match(source, /parent-pin-confirm/);
+  assert.match(source, /inputmode="numeric"/);
+  assert.match(source, /autocomplete="new-password"/);
+  assert.doesNotMatch(source, /window\\.prompt\\(/);
+});
+
+test('parent PIN form validates confirmation and stores only a salted hash', () => {
+  assert.match(source, /pin!==confirmPin/);
+  assert.match(source, /crypto\\.getRandomValues/);
+  assert.match(source, /parentPinHash\\(pin,salt\\)/);
+  assert.match(source, /profileStorage\\.setItem\\(PARENT_PIN_KEY,JSON\\.stringify\\(\\{salt:/);
+});
+
+test('parent PIN form provides an accessible cancellation action and inline errors', () => {
+  assert.match(source, /data-parent-pin-cancel/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /parentPinError/);
+});
