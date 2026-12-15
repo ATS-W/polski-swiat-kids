@@ -123,6 +123,9 @@ function leoProgressSnapshot(){
  const englishCorrect=englishRows.reduce((n,x)=>n+(x.firstTry||0),0);
  const currentUnit=s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(x=>x.id===s.englishUnitId):null;
  const completedPolishLessonIds=[...new Set((Array.isArray(s.completedLessons)?s.completedLessons:[]).map(Number).filter(Number.isInteger))].sort((a,b)=>a-b);
+ const completedEnglishLessonIds=ENGLISH_COURSE.map((unit,index)=>s.englishCompleted.includes(unit.id)?index+1:null).filter(Boolean);
+ const nextEnglishUnitForProgress=englishNextUnit();
+ const nextEnglishIndex=nextEnglishUnitForProgress?ENGLISH_COURSE.findIndex(unit=>unit.id===nextEnglishUnitForProgress.id)+1:0;
  const currentPolishCandidate=COURSE.find(x=>x.id===Number(s.lessonId));
  const currentPolish=currentPolishCandidate&&s.lessonActive&&!completedPolishLessonIds.includes(currentPolishCandidate.id)?currentPolishCandidate:null;
  const nextPolishCourse=COURSE.find((x,i)=>!completedPolishLessonIds.includes(x.id)&&(i===0||completedPolishLessonIds.includes(COURSE[i-1].id)));
@@ -133,7 +136,7 @@ function leoProgressSnapshot(){
   polishLetters:s.learned.length,polishLessons:completedPolishLessonIds.length,completedPolishLessonIds,polishLessonTotal:COURSE.length,
   polishAccuracy:polishAttempts?Math.round(polishCorrect/polishAttempts*100):null,
   weakPolishLessons:weakPolish,nextPolishLesson:nextPolishCourse?{id:nextPolishCourse.id,name:courseName(nextPolishCourse)}:null,currentPolishLesson:currentPolish?{id:currentPolish.id,name:courseName(currentPolish),step:s.lessonStep,total:currentPolish.tasks.length,active:s.lessonActive}:null,
-  englishLessons:s.englishCompleted.length,englishLessonTotal:ENGLISH_COURSE.length,
+  englishLessons:s.englishCompleted.length,englishLessonTotal:ENGLISH_COURSE.length,completedEnglishLessonIds,nextEnglishLesson:nextEnglishIndex?{id:nextEnglishIndex,name:nextEnglishUnitForProgress.ru||nextEnglishUnitForProgress.pl}:null,
   masteredWords:ENGLISH_COURSE.flatMap(u=>u.words).filter(w=>englishMastered(w[0])).length,
   totalWords:ENGLISH_COURSE.reduce((n,u)=>n+u.words.length,0),
   englishAccuracy:englishAttempts?Math.round(englishCorrect/englishAttempts*100):null,
