@@ -436,6 +436,8 @@ function leoFallbackCoachReply(message){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reminderTick()});setInterval(reminderTick,15000);setTimeout(reminderTick,1200);
 function render(){const pages={home,polish:polishPage,lessons:lessonsPage,alphabet:alphabetPage,words:wordsPage,games:gamesPage,adventures:adventuresPage,videos:videosPage,'english-videos':videosPage,english:englishPage,'english-adventures':englishAdventuresPage,'english-alphabet':englishAlphabetPage,'english-games':gamesPage,parents:parentsPage};app.innerHTML=header()+`<main>${(pages[s.page]||home)()}</main><footer>🐉 Leo · ${t().footer}</footer>`+leoCoachPanel();const bubble=leoCoachNotice||leoCoachCopy().text;if(leoLastBubble&&bubble!==leoLastBubble)leoSpeak(bubble);leoLastBubble=bubble;leoScheduleIdleWatch()}
 app.addEventListener('click',e=>{const el=e.target.closest('button,a');if(!el)return;
+ if(el.hasAttribute('data-parent-unlock')){openParentsGate();return;}
+ if(el.hasAttribute('data-parent-lock')){sessionStorage.removeItem(PARENT_UNLOCK_KEY);render();return;}
  if(el.dataset.leoMode){
   leoLearningMode=el.dataset.leoMode;localStorage.setItem('psk-leo-learning-mode',leoLearningMode);leoCoachOpen=true;
   if(leoLearningMode==='guided'){leoCoachNotice=s.lang==='ru'?'Я буду вести тебя шаг за шагом. Начнём с подходящего урока!':'Poprowadzę cię krok po kroku. Zacznijmy od odpowiedniej lekcji!';startRecommendedStudy(learningSchedule().key);}
