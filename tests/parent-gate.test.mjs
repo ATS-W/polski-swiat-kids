@@ -13,7 +13,7 @@ test('first parent access creates and confirms a six-digit PIN', () => {
   assert.match(source, /if\(!saved\)/);
   assert.match(source, /Первый вход: взрослый, придумай PIN из 6 цифр/);
   assert.match(source, /parentPinHash\(pin,salt\)/);
-  assert.match(source, /localStorage\.setItem\(PARENT_PIN_KEY,JSON\.stringify\(saved\)\)/);
+  assert.match(source, /profileStorage\.setItem\(PARENT_PIN_KEY,JSON\.stringify\(saved\)\)/);
 });
 
 test('unlock button invokes the parent PIN gate', () => {

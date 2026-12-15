@@ -1,0 +1,91 @@
+export const CHILD_PROFILES_KEY = 'psk-child-profiles-v1';
+export const ACTIVE_CHILD_PROFILE_KEY = 'psk-active-child-profile-v1';
+export const CHILD_DATA_KEYS = Object.freeze([
+  'psk-english-adventure-step',
+  'psk-english-xp',
+  'psk-english-stars',
+  'psk-english-learned-letters',
+  'psk-english-completed',
+  'psk-english-stats',
+  'psk-polish-stats',
+  'psk-xp',
+  'psk-completed-lessons',
+  'psk-streak',
+  'psk-last-study-day',
+  'psk-learned',
+  'psk-quest',
+  'psk-stars',
+  'psk-course-stars',
+  'psk-leo-activity',
+  'psk-leo-learning-mode',
+  'psk-leo-guided-welcome',
+  'psk-leo-intro-seen',
+  'psk-leo-voice',
+  'psk-reminder-last',
+  'psk-reminder-settings'
+]);
+
+const CHILD_DATA_KEY_SET = new Set(CHILD_DATA_KEYS);
+const PROFILE_PREFIX = 'psk-child-profile:';
+
+export function normalizeChildName(value) {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 24 || !/^[\p{L}][\p{L}'’ -]*$/u.test(name)) return '';
+  if (name.split(' ').length > 2) return '';
+  return name;
+}
+
+export function readChildProfiles(storage) {
+  try {
+    const raw = JSON.parse(storage.getItem(CHILD_PROFILES_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(profile =>
+      profile && typeof profile.id === 'string' &&
+      /^[a-zA-Z0-9-]{8,80}$/.test(profile.id) &&
+      normalizeChildName(profile.name)
+    ).map(profile => ({
+      id: profile.id,
+      name: normalizeChildName(profile.name),
+      createdAt: typeof profile.createdAt === 'string' ? profile.createdAt : ''
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export function resolveActiveProfileId(storage, profiles = readChildProfiles(storage)) {
+  const stored = storage.getItem(ACTIVE_CHILD_PROFILE_KEY);
+  if (stored && profiles.some(profile => profile.id === stored)) return stored;
+  return profiles[0]?.id || 'legacy';
+}
+
+export function profileStorageKey(profileId, key) {
+  return CHILD_DATA_KEY_SET.has(key) && profileId && profileId !== 'legacy'
+    ? PROFILE_PREFIX + profileId + ':' + key
+    : key;
+}
+
+export function createProfileStorage(storage, getProfileId) {
+  return {
+    getItem(key) {
+      return storage.getItem(profileStorageKey(getProfileId(), key));
+    },
+    setItem(key, value) {
+      return storage.setItem(profileStorageKey(getProfileId(), key), value);
+    },
+    removeItem(key) {
+      return storage.removeItem(profileStorageKey(getProfileId(), key));
+    }
+  };
+}
+
+export function migrateLegacyProgress(storage, profileId) {
+  if (!profileId || profileId === 'legacy') return;
+  for (const key of CHILD_DATA_KEYS) {
+    const oldValue = storage.getItem(key);
+    const newKey = profileStorageKey(profileId, key);
+    if (oldValue !== null && storage.getItem(newKey) === null) {
+      storage.setItem(newKey, oldValue);
+    }
+  }
+}
