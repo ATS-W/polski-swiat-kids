@@ -43,19 +43,31 @@ function Stop-LeoApi {
 }
 
 function Get-PublicPreviewProcesses {
-    @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
-        Where-Object {
-            $_.CommandLine -match 'node_modules[\\/]+vite[\\/]+bin[\\/]+vite\.js' -and
-            $_.CommandLine -match 'preview' -and
-            $_.CommandLine -match '--port\s+4173'
-        })
+    $listenerIds = @(
+        Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique
+    )
+    if ($listenerIds.Count -eq 0) { return @() }
+
+    @(
+        Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+            Where-Object {
+                ($listenerIds -contains $_.ProcessId) -and
+                ($_.CommandLine -match 'vite[\\/]+bin[\\/]+vite\.js.*\bpreview\b')
+            }
+    )
 }
 
 function Stop-PublicPreview {
-    foreach ($process in (Get-PublicPreviewProcesses)) {
+    foreach ($process in @(Get-PublicPreviewProcesses)) {
+        Write-Log "Stopping Vite Preview process $($process.ProcessId) on port 4173."
         Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
     }
-    Start-Sleep -Seconds 2
+    for ($i = 0; $i -lt 15; $i++) {
+        if (@(Get-PublicPreviewProcesses).Count -eq 0) { return }
+        Start-Sleep -Seconds 1
+    }
+    throw 'Vite Preview did not stop; refusing to run npm ci while files may be locked.'
 }
 
 function Start-PublicWebsite {
