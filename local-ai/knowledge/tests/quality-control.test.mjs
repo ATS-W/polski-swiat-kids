@@ -68,34 +68,17 @@ test('fallback uses reviewed content rather than repeating an invalid model answ
 });
 
 test('rejects a Polish-only greeting when Russian explanations are selected', () => {
-  const result = validateReply({
-    language: 'Polish',
-    responseLanguage: 'ru',
-    userMessage: 'Cześć!',
-    reply: 'Cześć! Witaj w mojej lekcji. Jak mogę pomóc ci dzisiaj?'
-  });
+  const result = validateReply({ language: 'Polish', responseLanguage: 'ru', userMessage: 'Cześć!', reply: 'Cześć! Witaj w mojej lekcji. Jak mogę pomóc ci dzisiaj?' });
   assert.equal(result.ok, false);
   assert.ok(result.failures.some(item => item.code === 'wrong-explanation-script'));
 });
-
 test('accepts a Russian explanation that includes a Polish target word', () => {
-  const result = validateReply({
-    language: 'Polish',
-    responseLanguage: 'ru',
-    userMessage: 'Что означает kot?',
-    reply: 'Слово „kot” означает «кот». Давай послушаем и повторим это польское слово.'
-  });
+  const result = validateReply({ language: 'Polish', responseLanguage: 'ru', userMessage: 'Что означает kot?', reply: 'Слово „kot” означает «кот». Давай послушаем и повторим это польское слово.' });
   assert.equal(result.ok, true);
 });
-
 test('rejects Cyrillic text in Polish and English explanations', () => {
   for (const language of ['pl', 'en']) {
-    const result = validateReply({
-      language: 'Polish',
-      responseLanguage: language,
-      userMessage: 'Cześć!',
-      reply: 'Привет! Jestem Leo.'
-    });
+    const result = validateReply({ language: 'Polish', responseLanguage: language, userMessage: 'Cześć!', reply: 'Привет! Jestem Leo.' });
     assert.equal(result.ok, false);
     assert.ok(result.failures.some(item => item.code === 'wrong-explanation-script'));
   }
