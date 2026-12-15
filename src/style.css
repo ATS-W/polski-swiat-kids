@@ -516,3 +516,17 @@
 .parent-pin-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.35rem}
 .parent-pin-actions button{flex:1 1 9rem;min-height:2.8rem}
 .parent-pin-error{padding:.65rem .8rem;border-radius:.6rem;background:#fff0f0;color:#9b1c1c}
+
+
+/* Parent-led first-run child profile setup */
+.first-run-setup{max-width:720px;margin:5vh auto;padding:16px}
+.first-run-panel{text-align:left}
+.first-run-panel h1,.first-run-panel>.eyebrow,.first-run-panel .first-run-dragon{text-align:center}
+.first-run-panel>.eyebrow{display:block}
+.first-run-panel p{max-width:none;line-height:1.65}
+.first-run-dragon{display:flex;justify-content:center;margin:0 auto 10px}
+.first-run-leo{width:96px;height:96px;object-fit:contain}
+.first-run-form{margin:20px auto;max-width:520px}
+.first-run-form .primary{justify-self:stretch;width:100%}
+.first-run-form .form-error{margin:0;color:#b42318;font-weight:800}
+.first-run-panel>.muted{text-align:center;font-size:12px}

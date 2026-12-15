@@ -439,9 +439,58 @@ function leoFallbackCoachReply(message){
 }
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reminderTick()});setInterval(reminderTick,15000);setTimeout(reminderTick,1200);
-function childProfileSetupPage(){const ru=s.lang==='ru';return '<main class="page-heading"><section class="parent-panel"><div class="leo-dragon" aria-hidden="true">🐉</div><h1>'+(ru?'Сначала настроим профиль ребёнка':'Najpierw skonfigurujmy profil dziecka')+'</h1><p>'+(ru?'Попроси взрослого открыть раздел «Родителям», создать PIN и добавить имя ребёнка. Тогда Лео сможет обращаться к нему по имени и сохранять отдельный прогресс.':'Poproś dorosłego o otwarcie sekcji „Rodzice”, ustawienie PIN-u i dodanie imienia dziecka. Leo będzie wtedy zwracać się do dziecka po imieniu i zapisywać jego osobne postępy.')+'</p><button class="primary" data-page="parents">'+(ru?'Родителям: настроить профиль':'Rodzice: skonfiguruj profil')+'</button></section></main>'}
+function childProfileSetupPage(){
+ const ru=s.lang==='ru';
+ let savedPin=null;
+ try{savedPin=JSON.parse(profileStorage.getItem(PARENT_PIN_KEY)||'null')}catch{}
+ const pinFields=savedPin
+  ? '<label for="onboarding-parent-pin">'+(ru?'Родительский PIN-код':'Rodzicielski kod PIN')+'</label><input id="onboarding-parent-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required><small>'+(ru?'Введи ранее созданный PIN из 6 цифр.':'Wpisz wcześniej ustawiony 6-cyfrowy PIN.')+'</small>'
+  : '<label for="onboarding-parent-pin">'+(ru?'Придумай родительский PIN из 6 цифр':'Ustaw 6-cyfrowy PIN rodzica')+'</label><input id="onboarding-parent-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required><label for="onboarding-parent-pin-confirm">'+(ru?'Повтори PIN':'Powtórz PIN')+'</label><input id="onboarding-parent-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required>';
+ return '<main class="page-heading first-run-setup"><section class="parent-panel first-run-panel"><div class="first-run-dragon">'+leoImage('first-run-leo')+'</div><span class="eyebrow">'+(ru?'ПЕРВЫЙ ЗАПУСК · ДЛЯ ВЗРОСЛОГО':'PIERWSZE URUCHOMIENIE · DLA RODZICA')+'</span><h1>'+(ru?'Давайте познакомим Лео с ребёнком':'Poznajmy Leo z dzieckiem')+'</h1><p>'+(ru?'Сначала взрослый создаёт профиль ребёнка. Укажи только имя или короткое домашнее обращение — Лео будет обращаться к ребёнку по имени и хранить его собственный прогресс.':'Najpierw rodzic tworzy profil dziecka. Podaj tylko imię lub krótkie domowe przezwisko — Leo będzie zwracać się do dziecka po imieniu i zapisywać jego osobne postępy.')+'</p><form data-child-onboarding-form class="video-admin-form first-run-form"><label for="onboarding-child-name">'+(ru?'Имя ребёнка':'Imię dziecka')+'</label><input id="onboarding-child-name" maxlength="24" autocomplete="off" placeholder="'+(ru?'Например, Артур':'Na przykład, Artur')+'" required>'+pinFields+'<p id="child-onboarding-error" class="form-error" role="alert" hidden></p><button class="primary" type="submit">'+(ru?'Сохранить профиль и начать':'Zapisz profil i rozpocznij')+'</button></form><p class="muted">'+(ru?'Имя хранится только в профиле на этом устройстве. Не вводи фамилию, адрес или название школы.':'Imię jest przechowywane tylko w profilu na tym urządzeniu. Nie podawaj nazwiska, adresu ani nazwy szkoły.')+'</p></section></main>';
+}
 function render(){if(!readChildProfiles(window.localStorage).length&&s.page!=='parents'){app.innerHTML=childProfileSetupPage();return;}const pages={home,polish:polishPage,lessons:lessonsPage,alphabet:alphabetPage,words:wordsPage,games:gamesPage,adventures:adventuresPage,videos:videosPage,'english-videos':videosPage,english:englishPage,'english-adventures':englishAdventuresPage,'english-alphabet':englishAlphabetPage,'english-games':gamesPage,parents:parentsPage};app.innerHTML=header()+`<main>${(pages[s.page]||home)()}</main><footer>🐉 Leo · ${t().footer}</footer>`+leoCoachPanel();const bubble=leoCoachNotice||leoCoachCopy().text;if(leoLastBubble&&bubble!==leoLastBubble)leoSpeak(bubble);leoLastBubble=bubble;leoScheduleIdleWatch()}
 app.addEventListener('submit',async e=>{const form=e.target.closest('[data-parent-pin-form]');if(!form)return;e.preventDefault();const pin=String(form.querySelector('[name="pin"]')?.value||'').trim();const savedRaw=profileStorage.getItem(PARENT_PIN_KEY);const creating=!savedRaw;if(!/^\d{6}$/.test(pin)){parentPinError=s.lang==='ru'?'PIN должен состоять ровно из 6 цифр.':'PIN musi składać się dokładnie z 6 cyfr.';render();return;}try{if(!window.crypto?.subtle||!window.crypto?.getRandomValues)throw new Error('Secure cryptography is unavailable');if(creating){const confirmPin=String(form.querySelector('[name="pinConfirm"]')?.value||'').trim();if(pin!==confirmPin){parentPinError=s.lang==='ru'?'PIN-коды не совпадают. Повтори ввод.':'Kody PIN nie są zgodne. Wpisz je ponownie.';render();return;}const salt=window.crypto.getRandomValues(new Uint8Array(16));const hash=await parentPinHash(pin,salt);profileStorage.setItem(PARENT_PIN_KEY,JSON.stringify({salt:Array.from(salt,b=>b.toString(16).padStart(2,'0')).join(''),hash}));}else{let saved;try{saved=JSON.parse(savedRaw)}catch{throw new Error('Stored PIN data is invalid')}if(!saved||typeof saved.salt!=='string'||typeof saved.hash!=='string'||!/^(?:[a-f0-9]{2}){16}$/i.test(saved.salt))throw new Error('Stored PIN data is invalid');const salt=new Uint8Array(saved.salt.match(/../g).map(x=>parseInt(x,16)));const hash=await parentPinHash(pin,salt);if(hash!==saved.hash){parentPinError=s.lang==='ru'?'Неверный PIN-код. Попробуй ещё раз.':'Nieprawidłowy PIN. Spróbuj ponownie.';render();return;}}sessionStorage.setItem(PARENT_UNLOCK_KEY,String(Date.now()+5*60*1000));parentPinDialogOpen=false;parentPinError='';render();}catch(err){console.error('Parent PIN form failed',err);parentPinError=s.lang==='ru'?'Не удалось сохранить или проверить PIN. Открой сайт по защищённому HTTPS-соединению и попробуй снова.':'Nie udało się zapisać lub sprawdzić PIN-u. Otwórz stronę przez bezpieczne połączenie HTTPS i spróbuj ponownie.';render();}});
+app.addEventListener('submit',async e=>{
+ const form=e.target.closest('[data-child-onboarding-form]');
+ if(!form)return;
+ e.preventDefault();
+ const error=document.querySelector('#child-onboarding-error');
+ const showError=message=>{if(error){error.textContent=message;error.hidden=false;}};
+ if(error){error.textContent='';error.hidden=true;}
+ const ru=s.lang==='ru';
+ const name=normalizeChildName(document.querySelector('#onboarding-child-name')?.value);
+ if(!name){showError(ru?'Введи только имя или короткое обращение (до 24 символов).':'Wpisz samo imię lub krótkie przezwisko (do 24 znaków).');return;}
+ const profiles=readChildProfiles(window.localStorage);
+ if(profiles.some(profile=>profile.name.toLocaleLowerCase()===name.toLocaleLowerCase())){showError(ru?'Профиль с таким именем уже существует. Обратись к взрослому, чтобы выбрать его.':'Profil o tym imieniu już istnieje. Poproś rodzica o wybranie tego profilu.');return;}
+ const pin=(document.querySelector('#onboarding-parent-pin')?.value||'').trim();
+ if(!/^\d{6}$/.test(pin)){showError(ru?'Родительский PIN должен состоять ровно из 6 цифр.':'PIN rodzica musi składać się dokładnie z 6 cyfr.');return;}
+ try{
+  let saved=null;
+  try{saved=JSON.parse(profileStorage.getItem(PARENT_PIN_KEY)||'null')}catch{}
+  if(saved){
+   const salt=new Uint8Array(saved.salt.match(/../g).map(x=>parseInt(x,16)));
+   const hash=await parentPinHash(pin,salt);
+   if(hash!==saved.hash){showError(ru?'Неверный родительский PIN.':'Nieprawidłowy PIN rodzica.');return;}
+  }else{
+   const confirmPin=(document.querySelector('#onboarding-parent-pin-confirm')?.value||'').trim();
+   if(pin!==confirmPin){showError(ru?'PIN-коды не совпадают.':'Kody PIN nie są zgodne.');return;}
+   const salt=crypto.getRandomValues(new Uint8Array(16));
+   const hash=await parentPinHash(pin,salt);
+   saved={salt:Array.from(salt,b=>b.toString(16).padStart(2,'0')).join(''),hash};
+   profileStorage.setItem(PARENT_PIN_KEY,JSON.stringify(saved));
+  }
+  const id='child-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+  const profile={id,name,createdAt:new Date().toISOString()};
+  if(!profiles.length)migrateLegacyProgress(window.localStorage,id);
+  profiles.push(profile);
+  window.localStorage.setItem(CHILD_PROFILES_KEY,JSON.stringify(profiles));
+  window.localStorage.setItem(ACTIVE_CHILD_PROFILE_KEY,id);
+  window.location.reload();
+ }catch(err){
+  console.error('First-run child profile setup failed',err);
+  showError(ru?'Не удалось сохранить профиль. Проверь настройки браузера и попробуй ещё раз.':'Nie udało się zapisać profilu. Sprawdź ustawienia przeglądarki i spróbuj ponownie.');
+ }
+});
 app.addEventListener('click',e=>{const el=e.target.closest('button,a');if(!el)return;
  if(el.hasAttribute('data-parent-unlock')){openParentsGate();return;}
  if(el.hasAttribute('data-parent-pin-cancel')){parentPinDialogOpen=false;parentPinError='';render();return;}
