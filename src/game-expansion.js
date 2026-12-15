@@ -49,7 +49,8 @@ const shuffled = items => {
 export function createOddOneOutRound(language = 'Polish') {
   const bank = BANK[language] || BANK.Polish;
   const item = bank.odd[Math.floor(Math.random() * bank.odd.length)];
-  return { ...item, options: shuffled([...item.items, item.odd]) };
+  const optionCards = shuffled([...item.items.map((word, index) => ({ word, emoji: item.emoji[index] })), { word: item.odd, emoji: item.emoji[3] }]);
+  return { ...item, optionCards, options: optionCards.map(card => card.word) };
 }
 
 export function createSentenceRound(language = 'Polish') {
