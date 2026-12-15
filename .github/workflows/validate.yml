@@ -1,0 +1,27 @@
+name: Validate Leo application
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run local AI knowledge tests
+        run: node --test ./local-ai/knowledge/tests/*.test.mjs
+      - name: Run PWA installability tests
+        run: node --test ./tests/pwa-installability.test.mjs
+      - name: Build production app
+        run: npm run build
