@@ -25,3 +25,9 @@ test('Leo maintains lesson continuity without hijacking side requests', () => {
   assert.match(source, /LESSON CONTINUITY WITHOUT HIJACKING/);
   assert.match(source, /answer it first and then gently return to the lesson/);
 });
+
+test('Leo follows the parent-selected explanation language while preserving course vocabulary', () => {
+  assert.match(source, /STRICT EXPLANATION LANGUAGE/);
+  assert.match(source, /progress\.explanationLanguage/);
+  assert.match(source, /Keep vocabulary being taught, example words, target phrases, and pronunciation in the target course language/);
+});

@@ -27,6 +27,7 @@ const BANK = {
 
 const PL_MARKERS = new Set(['oto', 'jest', 'oraz', 'możesz', 'książka', 'mężczyzna', 'młody', 'twoje', 'bratko', 'to', 'którym', 'żółty', 'owoc', 'podróżuje']);
 const EN_MARKERS = new Set(['the', 'and', 'you', 'with', 'this', 'that', 'is', 'are', 'can', 'used', 'small', 'child', 'pages', 'words', 'fruit', 'fly']);
+const RU_MARKERS = new Set(['это', 'что', 'как', 'для', 'можно', 'давай', 'тебя', 'твой', 'твоя', 'твои', 'слово', 'слова', 'выбери', 'послушай', 'повтори', 'попробуй', 'вместе', 'сейчас', 'будем', 'учиться', 'помогу']);
 
 function words(text) {
   return String(text || '').toLocaleLowerCase().normalize('NFC').match(/[\p{L}]+/gu) || [];
@@ -50,26 +51,32 @@ function listItems(reply) {
     .map(line => line.replace(/^(?:\d+[.)]|[-*•])\s*/, '').split(/[—–:-]/, 2)[0].replace(/\*|_/g, '').trim().toLocaleLowerCase());
 }
 
-function languageCheck(reply, language) {
+function languageCheck(reply, responseLanguage) {
   const tokens = words(reply);
-  const own = language === 'Polish' ? PL_MARKERS : EN_MARKERS;
-  const other = language === 'Polish' ? EN_MARKERS : PL_MARKERS;
-  const otherHits = tokens.filter(token => other.has(token));
-  const ownHits = tokens.filter(token => own.has(token));
-  // Short vocabulary items may be shared across languages; require a clear cluster of foreign-language markers.
-  return otherHits.length >= 2
-    ? { ok: false, code: 'language-mix', detail: 'The reply contains markers from the wrong course language.' }
+  const markers = {
+    Polish: PL_MARKERS,
+    English: EN_MARKERS,
+    Russian: RU_MARKERS
+  };
+  const selected = responseLanguage === 'ru' ? markers.Russian : responseLanguage === 'pl' ? markers.Polish : markers.English;
+  const other = Object.entries(markers).filter(([key]) => key !== (responseLanguage === 'ru' ? 'Russian' : responseLanguage === 'pl' ? 'Polish' : 'English')).flatMap(([, set]) => [...set]);
+  const otherHits = tokens.filter(token => other.includes(token));
+  const ownHits = tokens.filter(token => selected.has(token));
+  return otherHits.length >= 3 && otherHits.length > ownHits.length + 1
+    ? { ok: false, code: 'language-mix', detail: 'The explanation contains markers from another language.' }
     : { ok: true, code: 'language-lock' };
 }
 
-function validateReply({ reply, language, userMessage }) {
+function validateReply({ reply, language, responseLanguage = (language === 'Polish' ? 'pl' : 'en'), userMessage }) {
   const failures = [];
   if (!['Polish', 'English'].includes(language)) {
     failures.push({ code: 'missing-course', detail: 'The target course language is not known.' });
     return { ok: false, failures, checks: ['language-lock', 'spelling-guard', 'vocabulary-guard', 'meaning-guard', 'child-level-guard', 'curriculum-guard'] };
   }
 
-  const languageResult = languageCheck(reply, language);
+  if (!['ru', 'pl', 'en'].includes(responseLanguage)) failures.push({ code: 'missing-explanation-language', detail: 'The explanation language is not supported.' });
+
+  const languageResult = languageCheck(reply, responseLanguage);
   if (!languageResult.ok) failures.push(languageResult);
 
   const request = requestedList(userMessage);
@@ -81,7 +88,7 @@ function validateReply({ reply, language, userMessage }) {
       failures.push({ code: 'spelling-or-vocabulary', detail: `Use only reviewed ${language} words beginning with ${request.letter} from the approved word bank.` });
     }
     const selected = items.map(item => approved.find(entry => entry.word === item)).filter(Boolean);
-    if (selected.some(entry => !String(reply).toLocaleLowerCase().includes(entry.meaning.toLocaleLowerCase()))) {
+    if (responseLanguage === (language === 'Polish' ? 'pl' : 'en') && selected.some(entry => !String(reply).toLocaleLowerCase().includes(entry.meaning.toLocaleLowerCase()))) {
       failures.push({ code: 'meaning-unverified', detail: 'At least one definition does not match the reviewed meaning.' });
     }
   }
@@ -99,23 +106,24 @@ function validateReply({ reply, language, userMessage }) {
   };
 }
 
-function fallbackReply({ language, userMessage }) {
+function fallbackReply({ language, responseLanguage = (language === 'Polish' ? 'pl' : 'en'), userMessage }) {
   const request = requestedList(userMessage);
-  if (request && BANK[language]?.[request.letter] && request.count <= BANK[language][request.letter].length) {
+  if (responseLanguage === (language === 'Polish' ? 'pl' : 'en') && request && BANK[language]?.[request.letter] && request.count <= BANK[language][request.letter].length) {
     const entries = BANK[language][request.letter].slice(0, request.count);
     return entries.map((entry, index) => `${index + 1}. ${entry.word} — ${entry.meaning}`).join('\n');
   }
-  return language === 'English'
-    ? 'I am not sure I can answer that correctly yet. Let’s try a simpler question.'
-    : 'Nie mam pewności, czy odpowiem poprawnie. Spróbujmy prostszego pytania.';
+  if (responseLanguage === 'ru') return 'Я пока не уверен в ответе. Давай попробуем более простой вопрос.';
+  if (responseLanguage === 'pl') return 'Nie mam jeszcze pewności. Spróbujmy prostszego pytania.';
+  return 'I am not sure yet. Let’s try a simpler question.';
 }
 
-function qualityRetryPrompt(failures, language, userMessage) {
+function qualityRetryPrompt(failures, language, userMessage, responseLanguage = (language === 'Polish' ? 'pl' : 'en')) {
   return [
     'QUALITY CONTROL RETRY: Your previous draft failed deterministic checks. Write a completely new answer.',
-    `Course language: ${language}. Use only this language.`,
+    `Target course language: ${language}. Keep taught words and examples in this language.`,
+    `Explanation language: ${responseLanguage}. Write every explanation and instruction only in this language.`,
     `Child request: ${String(userMessage || '').slice(0, 400)}`,
-    'For a supported alphabet word-list request, use only these reviewed entries and copy each definition exactly:',
+    'For a supported alphabet word-list request, use only these reviewed word spellings. Copy the reviewed definition exactly only when the explanation language matches the course language; otherwise explain the meaning in the selected explanation language:',
     JSON.stringify(BANK[language] || {}),
     `Validation failures: ${failures.map(item => item.code + ': ' + item.detail).join('; ')}`,
     'Follow the requested count and format. Keep the answer under 55 words. Do not claim progress was saved, XP awarded, or lessons unlocked.'
