@@ -1,1 +1,37 @@
-{"name":"Leo’s Language World","short_name":"Leo’s World","description":"Świat Języków Leo — nauka polskiego i angielskiego przez zabawę","lang":"pl","start_url":"/polski-swiat-kids/","scope":"/polski-swiat-kids/","display":"standalone","background_color":"#f5f8ff","theme_color":"#f5f8ff","icons":[]}
+{
+  "id": "/polski-swiat-kids/",
+  "name": "Leo’s Language World",
+  "short_name": "Leo’s World",
+  "description": "Świat Języków Leo — nauka polskiego i angielskiego przez zabawę",
+  "lang": "pl",
+  "start_url": "/polski-swiat-kids/",
+  "scope": "/polski-swiat-kids/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#f5f8ff",
+  "theme_color": "#f5f8ff",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/polski-swiat-kids/icons/leo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/polski-swiat-kids/icons/leo.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/polski-swiat-kids/icons/leo.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
