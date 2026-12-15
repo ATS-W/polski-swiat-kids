@@ -311,8 +311,8 @@ const server = http.createServer(async (req, res) => {
         messages[messages.length - 1].content,
         responseLanguage
       );
-      const retryReply = await generate([baseSystem, retryInstruction].join('\n\n'));
-      const retryQuality = retryReply ? validateReply({
+      const retryReply = await generate([baseSystem, retryInstruction, qualityV2RetryPrompt(quality.failures, quality.warnings)].join('\n\n'));
+      const retryQuality = retryReply ? validateCombined({
         reply: retryReply,
         language,
         responseLanguage,
