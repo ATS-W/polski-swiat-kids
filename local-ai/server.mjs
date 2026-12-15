@@ -2,6 +2,7 @@ import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
 import { sanitizeChildName } from './knowledge/child-name.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
+import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -144,6 +145,22 @@ function progressPrompt(progress) {
   ].join('\n');
 }
 
+function validateCombined(input, references, progress) {
+  const base = validateReply(input);
+  const extra = validateTeachingQuality({
+    ...input,
+    references,
+    progress
+  });
+  return {
+    ...base,
+    ok: base.ok && extra.ok,
+    failures: [...base.failures, ...extra.failures],
+    warnings: extra.warnings,
+    checks: [...(base.checks || []), ...extra.checks]
+  };
+}
+
 function send(res, status, data, headers = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -279,12 +296,12 @@ const server = http.createServer(async (req, res) => {
     let reply = await generate(baseSystem);
     if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
 
-    let quality = validateReply({
+    let quality = validateCombined({
       reply,
       language,
       responseLanguage,
       userMessage: messages[messages.length - 1].content
-    });
+    }, references, progress);
 
     if (!quality.ok) {
       console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
@@ -300,7 +317,7 @@ const server = http.createServer(async (req, res) => {
         language,
         responseLanguage,
         userMessage: messages[messages.length - 1].content
-      }) : { ok: false, failures: [{ code: 'retry-empty' }] };
+      }, references, progress) : { ok: false, failures: [{ code: 'retry-empty' }] };
 
       if (retryQuality.ok) {
         reply = retryReply;
