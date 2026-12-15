@@ -18,6 +18,11 @@ function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
 }
 
+
+
+$telegramHelper = Join-Path $PSScriptRoot 'Telegram-Notifications.ps1'
+if (Test-Path -LiteralPath $telegramHelper) { . $telegramHelper }
+
 function Invoke-Git([string[]]$GitArgs) {
     & git @GitArgs
     if ($LASTEXITCODE -ne 0) {
@@ -143,6 +148,14 @@ try {
 
     if ($oldSha -eq $newSha) {
         Write-Log 'Already up to date.'
+        $noUpdateDateFile = Join-Path $StateDir 'telegram-no-updates-last-date.txt'
+        $today = Get-Date -Format 'yyyy-MM-dd'
+        $lastNotice = if (Test-Path -LiteralPath $noUpdateDateFile) { (Get-Content -LiteralPath $noUpdateDateFile -Raw).Trim() } else { '' }
+        if ($lastNotice -ne $today -and (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue)) {
+            if (Send-TelegramNotification ("Polski Swiat Kids: no new updates are available. Last check: {0}." -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))) {
+                Set-Content -LiteralPath $noUpdateDateFile -Value $today -Encoding UTF8
+            }
+        }
         exit 0
     }
 
@@ -166,6 +179,9 @@ try {
         if ($apiWasRunning) { Start-LeoApi }
         $updated = $true
         Write-Log "Update successful: $oldSha -> $newSha"
+        if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
+            [void](Send-TelegramNotification ("Polski Swiat Kids: update installed successfully.`n{0} -> {1}`nProduction build passed." -f $oldSha.Substring(0,7), $newSha.Substring(0,7)))
+        }
     } catch {
         $failure = $_.Exception.Message
         Write-Log "Update failed; rolling back: $failure"
@@ -187,6 +203,9 @@ try {
     if ($updated) { Write-Log 'Update process completed.' }
 } catch {
     Write-Log "ERROR: $($_.Exception.Message)"
+    if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
+        [void](Send-TelegramNotification "Polski Swiat Kids: automatic update failed. The updater attempted its existing rollback. Check auto-update.log on the Windows computer.")
+    }
     if (-not $Scheduled) { Write-Error $_ }
     exit 1
 } finally {

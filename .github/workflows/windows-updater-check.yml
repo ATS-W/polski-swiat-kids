@@ -25,7 +25,9 @@ jobs:
           $files = @(
             'INSTALL_AUTO_UPDATE.ps1',
             'REMOVE_AUTO_UPDATE.ps1',
-            'tools/Update-PolskiSwiat.ps1'
+            'tools/Update-PolskiSwiat.ps1',
+            'tools/Telegram-Notifications.ps1',
+            'tools/Configure-TelegramNotifications.ps1'
           )
           foreach ($file in $files) {
             $tokens = $null
