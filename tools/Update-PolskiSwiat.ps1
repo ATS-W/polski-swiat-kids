@@ -25,6 +25,60 @@ function Invoke-Git([string[]]$GitArgs) {
     }
 }
 
+function Get-VitePreviewProcesses {
+    $listenerIds = @(
+        Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique
+    )
+    if ($listenerIds.Count -eq 0) { return @() }
+
+    @(
+        Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+            Where-Object {
+                ($listenerIds -contains $_.ProcessId) -and
+                ($_.CommandLine -match 'vite[\\/]+bin[\\/]+vite\.js.*\bpreview\b')
+            }
+    )
+}
+
+function Stop-VitePreview {
+    $processes = @(Get-VitePreviewProcesses)
+    foreach ($process in $processes) {
+        Write-Log "Stopping Vite Preview process $($process.ProcessId) on port 4173."
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+    }
+    for ($i = 0; $i -lt 15; $i++) {
+        if (@(Get-VitePreviewProcesses).Count -eq 0) { return }
+        Start-Sleep -Seconds 1
+    }
+    throw 'Vite Preview did not stop; refusing to run npm ci while files may be locked.'
+}
+
+function Start-VitePreview {
+    if (@(Get-VitePreviewProcesses).Count -gt 0) {
+        Write-Log 'Vite Preview is already running.'
+        return
+    }
+    $node = (Get-Command node.exe -ErrorAction Stop).Source
+    $vite = Join-Path $ProjectRoot 'node_modules\vite\bin\vite.js'
+    if (-not (Test-Path -LiteralPath $vite)) {
+        throw 'Vite executable is missing; cannot restart the local website.'
+    }
+    Write-Log 'Starting Vite Preview on 127.0.0.1:4173.'
+    Start-Process -FilePath $node -ArgumentList @($vite, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort') -WorkingDirectory $ProjectRoot -WindowStyle Hidden | Out-Null
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Seconds 1
+        try {
+            $response = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/polski-swiat-kids/' -UseBasicParsing -TimeoutSec 3
+            if ($response.StatusCode -eq 200) {
+                Write-Log 'Vite Preview health check passed (HTTP 200).'
+                return
+            }
+        } catch { }
+    }
+    throw 'Vite Preview did not pass its HTTP health check after restart.'
+}
+
 function Get-LeoApiProcesses {
     @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
         Where-Object { $_.CommandLine -match 'local-ai[\\/]+server\.mjs' })
@@ -106,6 +160,7 @@ try {
     if ($dirty.Count -gt 0) { throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.' }
 
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
+    $previewWasRunning = (Get-VitePreviewProcesses).Count -gt 0
     if ($apiWasRunning) {
         $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
         if ([string]::IsNullOrWhiteSpace($persistentSecret)) {
@@ -153,9 +208,10 @@ try {
     $bundle = Join-Path $BackupDir "polski-swiat-$stamp.bundle"
     Invoke-Git @('bundle', 'create', $bundle, 'HEAD')
 
-    if ($apiWasRunning) { Stop-LeoApi }
-
     try {
+        if ($previewWasRunning) { Stop-VitePreview }
+        if ($apiWasRunning) { Stop-LeoApi }
+
         Invoke-Git @('merge', '--ff-only', "origin/$Branch")
         & npm.cmd ci --ignore-scripts
         if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
@@ -164,6 +220,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The production build failed.' }
 
         if ($apiWasRunning) { Start-LeoApi }
+        if ($previewWasRunning) { Start-VitePreview }
         $updated = $true
         Write-Log "Update successful: $oldSha -> $newSha"
     } catch {
@@ -175,6 +232,9 @@ try {
         & npm.cmd run build
         if ($apiWasRunning) {
             try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
+        }
+        if ($previewWasRunning) {
+            try { Start-VitePreview } catch { Write-Log "WARNING: previous Vite Preview did not restart: $($_.Exception.Message)" }
         }
         throw $failure
     }
