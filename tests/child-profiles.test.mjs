@@ -81,6 +81,18 @@ test('migrates existing progress into the first profile without overwriting exis
   assert.equal(storage.getItem(profileStorageKey('child-aaaaaaaa', 'psk-xp')), '99');
 });
 
+test('stores Leo explanation language independently for each child profile', () => {
+  const storage = memoryStorage();
+  let active = 'child-aaaaaaaa';
+  const scoped = createProfileStorage(storage, () => active);
+  scoped.setItem('psk-leo-explanation-language', 'ru');
+  active = 'child-bbbbbbbb';
+  assert.equal(scoped.getItem('psk-leo-explanation-language'), null);
+  scoped.setItem('psk-leo-explanation-language', 'pl');
+  active = 'child-aaaaaaaa';
+  assert.equal(scoped.getItem('psk-leo-explanation-language'), 'ru');
+});
+
 test('scopes every known learning and Leo history key to the active profile', () => {
   for (const key of CHILD_DATA_KEYS) {
     assert.equal(profileStorageKey('child-aaaaaaaa', key), 'psk-child-profile:child-aaaaaaaa:' + key);

@@ -21,6 +21,7 @@ export const CHILD_DATA_KEYS = Object.freeze([
   'psk-leo-guided-welcome',
   'psk-leo-intro-seen',
   'psk-leo-voice',
+  'psk-leo-explanation-language',
   'psk-reminder-last',
   'psk-reminder-settings'
 ]);
