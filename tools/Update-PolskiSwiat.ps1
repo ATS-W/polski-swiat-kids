@@ -130,6 +130,8 @@ function Start-LeoApi {
 
 $lock = $null
 $apiWasRunning = $false
+$apiStopped = $false
+$previewStopped = $false
 $oldSha = $null
 $updated = $false
 
@@ -209,8 +211,8 @@ try {
     Invoke-Git @('bundle', 'create', $bundle, 'HEAD')
 
     try {
-        if ($previewWasRunning) { Stop-VitePreview }
-        if ($apiWasRunning) { Stop-LeoApi }
+        if ($previewWasRunning) { Stop-VitePreview; $previewStopped = $true }
+        if ($apiWasRunning) { Stop-LeoApi; $apiStopped = $true }
 
         Invoke-Git @('merge', '--ff-only', "origin/$Branch")
         & npm.cmd ci --ignore-scripts
@@ -219,22 +221,25 @@ try {
         & npm.cmd run build
         if ($LASTEXITCODE -ne 0) { throw 'The production build failed.' }
 
-        if ($apiWasRunning) { Start-LeoApi }
-        if ($previewWasRunning) { Start-VitePreview }
+        if ($apiStopped) { Start-LeoApi; $apiStopped = $false }
+        if ($previewWasRunning) { Start-VitePreview; $previewStopped = $false }
         $updated = $true
         Write-Log "Update successful: $oldSha -> $newSha"
     } catch {
         $failure = $_.Exception.Message
         Write-Log "Update failed; rolling back: $failure"
-        if ($apiWasRunning) { Stop-LeoApi }
+        if ($apiStopped) { Stop-LeoApi }
+        if ($previewWasRunning -and @(Get-VitePreviewProcesses).Count -gt 0) {
+            try { Stop-VitePreview; $previewStopped = $true } catch { Write-Log "WARNING: Vite Preview could not be stopped before rollback: $($_.Exception.Message)" }
+        }
         Invoke-Git @('reset', '--hard', $oldSha)
         & npm.cmd ci --ignore-scripts
         & npm.cmd run build
-        if ($apiWasRunning) {
-            try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
+        if ($apiStopped) {
+            try { Start-LeoApi; $apiStopped = $false } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
         }
         if ($previewWasRunning) {
-            try { Start-VitePreview } catch { Write-Log "WARNING: previous Vite Preview did not restart: $($_.Exception.Message)" }
+            try { Start-VitePreview; $previewStopped = $false } catch { Write-Log "WARNING: previous Vite Preview did not restart: $($_.Exception.Message)" }
         }
         throw $failure
     }
