@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSentence } from '../../game-expansion.js';
+import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSentence } from '../src/game-expansion.js';
 
 for (const language of ['Polish', 'English']) {
   test(language + ' odd-one-out round has three category items and one distractor', () => {
