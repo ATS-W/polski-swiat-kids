@@ -16,7 +16,7 @@ test('PWA manifest has the required install identity and launch settings',()=>{
   assert.equal(manifest.prefer_related_applications,false);
 });
 
-test('PWA manifest exposes Leo icons at scalable, 192px and 512px sizes',()=>{
+test('PWA manifest exposes Leo icons at scalable, 192px and 512px sizes',async()=>{
   const icons=manifest.icons||[];
   for(const size of ['any','192x192','512x512']){
     assert.ok(icons.some(icon=>icon.sizes===size&&icon.type==='image/svg+xml'&&icon.purpose==='any'),`missing ${size} Leo icon`);
