@@ -51,7 +51,7 @@ test('rejects recommending a completed Polish lesson as the next lesson', () => 
     }
   });
   assert.equal(result.ok, false);
-  assert.ok(result.failures.some(item => item.code === 'curriculum-completed-lesson'));
+  assert.ok(result.failures.some(item => item.code === 'curriculum-completed-polish-lesson'));
 });
 
 test('allows an accurate next Polish lesson recommendation', () => {
