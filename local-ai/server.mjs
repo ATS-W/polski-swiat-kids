@@ -2,6 +2,7 @@ import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
 import { sanitizeChildName } from './knowledge/child-name.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
+import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -279,37 +280,58 @@ const server = http.createServer(async (req, res) => {
     let reply = await generate(baseSystem);
     if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
 
+    const latestUserMessage = messages[messages.length - 1].content;
     let quality = validateReply({
       reply,
       language,
       responseLanguage,
-      userMessage: messages[messages.length - 1].content
+      userMessage: latestUserMessage
+    });
+    let teachingQuality = validateTeachingQuality({
+      reply,
+      language,
+      responseLanguage,
+      progress,
+      references,
+      userMessage: latestUserMessage
     });
 
-    if (!quality.ok) {
-      console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
-      const retryInstruction = qualityRetryPrompt(
-        quality.failures,
-        language,
-        messages[messages.length - 1].content,
-        responseLanguage
-      );
+    if (teachingQuality.warnings.length) {
+      console.warn('[Leo quality control 2.0] Cautions:', teachingQuality.warnings.map(item => item.code).join(', '));
+    }
+
+    if (!quality.ok || !teachingQuality.ok) {
+      const blockingFailures = [...quality.failures, ...teachingQuality.failures];
+      console.warn('[Leo quality control] Rejected first draft:', blockingFailures.map(item => item.code).join(', '));
+      const retryInstruction = [
+        qualityRetryPrompt(quality.failures, language, latestUserMessage, responseLanguage),
+        qualityV2RetryPrompt(teachingQuality.failures, teachingQuality.warnings)
+      ].join('\n\n');
       const retryReply = await generate([baseSystem, retryInstruction].join('\n\n'));
       const retryQuality = retryReply ? validateReply({
         reply: retryReply,
         language,
         responseLanguage,
-        userMessage: messages[messages.length - 1].content
+        userMessage: latestUserMessage
       }) : { ok: false, failures: [{ code: 'retry-empty' }] };
+      const retryTeachingQuality = retryReply ? validateTeachingQuality({
+        reply: retryReply,
+        language,
+        responseLanguage,
+        progress,
+        references,
+        userMessage: latestUserMessage
+      }) : { ok: false, failures: [{ code: 'retry-empty' }], warnings: [] };
 
-      if (retryQuality.ok) {
+      if (retryQuality.ok && retryTeachingQuality.ok) {
         reply = retryReply;
       } else {
-        console.warn('[Leo quality control] Retry rejected; using reviewed fallback:', retryQuality.failures.map(item => item.code).join(', '));
+        const retryFailures = [...retryQuality.failures, ...retryTeachingQuality.failures];
+        console.warn('[Leo quality control] Retry rejected; using reviewed fallback:', retryFailures.map(item => item.code).join(', '));
         reply = fallbackReply({
           language,
           responseLanguage,
-          userMessage: messages[messages.length - 1].content
+          userMessage: latestUserMessage
         });
       }
     }
