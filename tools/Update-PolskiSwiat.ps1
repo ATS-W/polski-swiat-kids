@@ -42,6 +42,51 @@ function Stop-LeoApi {
     Start-Sleep -Seconds 2
 }
 
+function Get-PublicPreviewProcesses {
+    @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+        Where-Object {
+            $_.CommandLine -match 'node_modules[\\/]+vite[\\/]+bin[\\/]+vite\.js' -and
+            $_.CommandLine -match 'preview' -and
+            $_.CommandLine -match '--port\s+4173'
+        })
+}
+
+function Stop-PublicPreview {
+    foreach ($process in (Get-PublicPreviewProcesses)) {
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+    }
+    Start-Sleep -Seconds 2
+}
+
+function Start-PublicWebsite {
+    $node = 'C:\Program Files\nodejs\node.exe'
+    if (-not (Test-Path -LiteralPath $node)) {
+        throw 'Node.js executable was not found.'
+    }
+
+    if ((Get-PublicPreviewProcesses).Count -eq 0) {
+        Start-Process -FilePath $node `
+            -WorkingDirectory $ProjectRoot `
+            -WindowStyle Hidden `
+            -ArgumentList @(
+                (Join-Path $ProjectRoot 'node_modules\vite\bin\vite.js'),
+                'preview', '--host', '127.0.0.1',
+                '--port', '4173', '--strictPort'
+            ) `
+            -RedirectStandardOutput (Join-Path $StateDir 'site.log') `
+            -RedirectStandardError (Join-Path $StateDir 'site-error.log')
+    }
+
+    for ($i = 0; $i -lt 40; $i++) {
+        try {
+            $response = Invoke-WebRequest 'http://127.0.0.1:4173/polski-swiat-kids/' -UseBasicParsing -TimeoutSec 3
+            if ($response.StatusCode -eq 200) { return }
+        } catch {}
+        Start-Sleep -Seconds 2
+    }
+
+    throw 'Public website did not become available after restart.'
+}
 function Start-LeoApi {
     $secret = $env:AI_PROXY_SECRET
     if ([string]::IsNullOrWhiteSpace($secret)) {
@@ -167,8 +212,14 @@ try {
     Invoke-Git @('bundle', 'create', $bundle, 'HEAD')
 
     if ($apiWasRunning) { Stop-LeoApi }
+    $previewWasRunning = (Get-PublicPreviewProcesses).Count -gt 0
 
     try {
+        if ($previewWasRunning) {
+            Write-Log 'Stopping public Vite preview before dependency installation.'
+            Stop-PublicPreview
+        }
+
         Invoke-Git @('merge', '--ff-only', "origin/$Branch")
         & npm.cmd ci --ignore-scripts
         if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
@@ -177,6 +228,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The production build failed.' }
 
         if ($apiWasRunning) { Start-LeoApi }
+        if ($previewWasRunning) {
+            Start-PublicWebsite
+            Write-Log 'Public website restarted after update.'
+        }
         $updated = $true
         Write-Log "Update successful: $oldSha -> $newSha"
         if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
@@ -191,6 +246,14 @@ try {
         & npm.cmd run build
         if ($apiWasRunning) {
             try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
+        }
+        if ($previewWasRunning) {
+            try {
+                Start-PublicWebsite
+                Write-Log 'Public website restarted after rollback.'
+            } catch {
+                Write-Log "WARNING: public website did not restart after rollback: $($_.Exception.Message)"
+            }
         }
         throw $failure
     }
