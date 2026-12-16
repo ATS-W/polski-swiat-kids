@@ -541,3 +541,10 @@
 .parent-lock-toolbar p{margin:0}
 .parent-lock-button{flex:none;min-height:46px;padding:12px 20px}
 @media(max-width:600px){.parent-lock-toolbar{align-items:stretch;flex-direction:column;gap:12px;padding:18px}.parent-lock-button{width:100%;min-height:48px}}
+
+/* Polish course stages */
+.course-stage{margin-top:1.5rem;padding:1rem;border:1px solid var(--line,#e5e7eb);border-radius:1.25rem;background:var(--surface,#fff)}
+.course-stage+.course-stage{margin-top:1.25rem}
+.course-stage>.route-heading{margin-bottom:.75rem}
+.course-stage .island-trail{margin-top:1rem}
+@media(max-width:600px){.course-stage{padding:.75rem;border-radius:1rem}.course-stage .route-heading{align-items:flex-start;gap:.5rem}.course-stage .route-count{white-space:nowrap}}
