@@ -329,6 +329,7 @@ const COURSE=A.map((a,i)=>{
  ]};
 });
 COURSE.push(...createPolishThemeCourses(COURSE.length+1));
+if(!isBeginnerFriendlyPolishCourse(COURSE))console.error('Polish course contains a task that is not suitable for a pre-writing beginner.');
 function lessonsPage(){
  const course=COURSE.find(x=>x.id===s.lessonId)||COURSE[0],weakPolish=polishWeakLessons()[0],unlocked=canStartPolishLesson(course.id,s.completedLessons),done=s.completedLessons.includes(course.id),active=s.lessonActive&&s.lessonStep<course.tasks.length;
  if(s.lessonActive&&s.lessonStep>=course.tasks.length){
