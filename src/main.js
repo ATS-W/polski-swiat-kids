@@ -2,7 +2,7 @@ import './style.css';
 import { chooseSpeechVoice, createLeoUtterance, splitSpeechSentences } from './pronunciation.js';
 import { CHILD_PROFILES_KEY, ACTIVE_CHILD_PROFILE_KEY, createProfileStorage, migrateLegacyProgress, normalizeChildName, readChildProfiles, resolveActiveProfileId } from './child-profiles.js';
 import { resolvePolishLessonState } from './lesson-progress.js';
-import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, isBeginnerFriendlyPolishCourse } from './polish-course-map.js';
+import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, getNextPolishLessonId, isBeginnerFriendlyPolishCourse } from './polish-course-map.js';
 import { getPolishLessonCoachTarget, getEnglishLessonCoachTarget } from './leo-lesson-guidance.js';
 import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSentence } from './game-expansion.js';
 import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expansion.js';
@@ -333,7 +333,7 @@ if(!isBeginnerFriendlyPolishCourse(COURSE))console.error('Polish course contains
 function lessonsPage(){
  const course=COURSE.find(x=>x.id===s.lessonId)||COURSE[0],weakPolish=polishWeakLessons()[0],unlocked=canStartPolishLesson(course.id,s.completedLessons),done=s.completedLessons.includes(course.id),active=s.lessonActive&&s.lessonStep<course.tasks.length;
  if(s.lessonActive&&s.lessonStep>=course.tasks.length){
-  const nextCourse=COURSE.find(x=>x.id===course.id+1);
+  const nextId=getNextPolishLessonId(course.id,COURSE.length),nextCourse=nextId?COURSE.find(x=>x.id===nextId):null;
   return `<section class="page-heading"><span class="eyebrow">🎉 ${t().lessons}</span><h1>${t().lessonComplete}</h1></section><section class="lesson-finish"><div class="finish-mascot">🐉🏆</div><h2>${picture(course.icon)} ${courseName(course)}</h2><div class="earned-stars" aria-label="3 stars"><span>★</span><span>★</span><span>★</span></div><p class="star-celebration">⭐ +3 ${t().courseStars}</p><p>⚡ +10 XP · ${t().lessonReward}</p><div class="finish-actions"><button class="primary" data-lesson-map>${t().lessonMap}</button>${nextCourse?`<button class="secondary" data-lesson-start="${nextCourse.id}">${course.id===32?(s.lang==='ru'?'Начать этап «Первые слова и темы»':'Rozpocznij etap „Pierwsze słowa i tematy”'):t().nextLesson} →</button>`:''}</div></section>`;
  }
  if(active){
