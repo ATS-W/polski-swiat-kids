@@ -68,6 +68,48 @@ try { Stop-PublicPreview } catch { $threw = $_.Exception.Message -match 'did not
 Assert-Contract $threw 'Public preview stop fails closed when the process remains alive.'
 $script:NeverStop = $false
 
+# The preview listener can exit while a child process (for example esbuild.exe)
+# remains alive. Track and stop the complete process tree.
+$script:MockProcessTree = @(
+    [pscustomobject]@{ ProcessId = 9123; ParentProcessId = 1; Name = 'node.exe' },
+    [pscustomobject]@{ ProcessId = 15084; ParentProcessId = 9123; Name = 'esbuild.exe' },
+    [pscustomobject]@{ ProcessId = 15085; ParentProcessId = 15084; Name = 'helper.exe' }
+)
+$script:StoppedProcessIds = @()
+$script:StubbornProcessId = 0
+function Get-PublicPreviewProcesses {
+    return @($script:MockProcessTree | Where-Object { $_.ProcessId -eq 9123 })
+}
+function Get-CimInstance {
+    param([string]$ClassName, [string]$Filter)
+    return @($script:MockProcessTree)
+}
+function Stop-Process {
+    param([int]$Id, [switch]$Force, [string]$ErrorAction)
+    $script:StoppedProcessIds += $Id
+    if ($Id -ne $script:StubbornProcessId) {
+        $script:MockProcessTree = @($script:MockProcessTree | Where-Object { $_.ProcessId -ne $Id })
+    }
+}
+$tree = @(Get-PublicPreviewProcessTree)
+Assert-Contract (($tree.ProcessId -join ',') -eq '15085,15084,9123') 'Preview process discovery includes nested descendants in child-first order.'
+Stop-PublicPreview
+Assert-Contract (($script:StoppedProcessIds -join ',') -eq '15085,15084,9123' -and $script:MockProcessTree.Count -eq 0) 'Preview shutdown stops nested descendants before the Vite parent and verifies every PID.'
+
+# Simulate Vite exiting while esbuild remains locked/alive: shutdown must fail closed.
+$script:MockProcessTree = @(
+    [pscustomobject]@{ ProcessId = 9123; ParentProcessId = 1; Name = 'node.exe' },
+    [pscustomobject]@{ ProcessId = 15084; ParentProcessId = 9123; Name = 'esbuild.exe' }
+)
+$script:StoppedProcessIds = @()
+$script:StubbornProcessId = 15084
+$threw = $false
+try { Stop-PublicPreview } catch {
+    $threw = $_.Exception.Message -match '15084' -and $_.Exception.Message -match 'refusing to run npm ci'
+}
+Assert-Contract ($threw -and $script:MockProcessTree.Count -eq 1 -and $script:MockProcessTree[0].ProcessId -eq 15084) 'A surviving esbuild child is detected after Vite exits and blocks dependency installation.'
+$script:StubbornProcessId = 0
+
 $script:ProjectRoot = $root
 $script:StateDir = $env:TEMP
 $script:WebCalls = @()
