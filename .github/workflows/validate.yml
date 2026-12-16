@@ -21,7 +21,7 @@ jobs:
         run: npm ci
       - name: Run local AI knowledge tests
         run: node --test ./local-ai/knowledge/tests/*.test.mjs
-      - name: Run PWA installability tests
-        run: node --test ./tests/pwa-installability.test.mjs
+      - name: Run application tests
+        run: node --test ./tests/*.test.mjs
       - name: Build production app
         run: npm run build
