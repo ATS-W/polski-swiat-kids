@@ -331,13 +331,20 @@ const COURSE=A.map((a,i)=>{
 COURSE.push(...createPolishThemeCourses(COURSE.length+1));
 if(!isBeginnerFriendlyPolishCourse(COURSE))console.error('Polish course contains a task that is not suitable for a pre-writing beginner.');
 function lessonsPage(){
- const course=COURSE.find(x=>x.id===s.lessonId)||COURSE[0],weakPolish=polishWeakLessons()[0],unlocked=canStartPolishLesson(course.id,s.completedLessons),done=s.completedLessons.includes(course.id),active=s.lessonActive&&s.lessonStep<course.tasks.length;
+ const course=COURSE.find(x=>x.id===s.lessonId)||COURSE[0];
+ const weakPolish=polishWeakLessons()[0];
+ const done=s.completedLessons.includes(course.id);
+ const active=s.lessonActive&&s.lessonStep<course.tasks.length;
  if(s.lessonActive&&s.lessonStep>=course.tasks.length){
-  const nextId=getNextPolishLessonId(course.id,COURSE.length),nextCourse=nextId?COURSE.find(x=>x.id===nextId):null;
-  return `<section class="page-heading"><span class="eyebrow">🎉 ${t().lessons}</span><h1>${t().lessonComplete}</h1></section><section class="lesson-finish"><div class="finish-mascot">🐉🏆</div><h2>${picture(course.icon)} ${courseName(course)}</h2><div class="earned-stars" aria-label="3 stars"><span>★</span><span>★</span><span>★</span></div><p class="star-celebration">⭐ +3 ${t().courseStars}</p><p>⚡ +10 XP · ${t().lessonReward}</p><div class="finish-actions"><button class="primary" data-lesson-map>${t().lessonMap}</button>${nextCourse?`<button class="secondary" data-lesson-start="${nextCourse.id}">${course.id===32?(s.lang==='ru'?'Начать этап «Первые слова и темы»':'Rozpocznij etap „Pierwsze słowa i tematy”'):t().nextLesson} →</button>`:''}</div></section>`;
+  const nextId=getNextPolishLessonId(course.id,COURSE.length);
+  const nextCourse=nextId?COURSE.find(x=>x.id===nextId):null;
+  const nextLabel=course.id===32?(s.lang==='ru'?'Начать этап «Первые слова и темы»':'Rozpocznij etap „Pierwsze słowa i tematy”'):t().nextLesson;
+  return `<section class="page-heading"><span class="eyebrow">🎉 ${t().lessons}</span><h1>${t().lessonComplete}</h1></section><section class="lesson-finish"><div class="finish-mascot">🐉🏆</div><h2>${picture(course.icon)} ${courseName(course)}</h2><div class="earned-stars" aria-label="3 stars"><span>★</span><span>★</span><span>★</span></div><p class="star-celebration">⭐ +3 ${t().courseStars}</p><p>⚡ +10 XP · ${t().lessonReward}</p><div class="finish-actions"><button class="primary" data-lesson-map>${t().lessonMap}</button>${nextCourse?`<button class="secondary" data-lesson-start="${nextCourse.id}">${nextLabel} →</button>`:''}</div></section>`;
  }
  if(active){
-  const task=course.tasks[s.lessonStep],prompt=s.lang==='ru'?task.prompt:task.pl,learn=task.kind==='learn';
+  const task=course.tasks[s.lessonStep];
+  const prompt=s.lang==='ru'?task.prompt:task.pl;
+  const learn=task.kind==='learn';
   const visual=task.kind==='pictureQuiz'?'<div class="lesson-prompt-visual">'+picture(task.visual)+'</div>':'<div class="lesson-prompt-visual">'+(task.visual?picture(task.visual):'✨')+(task.word?'<b>'+task.word+'</b>':'')+'</div>';
   const choices=learn?'<div class="lesson-learn-copy"><b>'+task.word+'</b><span>'+task.translation+'</span><p>'+(s.lang==='ru'?'Послушай и повтори вслух.':'Posłuchaj i powtórz na głos.')+'</p></div><button class="primary lesson-next" data-lesson-next '+(task.speak&&!s.lessonAudioPlayed?'disabled':'')+'>'+(s.lang==='ru'?'Дальше':'Dalej')+' →</button>':task.kind==='pictureQuiz'?'<div class="lesson-options lesson-picture-options">'+task.choices.map(v=>'<button class="lesson-option picture-option" data-lesson-answer="'+v.id+'">'+picture(v.visual)+'</button>').join('')+'</div>':'<div class="lesson-options">'+task.choices.map(v=>'<button class="lesson-option" data-lesson-answer="'+v+'">'+v+'</button>').join('')+'</div>';
   return '<section class="lesson-stage '+(s.reactionType==='think'?'answer-shake':s.reactionType==='happy'?'answer-pop':'')+'"><div class="lesson-stage-top"><button class="exit-lesson" data-lesson-map>✕</button><div class="lesson-progress"><i style="width:'+(s.lessonStep/course.tasks.length*100)+'%"></i></div><span>⚡ '+s.xp+' XP</span></div><div class="lesson-guide" aria-live="polite"><span class="lesson-guide-dragon">'+picture('🐲')+'</span><span class="lesson-guide-bubble">'+(s.reaction||(s.lang==='ru'?'Привет! Давай учиться вместе!':'Cześć! Uczmy się razem!'))+'</span></div><h1>'+prompt+'</h1>'+visual+(task.speak?'<button class="listen lesson-listen" data-say="'+task.speak+'">🔊 '+t().listen+'</button>':'')+choices+'<p class="feedback" aria-live="polite">'+s.feedback+'</p></section>';
@@ -349,7 +356,24 @@ function lessonsPage(){
   const stageDone=stage.lessons.filter(item=>progress.completedIds.includes(item.id)).length;
   const stagePercent=stage.lessons.length?Math.round(stageDone/stage.lessons.length*100):0;
   const rows=getPolishCourseRows(stage.lessons,4);
-  return '<section class="course-stage" data-course-stage="'+stage.id+'"><div class="route-heading"><div><h2>'+(s.lang==='ru'?stage.titleRu:stage.titlePl)+'</h2><p class="muted">'+(stageIndex===0?(s.lang==='ru'?'Сначала познакомимся со всеми польскими буквами.':'Najpierw poznajemy wszystkie polskie litery.'):(s.lang==='ru'?'Теперь учим первые слова и знакомимся с темами из жизни.':'Teraz poznajemy pierwsze słowa i codzienne tematy.'))+'</p></div><span class="route-count">🏝️ '+stageDone+'/'+stage.lessons.length+'</span></div><div class="route-progress"><i style="width:'+stagePercent+'%"></i></div><div class="island-trail">'+rows.map((items,row)=>{const ordered=row%2?[...items].reverse():items;return '<div class="island-row '+(row%2?'turn-left':'turn-right')+'">'+ordered.map(item=>{const can=canStartPolishLesson(item.id,s.completedLessons),isDone=progress.completedIds.includes(item.id),current=can&&!isDone;return '<article class="island-stop '+(isDone?'completed':current?'current':'locked')+'"><button class="island-node" data-lesson-start="'+item.id+'" '+(can?'':'disabled')+' aria-label="'+courseName(item)+'"><span>'+(isDone?'✓':current?picture(item.icon):'🔒')+'</span></button><b>'+courseName(item)+'</b><small>'+(isDone?'✓ '+(s.lang==='ru'?'Пройдено':'Ukończono'):current?(s.lang==='ru'?'Твой остров':'Twoja wyspa'):(s.lang==='ru'?'Закрыто':'Zablokowana'))+'</small>'+(isDone?'<span class="island-stars">★★★</span>':current?'<button class="island-enter" data-lesson-start="'+item.id+'">'+(s.lang==='ru'?'Играть':'Graj')+' →</button>':'')+'</article>'}).join('')+'</div>'}).join('')}</div></section>';
+  const rowsHtml=rows.map((rowItems,rowIndex)=>{
+   const ordered=rowIndex%2?[...rowItems].reverse():rowItems;
+   const stops=ordered.map(item=>{
+    const can=canStartPolishLesson(item.id,s.completedLessons);
+    const isDone=progress.completedIds.includes(item.id);
+    const current=can&&!isDone;
+    const status=isDone?'completed':current?'current':'locked';
+    const icon=isDone?'✓':current?picture(item.icon):'🔒';
+    const label=isDone?'✓ '+(s.lang==='ru'?'Пройдено':'Ukończono'):current?(s.lang==='ru'?'Твой остров':'Twoja wyspa'):(s.lang==='ru'?'Закрыто':'Zablokowana');
+    const enter=current?'<button class="island-enter" data-lesson-start="'+item.id+'">'+(s.lang==='ru'?'Играть':'Graj')+' →</button>':'';
+    const stars=isDone?'<span class="island-stars">★★★</span>':'';
+    return '<article class="island-stop '+status+'"><button class="island-node" data-lesson-start="'+item.id+'" '+(can?'':'disabled')+' aria-label="'+courseName(item)+'"><span>'+icon+'</span></button><b>'+courseName(item)+'</b><small>'+label+'</small>'+stars+enter+'</article>';
+   }).join('');
+   return '<div class="island-row '+(rowIndex%2?'turn-left':'turn-right')+'">'+stops+'</div>';
+  }).join('');
+  const title=s.lang==='ru'?stage.titleRu:stage.titlePl;
+  const description=stageIndex===0?(s.lang==='ru'?'Сначала познакомимся со всеми польскими буквами.':'Najpierw poznajemy wszystkie polskie litery.'):(s.lang==='ru'?'Теперь учим первые слова и знакомимся с темами из жизни.':'Teraz poznajemy pierwsze słowa i codzienne tematy.');
+  return '<section class="course-stage" data-course-stage="'+stage.id+'"><div class="route-heading"><div><h2>'+title+'</h2><p class="muted">'+description+'</p></div><span class="route-count">🏝️ '+stageDone+'/'+stage.lessons.length+'</span></div><div class="route-progress"><i style="width:'+stagePercent+'%"></i></div><div class="island-trail">'+rowsHtml+'</div></section>';
  }).join('');
  return '<section class="page-heading"><span class="eyebrow">🗺️ '+t().lessons+'</span><h1>'+t().courseTitle+'</h1><p>'+t().courseHint+'</p></section>'+weak+'<div class="course-stats"><span>⚡ '+s.xp+' XP</span><span>⭐ '+totalCourseStars()+'/'+(COURSE.length*3)+' '+t().courseStars+'</span><span>🏅 '+progress.completedCount+'/'+COURSE.length+' '+(s.lang==='ru'?'уроков пройдено':'lekcji ukończonych')+'</span></div><section class="course-path game-route"><div class="route-heading"><div><h2>'+(s.lang==='ru'?'Твой учебный маршрут':'Twoja ścieżka nauki')+'</h2><p class="muted">'+(s.lang==='ru'?'Сначала пройди алфавит, затем открой первые слова и темы.':'Najpierw poznaj alfabet, a potem odkryj pierwsze słowa i tematy.')+'</p></div><span class="route-count">🏆 '+progress.completedCount+'/'+COURSE.length+'</span></div><div class="route-progress"><i style="width:'+progress.percent+'%"></i></div>'+stageMaps+'<div class="route-legend"><span><i class="legend-dot done"></i>'+(s.lang==='ru'?'Пройдено':'Ukończono')+'</span><span><i class="legend-dot current"></i>'+(s.lang==='ru'?'Доступно сейчас':'Dostępne teraz')+'</span><span><i class="legend-dot locked"></i>'+(s.lang==='ru'?'Закрыто':'Zablokowane')+'</span></div></section>';
 }
