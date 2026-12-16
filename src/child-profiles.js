@@ -93,3 +93,46 @@ export function migrateLegacyProgress(storage, profileId) {
     }
   }
 }
+
+
+export function renameChildProfile(storage, profileId, value) {
+  const name = normalizeChildName(value);
+  if (!name) return { ok: false, error: 'invalid-name' };
+  const profiles = readChildProfiles(storage);
+  const target = profiles.find(profile => profile.id === profileId);
+  if (!target) return { ok: false, error: 'profile-not-found' };
+  if (profiles.some(profile => profile.id !== profileId &&
+    profile.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+    return { ok: false, error: 'duplicate-name' };
+  }
+  const updated = profiles.map(profile => profile.id === profileId
+    ? { ...profile, name }
+    : profile);
+  storage.setItem(CHILD_PROFILES_KEY, JSON.stringify(updated));
+  return { ok: true, profiles: updated };
+}
+
+export function deleteChildProfile(storage, profileId, activeProfileId = resolveActiveProfileId(storage)) {
+  const profiles = readChildProfiles(storage);
+  if (!profiles.some(profile => profile.id === profileId)) {
+    return { ok: false, error: 'profile-not-found', profiles, activeProfileId };
+  }
+  if (profiles.length <= 1) {
+    return { ok: false, error: 'last-profile', profiles, activeProfileId };
+  }
+
+  for (const key of CHILD_DATA_KEYS) {
+    storage.removeItem(profileStorageKey(profileId, key));
+  }
+
+  const remaining = profiles.filter(profile => profile.id !== profileId);
+  const nextActiveProfileId = activeProfileId === profileId
+    ? remaining[0].id
+    : activeProfileId;
+
+  storage.setItem(CHILD_PROFILES_KEY, JSON.stringify(remaining));
+  if (activeProfileId === profileId) {
+    storage.setItem(ACTIVE_CHILD_PROFILE_KEY, nextActiveProfileId);
+  }
+  return { ok: true, profiles: remaining, activeProfileId: nextActiveProfileId };
+}
