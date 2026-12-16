@@ -58,15 +58,8 @@ try { Stop-LeoApi } catch { $threw = $_.Exception.Message -match 'did not stop w
 Assert-Contract $threw 'Leo API stop fails explicitly when the process remains alive.'
 $script:NeverStop = $false
 
-$script:PreviewRunning = $true
-Stop-PublicPreview
-Assert-Contract (-not $script:PreviewRunning) 'Public preview stop succeeds when its process exits.'
-$script:PreviewRunning = $true
-$script:NeverStop = $true
-$threw = $false
-try { Stop-PublicPreview } catch { $threw = $_.Exception.Message -match 'did not stop' }
-Assert-Contract $threw 'Public preview stop fails closed when the process remains alive.'
-$script:NeverStop = $false
+# Preview shutdown is exercised below with a mocked CIM process tree so
+# parent and descendant lifetimes can be asserted independently.
 
 # The preview listener can exit while a child process (for example esbuild.exe)
 # remains alive. Track and stop the complete process tree.
