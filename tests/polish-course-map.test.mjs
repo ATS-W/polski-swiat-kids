@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPolishThemeCourses } from '../src/lesson-expansion.js';
-import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, isBeginnerFriendlyPolishCourse } from '../src/polish-course-map.js';
+import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, getNextPolishLessonId, isBeginnerFriendlyPolishCourse } from '../src/polish-course-map.js';
 
 const alphabet = Array.from({ length: 32 }, (_, index) => ({
   id: index + 1,
@@ -43,4 +43,17 @@ test('beginner Polish lessons use listening, pictures and prepared choices witho
   const unsafe = [...course, { id: 52, tasks: [{ kind: 'textInput', prompt: 'Type the answer' }] }];
   assert.equal(isBeginnerFriendlyPolishCourse(unsafe), false);
   assert.equal(isBeginnerFriendlyPolishCourse([{ id: 1, tasks: [{ kind: 'learn', word: 'kot', speak: 'kot', requiresTyping: true }] }]), false);
+});
+
+test('next lesson transition crosses into themes and stops after lesson 51', () => {
+  assert.equal(getNextPolishLessonId(31, 51), 32);
+  assert.equal(getNextPolishLessonId(32, 51), 33);
+  assert.equal(getNextPolishLessonId(50, 51), 51);
+  assert.equal(getNextPolishLessonId(51, 51), null);
+});
+test('all generated thematic beginner lessons remain non-typing activities', () => {
+  assert.equal(isBeginnerFriendlyPolishCourse(themes), true);
+  assert.ok(themes.every(lesson => lesson.tasks.every(task =>
+    task.kind === 'learn' ? Boolean(task.word && task.speak) : Array.isArray(task.choices) && task.choices.length >= 2
+  )));
 });
