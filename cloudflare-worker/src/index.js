@@ -77,7 +77,7 @@ export default {
 
     if (pathname === '/api/connect') {
       try {
-        const healthResponse = await fetch(env.LOCAL_AI_ORIGIN.replace(/\\/$/, '') + '/health', {
+        const healthResponse = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/health', {
           method: 'GET',
           signal: AbortSignal.timeout(7000)
         });
