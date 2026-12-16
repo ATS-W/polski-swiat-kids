@@ -5,7 +5,8 @@ on:
     paths:
       - 'INSTALL_AUTO_UPDATE.ps1'
       - 'REMOVE_AUTO_UPDATE.ps1'
-      - 'tools/**.ps1'
+      - 'tools/*.ps1'
+      - 'tools/**/*.ps1'
       - '.github/workflows/windows-updater-check.yml'
   push:
     branches: [main]
@@ -44,3 +45,6 @@ jobs:
             }
             Write-Host ("Syntax OK: {0}" -f $file)
           }
+      - name: Run updater transaction contract tests
+        shell: pwsh
+        run: ./tools/tests/Test-UpdaterContract.ps1

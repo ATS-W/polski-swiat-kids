@@ -1,0 +1,173 @@
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$updaterPath = Join-Path $root 'tools/Update-PolskiSwiat.ps1'
+$source = Get-Content -LiteralPath $updaterPath -Raw
+$tokens = $null
+$parseErrors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($updaterPath, [ref]$tokens, [ref]$parseErrors)
+if ($parseErrors.Count -gt 0) { $parseErrors | ForEach-Object { Write-Error $_.Message }; throw 'Updater syntax validation failed.' }
+
+function Assert-Contract([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw "Updater test failed: $Message" }
+    Write-Host "PASS: $Message"
+}
+function Get-FunctionSource([string]$Name) {
+    $node = $ast.Find({ param($item) $item -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $Name }, $true)
+    if (-not $node) { throw "Required updater function is missing: $Name" }
+    return $node.Extent.Text
+}
+
+$stopMarker = $source.IndexOf('# Service discovery and shutdown are part of the transaction.')
+$firstStop = $source.IndexOf('Stop-LeoApi', $stopMarker)
+$transactionCatch = $source.IndexOf('} catch {', $firstStop)
+$rollbackHelper = $source.IndexOf('function Invoke-UpdateRollback')
+$rollbackReset = $source.IndexOf('Invoke-Git @(''reset'', ''--hard'', $OldSha)', $rollbackHelper)
+Assert-Contract ($stopMarker -ge 0 -and $firstStop -gt $stopMarker -and $transactionCatch -gt $firstStop -and $rollbackHelper -gt 0 -and $rollbackReset -gt $rollbackHelper) 'Service shutdown is guarded and rollback is isolated in a testable routine.'
+Assert-Contract ($source -match '\$mergeAttempted = \$false' -and $source -match 'if \(\$MergeAttempted\)') 'Rollback only resets Git when an update merge was attempted.'
+Assert-Contract ($source -match '\$buildRestored = \$gitRestored -and -not \$DependenciesTouched') 'A build is considered usable only when the previous Git revision is restored.'
+Assert-Contract ($source -match 'if \(\$gitRestored -and \$buildRestored\)') 'Services restart only after source and build recovery are verified.'
+
+# Load functions only. The updater entry point is never dot-sourced.
+foreach ($name in @('Stop-LeoApi', 'Stop-PublicPreview', 'Start-PublicWebsite', 'Invoke-UpdateRollback')) {
+    Invoke-Expression (Get-FunctionSource $name)
+}
+function Write-Log([string]$Message) { }
+function Start-Sleep { param([int]$Seconds, [int]$Milliseconds) }
+$script:LeoRunning = $false
+$script:PreviewRunning = $false
+$script:NeverStop = $false
+$script:Clock = [datetime]'2026-01-01T00:00:00Z'
+function Get-LeoApiProcesses { if ($script:LeoRunning) { return @([pscustomobject]@{ ProcessId = 8123 }) }; return @() }
+function Get-PublicPreviewProcesses { if ($script:PreviewRunning) { return @([pscustomobject]@{ ProcessId = 9123 }) }; return @() }
+function Stop-Process {
+    param([int]$Id, [switch]$Force, [string]$ErrorAction)
+    if (-not $script:NeverStop) {
+        if ($Id -eq 8123) { $script:LeoRunning = $false }
+        if ($Id -eq 9123) { $script:PreviewRunning = $false }
+    }
+}
+function Get-Date { $script:Clock = $script:Clock.AddSeconds(21); return $script:Clock }
+
+$script:LeoRunning = $true
+Stop-LeoApi
+Assert-Contract (-not $script:LeoRunning) 'Leo API stop succeeds when the process exits.'
+$script:LeoRunning = $true
+$script:NeverStop = $true
+$threw = $false
+try { Stop-LeoApi } catch { $threw = $_.Exception.Message -match 'did not stop within 20 seconds' }
+Assert-Contract $threw 'Leo API stop fails explicitly when the process remains alive.'
+$script:NeverStop = $false
+
+$script:PreviewRunning = $true
+Stop-PublicPreview
+Assert-Contract (-not $script:PreviewRunning) 'Public preview stop succeeds when its process exits.'
+$script:PreviewRunning = $true
+$script:NeverStop = $true
+$threw = $false
+try { Stop-PublicPreview } catch { $threw = $_.Exception.Message -match 'did not stop' }
+Assert-Contract $threw 'Public preview stop fails closed when the process remains alive.'
+$script:NeverStop = $false
+
+$script:ProjectRoot = $root
+$script:StateDir = $env:TEMP
+$script:WebCalls = @()
+$script:FailAsset = $false
+function Test-Path { param([string]$LiteralPath) return $true }
+function Get-Content { param([string]$LiteralPath, [switch]$Raw) return '<script src="/assets/app.js"></script><link href="/assets/app.css" rel="stylesheet">' }
+function Start-Process { param($FilePath, $WorkingDirectory, $WindowStyle, $ArgumentList, $RedirectStandardOutput, $RedirectStandardError) }
+function Invoke-WebRequest {
+    param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+    $script:WebCalls += $Uri
+    if ($script:FailAsset -and $Uri -match '\.css$') { throw 'Mock missing CSS asset' }
+    return [pscustomobject]@{ StatusCode = 200 }
+}
+$script:PreviewRunning = $false
+Start-PublicWebsite
+Assert-Contract ($script:WebCalls.Count -eq 3) 'Website recovery checks index plus every referenced JS/CSS asset.'
+$script:WebCalls = @()
+$script:FailAsset = $true
+$threw = $false
+try { Start-PublicWebsite } catch { $threw = $true }
+Assert-Contract $threw 'Website recovery rejects a missing production asset.'
+
+# Replace side-effecting commands with deterministic mocks for full rollback-flow tests.
+$script:GitCalls = @()
+$script:NpmCalls = @()
+$script:GitResetFails = $false
+$script:NpmCiExit = 0
+$script:NpmBuildExit = 0
+$script:FailStopApi = $false
+$script:FailStopPreview = $false
+$script:FailStartApi = $false
+$script:FailStartWebsite = $false
+$script:ApiStartCalls = 0
+$script:WebsiteStartCalls = 0
+$script:GitHead = 'old-sha'
+function Stop-LeoApi { if ($script:FailStopApi) { throw 'mock API stop failure' } }
+function Stop-PublicPreview { if ($script:FailStopPreview) { throw 'mock preview stop failure' } }
+function Start-LeoApi { $script:ApiStartCalls++; if ($script:FailStartApi) { throw 'mock API start failure' } }
+function Start-PublicWebsite { $script:WebsiteStartCalls++; if ($script:FailStartWebsite) { throw 'mock website start failure' } }
+function Invoke-Git {
+    param([string[]]$GitArgs)
+    $script:GitCalls += ,($GitArgs -join ' ')
+    if ($script:GitResetFails -and $GitArgs[0] -eq 'reset') { throw 'mock git reset failure' }
+}
+function git { $global:LASTEXITCODE = 0; return $script:GitHead }
+function npm.cmd {
+    $script:NpmCalls += ,($args -join ' ')
+    if ($args[0] -eq 'ci') { $global:LASTEXITCODE = $script:NpmCiExit }
+    elseif ($args[0] -eq 'run') { $global:LASTEXITCODE = $script:NpmBuildExit }
+    else { $global:LASTEXITCODE = 1 }
+    Write-Output 'mock npm command output'
+}
+function Reset-Mocks {
+    $script:GitCalls = @(); $script:NpmCalls = @()
+    $script:GitResetFails = $false; $script:NpmCiExit = 0; $script:NpmBuildExit = 0
+    $script:FailStopApi = $false; $script:FailStopPreview = $false
+    $script:FailStartApi = $false; $script:FailStartWebsite = $false
+    $script:ApiStartCalls = 0; $script:WebsiteStartCalls = 0
+    $script:GitHead = 'old-sha'
+}
+
+# Failure before merge: verify old HEAD and restore both previously running services without npm.
+Reset-Mocks
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$false -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'verified' -and $script:GitCalls.Count -eq 0 -and $script:NpmCalls.Count -eq 0 -and $script:ApiStartCalls -eq 1 -and $script:WebsiteStartCalls -eq 1) 'Pre-merge failure verifies unchanged source and restores both services without npm.'
+
+# npm ci failure: reset Git, report incomplete rollback, and do not restart services.
+Reset-Mocks
+$script:NpmCiExit = 1
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$true -ApiWasRunning:$true -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'failed' -and $script:GitCalls.Count -eq 1 -and $script:NpmCalls.Count -eq 1 -and $script:ApiStartCalls -eq 0 -and $script:WebsiteStartCalls -eq 0) 'npm ci failure is reported and services are not restarted on unverified dependencies.'
+
+# Production build failure after successful npm ci.
+Reset-Mocks
+$script:NpmBuildExit = 1
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$true -ApiWasRunning:$false -PreviewWasRunning:$false
+Assert-Contract ($r -is [pscustomobject] -and $r.Outcome -eq 'failed' -and $script:NpmCalls.Count -eq 2 -and -not $r.BuildRestored) 'Build failure leaves rollback unverified and npm output does not corrupt the structured result.'
+
+# API restart failure must not prevent the independent website recovery attempt.
+Reset-Mocks
+$script:FailStartApi = $true
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$false -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'failed' -and $script:ApiStartCalls -eq 1 -and $script:WebsiteStartCalls -eq 1) 'API restart failure is recorded while website recovery is still attempted.'
+
+# Website restart failure is independently recorded after API recovery succeeds.
+Reset-Mocks
+$script:FailStartWebsite = $true
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$false -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'failed' -and $script:ApiStartCalls -eq 1 -and $script:WebsiteStartCalls -eq 1) 'Website restart failure is reported independently.'
+
+# A failed service stop blocks npm recovery and service restart when dependencies may be damaged.
+Reset-Mocks
+$script:FailStopApi = $true
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$true -ApiWasRunning:$true -PreviewWasRunning:$false
+Assert-Contract ($r.Outcome -eq 'failed' -and $script:NpmCalls.Count -eq 0 -and $script:ApiStartCalls -eq 0) 'Failed API shutdown prevents npm recovery and restart on potentially damaged dependencies.'
+
+# Git reset failure prevents all service restarts.
+Reset-Mocks
+$script:GitResetFails = $true
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:ApiStartCalls -eq 0 -and $script:WebsiteStartCalls -eq 0) 'Git restore failure prevents services from starting against an unverified source revision.'
+
+Write-Host 'Updater mocked recovery scenario suite completed.'
