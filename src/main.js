@@ -1,6 +1,6 @@
 import './style.css';
 import { chooseSpeechVoice, createLeoUtterance, splitSpeechSentences } from './pronunciation.js';
-import { CHILD_PROFILES_KEY, ACTIVE_CHILD_PROFILE_KEY, createProfileStorage, deleteChildProfile, migrateLegacyProgress, normalizeChildName, readChildProfiles, renameChildProfile, resolveActiveProfileId } from './child-profiles.js';
+import { CHILD_PROFILES_KEY, ACTIVE_CHILD_PROFILE_KEY, createProfileStorage, deleteChildProfile, migrateLegacyProgress, normalizeChildName, readChildProfiles, renameChildProfile, resolveActiveProfileId, shouldReloadForProfileChange } from './child-profiles.js';
 import { resolvePolishLessonState } from './lesson-progress.js';
 import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, getNextPolishLessonId, isBeginnerFriendlyPolishCourse } from './polish-course-map.js';
 import { getPolishLessonCoachTarget, getEnglishLessonCoachTarget } from './leo-lesson-guidance.js';
@@ -13,6 +13,10 @@ const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
 const profileStorage=createProfileStorage(childProfileStorage,()=>activeChildProfileId);
 const activeChildProfile=()=>readChildProfiles(childProfileStorage).find(profile=>profile.id===activeChildProfileId)||null;
+window.addEventListener('storage',event=>{
+ if(event.storageArea!==childProfileStorage)return;
+ if(shouldReloadForProfileChange(event,activeChildProfileId))window.location.reload();
+});
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
 let leoConnectionState='not-configured';
