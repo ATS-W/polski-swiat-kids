@@ -199,6 +199,12 @@ $script:FailStopApi = $true
 $r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$true -ApiWasRunning:$true -PreviewWasRunning:$false
 Assert-Contract ($r.Outcome -eq 'failed' -and $script:NpmCalls.Count -eq 0 -and $script:ApiStartCalls -eq 0) 'Failed API shutdown prevents npm recovery and restart on potentially damaged dependencies.'
 
+# A failed Vite Preview stop must also block dependency recovery and service restart.
+Reset-Mocks
+$script:FailStopPreview = $true
+$r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$true -ApiWasRunning:$false -PreviewWasRunning:$true
+Assert-Contract ($r.Outcome -eq 'failed' -and $r.GitRestored -and -not $r.BuildRestored -and $script:NpmCalls.Count -eq 0 -and $script:WebsiteStartCalls -eq 0) 'Failed Vite Preview shutdown prevents npm recovery and website restart when dependencies may be damaged.'
+
 # Git reset failure prevents all service restarts.
 Reset-Mocks
 $script:GitResetFails = $true
