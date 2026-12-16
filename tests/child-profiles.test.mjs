@@ -11,7 +11,8 @@ import {
   renameChildProfile,
   profileStorageKey,
   readChildProfiles,
-  resolveActiveProfileId
+  resolveActiveProfileId,
+  shouldReloadForProfileChange
 } from '../src/child-profiles.js';
 
 function memoryStorage(initial = {}) {
@@ -159,4 +160,46 @@ test('does not delete the last child profile or change global state', () => {
   assert.equal(storage.getItem(key), '120');
   assert.equal(storage.getItem(ACTIVE_CHILD_PROFILE_KEY), 'child-aaaaaaaa');
   assert.equal(storage.getItem('psk-parent-pin-v1'), 'hashed-parent-pin');
+});
+
+
+test('reloads another tab when the active child profile changes', () => {
+  assert.equal(shouldReloadForProfileChange({
+    key: ACTIVE_CHILD_PROFILE_KEY,
+    oldValue: 'child-aaaaaaaa',
+    newValue: 'child-bbbbbbbb'
+  }, 'child-aaaaaaaa'), true);
+  assert.equal(shouldReloadForProfileChange({
+    key: ACTIVE_CHILD_PROFILE_KEY,
+    oldValue: 'child-aaaaaaaa',
+    newValue: 'child-aaaaaaaa'
+  }, 'child-aaaaaaaa'), false);
+  assert.equal(shouldReloadForProfileChange({
+    key: ACTIVE_CHILD_PROFILE_KEY,
+    oldValue: 'child-aaaaaaaa',
+    newValue: null
+  }, 'child-aaaaaaaa'), true);
+});
+
+test('reloads another tab when the child profile list changes, but ignores unrelated storage events', () => {
+  assert.equal(shouldReloadForProfileChange({
+    key: CHILD_PROFILES_KEY,
+    oldValue: '[]',
+    newValue: '[{"id":"child-aaaaaaaa","name":"Artur"}]'
+  }, 'child-aaaaaaaa'), true);
+  assert.equal(shouldReloadForProfileChange({
+    key: CHILD_PROFILES_KEY,
+    oldValue: '[]',
+    newValue: '[]'
+  }, 'child-aaaaaaaa'), false);
+  assert.equal(shouldReloadForProfileChange({
+    key: 'psk-xp',
+    oldValue: '10',
+    newValue: '20'
+  }, 'child-aaaaaaaa'), false);
+  assert.equal(shouldReloadForProfileChange({
+    key: null,
+    oldValue: null,
+    newValue: null
+  }, 'child-aaaaaaaa'), false);
 });
