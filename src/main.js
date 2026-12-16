@@ -6,6 +6,7 @@ import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, ca
 import { getPolishLessonCoachTarget, getEnglishLessonCoachTarget } from './leo-lesson-guidance.js';
 import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSentence } from './game-expansion.js';
 import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expansion.js';
+import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
@@ -175,7 +176,7 @@ function leoProgressSnapshot(){
   recentActivity:leoActivity.slice(-8).map(x=>({language:x.language,kind:x.kind,result:x.result,item:x.item,section:x.section,at:x.at})),
   schedule:learningSchedule().key,freeLanguageSwitch:true
  };
-}const englishMastered=word=>englishWordStat(word).firstTry>=5&&englishWordStat(word).streak>=5;const englishWeakWords=()=>ENGLISH_COURSE.flatMap(u=>u.words).filter(w=>{const z=englishWordStat(w[0]);return z.seen>0&&!englishMastered(w[0])}).sort((a,b)=>{const x=englishWordStat(a[0]),y=englishWordStat(b[0]);return (y.errors-y.firstTry)-(x.errors-x.firstTry)});const englishNextUnit=()=>ENGLISH_COURSE.find((u,i)=>!s.englishCompleted.includes(u.id)&&(i===0||s.englishCompleted.includes(ENGLISH_COURSE[i-1].id)))||null;
+}const englishMastered=word=>isEnglishWordMastered(englishWordStat(word));const englishWeakWords=()=>selectEnglishReviewWords(ENGLISH_COURSE.flatMap(u=>u.words),s.englishStats.words,5);const englishNextUnit=()=>ENGLISH_COURSE.find((u,i)=>!s.englishCompleted.includes(u.id)&&(i===0||s.englishCompleted.includes(ENGLISH_COURSE[i-1].id)))||null;
 let leoVoiceEnabled=profileStorage.getItem('psk-leo-voice')==='1';
 let leoLastBubble='';
 let leoRecognition=null;
