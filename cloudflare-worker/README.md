@@ -12,8 +12,10 @@ the API rejects /api/tutor calls without a matching X-Worker-Secret header. Keep
 never expose Ollama port 11434.
 
 Set VITE_LOCAL_AI_API to the deployed Worker URL (origin only), then rebuild/deploy the static site.
-The browser prompts for the family access code on the first AI request in each tab and retains it only
-in sessionStorage. The code is not embedded in the site bundle.
+Parents enter the family access code in the protected Parents section. The browser verifies it
+through `POST /api/connect`, then stores it in localStorage so the site can check the gateway automatically
+when opened again. The code is not embedded in the site bundle. Because browser storage is accessible to
+people with access to the device and developer tools, use a dedicated family code and rotate it if exposed.
 
 Configure a Cloudflare rate-limiting rule too. The Worker has a basic in-memory per-isolate limit,
 which is best-effort and resets when an isolate restarts. The family code is shared, not per-child
