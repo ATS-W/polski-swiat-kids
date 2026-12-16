@@ -548,3 +548,11 @@
 .course-stage>.route-heading{margin-bottom:.75rem}
 .course-stage .island-trail{margin-top:1rem}
 @media(max-width:600px){.course-stage{padding:.75rem;border-radius:1rem}.course-stage .route-heading{align-items:flex-start;gap:.5rem}.course-stage .route-count{white-space:nowrap}}
+
+
+/* Parent child-profile management */
+.child-profile-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0}
+.child-profile-entry>span{min-width:0;overflow-wrap:anywhere;font-weight:800}
+.child-profile-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+.child-profile-actions button{min-height:38px;padding:8px 11px;font-size:.9rem}
+@media(max-width:650px){.child-profile-entry{align-items:flex-start;flex-direction:column}.child-profile-actions{justify-content:flex-start;width:100%}.child-profile-actions button{flex:1 1 auto}}
