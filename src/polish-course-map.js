@@ -43,3 +43,7 @@ export function isBeginnerFriendlyPolishCourse(courses) {
       return Array.isArray(task.choices) && task.choices.length >= 2;
     }));
 }
+
+export function getNextPolishLessonId(lessonId, totalLessons) {
+  return Number.isInteger(lessonId) && lessonId >= 1 && lessonId < totalLessons ? lessonId + 1 : null;
+}
