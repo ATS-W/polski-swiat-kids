@@ -63,6 +63,17 @@ export function resolveActiveProfileId(storage, profiles = readChildProfiles(sto
   return profiles[0]?.id || 'legacy';
 }
 
+export function shouldReloadForProfileChange(event, activeProfileId) {
+  if (!event || !event.key) return false;
+  if (event.key === ACTIVE_CHILD_PROFILE_KEY) {
+    return event.newValue !== activeProfileId;
+  }
+  if (event.key === CHILD_PROFILES_KEY) {
+    return event.oldValue !== event.newValue;
+  }
+  return false;
+}
+
 export function profileStorageKey(profileId, key) {
   return CHILD_DATA_KEY_SET.has(key) && profileId && profileId !== 'legacy'
     ? PROFILE_PREFIX + profileId + ':' + key
