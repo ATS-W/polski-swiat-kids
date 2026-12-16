@@ -7,7 +7,7 @@ const gateway = await readFile(new URL('../cloudflare-worker/src/index.js', impo
 
 test('Leo access code is no longer requested with a browser prompt', () => {
   assert.match(app, /const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1'/);
-  assert.match(app, /function leoAccessCode\(\)\{return window\.localStorage\.getItem\(LEO_ACCESS_CODE_KEY\)\|\|'';\}/);
+  assert.match(app, /function leoAccessCode\(\)\{let code=window\.localStorage\.getItem\(LEO_ACCESS_CODE_KEY\)\|\|'';if\(!code\)\{code=sessionStorage\.getItem\('psk-leo-access-code'\)\|\|'';if\(code\)window\.localStorage\.setItem\(LEO_ACCESS_CODE_KEY,code\);\}return code;\}/);
   assert.doesNotMatch(app, /window\.prompt\(s\.lang==='ru'\?'Введите код доступа Лео/);
 });
 

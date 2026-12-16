@@ -15,7 +15,7 @@ const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
 let leoConnectionState='not-configured';
 let leoConnectionBusy=false;
 let leoConnectionDetail='';
-function leoAccessCode(){return window.localStorage.getItem(LEO_ACCESS_CODE_KEY)||'';}
+function leoAccessCode(){let code=window.localStorage.getItem(LEO_ACCESS_CODE_KEY)||'';if(!code){code=sessionStorage.getItem('psk-leo-access-code')||'';if(code)window.localStorage.setItem(LEO_ACCESS_CODE_KEY,code);}return code;}
 async function requestLeoConnection(code){
  if(!AI_TUTOR_API)throw new Error('Leo gateway is not configured');
  const apiBase=AI_TUTOR_API.replace(/\/$/,'');
