@@ -51,7 +51,7 @@ test('rejects recommending a completed Polish lesson as the next lesson', () => 
     }
   });
   assert.equal(result.ok, false);
-  assert.ok(result.failures.some(item => item.code === 'curriculum-completed-lesson'));
+  assert.ok(result.failures.some(item => item.code === 'curriculum-completed-polish-lesson'));
 });
 
 test('allows an accurate next Polish lesson recommendation', () => {
@@ -74,4 +74,31 @@ test('retry prompt distinguishes blocking errors from cautions', () => {
   );
   assert.match(prompt, /BLOCKING grammar-high-confidence/);
   assert.match(prompt, /CAUTION fact-not-grounded/);
+});
+
+test('rejects recommending a completed English lesson as the next lesson', () => {
+  const result = validateTeachingQuality({
+    language: 'English',
+    userMessage: 'What is the next lesson?',
+    reply: 'Your next lesson is lesson 2.',
+    progress: {
+      completedEnglishLessonIds: [1, 2],
+      nextEnglishLesson: { id: 3, name: 'Animals' }
+    }
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.failures.some(item => item.code === 'curriculum-completed-english-lesson'));
+});
+
+test('allows the exact next English lesson recommendation', () => {
+  const result = validateTeachingQuality({
+    language: 'English',
+    userMessage: 'What is next?',
+    reply: 'Your next lesson is lesson 3.',
+    progress: {
+      completedEnglishLessonIds: [1, 2],
+      nextEnglishLesson: { id: 3, name: 'Animals' }
+    }
+  });
+  assert.equal(result.ok, true);
 });
