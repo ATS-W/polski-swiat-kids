@@ -62,8 +62,8 @@ function languageCheck(reply, responseLanguage) {
   const other = Object.entries(markers).filter(([key]) => key !== (responseLanguage === 'ru' ? 'Russian' : responseLanguage === 'pl' ? 'Polish' : 'English')).flatMap(([, set]) => [...set]);
   const otherHits = tokens.filter(token => other.includes(token));
   const ownHits = tokens.filter(token => selected.has(token));
-  const letters = String(reply || '').match(/\\p{L}/gu) || [];
-  const cyrillic = String(reply || '').match(/\\p{Script=Cyrillic}/gu) || [];
+  const letters = String(reply || '').match(/\p{L}/gu) || [];
+  const cyrillic = String(reply || '').match(/\p{Script=Cyrillic}/gu) || [];
   const cyrillicRatio = letters.length ? cyrillic.length / letters.length : 0;
   if (responseLanguage === 'ru' && cyrillicRatio < 0.35) {
     return { ok: false, code: 'wrong-explanation-script', detail: 'A Russian explanation must contain predominantly Cyrillic text.' };
