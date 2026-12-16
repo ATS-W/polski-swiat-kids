@@ -101,6 +101,12 @@ function sanitizeProgress(raw) {
     completedPolishLessonIds: Array.isArray(raw.completedPolishLessonIds)
       ? [...new Set(raw.completedPolishLessonIds.map(safeCount).filter(id => id > 0))].slice(0, 100)
       : [],
+    completedEnglishLessonIds: Array.isArray(raw.completedEnglishLessonIds)
+      ? [...new Set(raw.completedEnglishLessonIds.map(safeCount).filter(id => id > 0))].slice(0, 100)
+      : [],
+    nextEnglishLesson: raw.nextEnglishLesson && typeof raw.nextEnglishLesson === 'object'
+      ? { id: safeCount(raw.nextEnglishLesson.id), name: cleanText(raw.nextEnglishLesson.name, 60) }
+      : null,
     polishLessonTotal: safeCount(raw.polishLessonTotal),
     polishAccuracy: Number.isFinite(raw.polishAccuracy) ? Math.max(0, Math.min(100, Math.round(raw.polishAccuracy))) : null,
     weakPolishLessons,
@@ -138,7 +144,7 @@ function progressPrompt(progress) {
     'LANGUAGE PRIORITY: explanationLanguage controls every explanation and instruction. Keep words and examples in targetLanguage. If explanationLanguage is missing, use Russian. Do not infer the explanation language from the course or interface language.',
     'CHILD NAME: If childName is present, use it naturally once in a greeting or occasional encouragement. Do not repeat it in every sentence and never ask for more personal details.',
     JSON.stringify(progress),
-    'POLISH LESSON PROGRESS IS AUTHORITATIVE FOR RECOMMENDATIONS: completedPolishLessonIds lists lesson IDs the child has already completed. Never present, restart, or recommend a completed lesson as the next lesson unless the child explicitly asks to review it. If nextPolishLesson is present, recommend that exact lesson next. If currentPolishLesson is null, do not assume lesson 1 is active; use nextPolishLesson. Only describe currentPolishLesson as in progress when its active field is true. For example, if completedPolishLessonIds is [1,2] and nextPolishLesson.id is 3, say lesson 3 is next, not lesson 1.',
+    'POLISH AND ENGLISH LESSON PROGRESS ARE AUTHORITATIVE FOR RECOMMENDATIONS: completedPolishLessonIds and completedEnglishLessonIds list completed lesson IDs for their own course. Never recommend a completed lesson as next unless the child explicitly asks to review it. If nextPolishLesson or nextEnglishLesson is supplied for the active course, recommend that exact next lesson. Never infer progress in one course from the other. If progress is missing or ambiguous, ask one short question rather than guessing.',
     'Use recent activity and weakPolishLessons to decide whether to offer a brief review, but do not let a review recommendation overwrite the next unlocked lesson unless the child clearly needs review or asks for it. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
     'For Polish, use weakPolishLessons and polishAccuracy. For English, use weakWords, currentEnglishUnit, and englishAccuracy. Keep the two courses strictly separate.',
     'You may recommend a next unlocked unit, but the website alone validates answers, awards XP, saves completion, and unlocks lessons. Never claim to perform those actions.'
