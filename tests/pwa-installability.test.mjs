@@ -41,3 +41,12 @@ test('HTML links the manifest and Leo favicon; service worker precaches the PWA 
   assert.match(sw,/manifest\.webmanifest/);
   assert.match(sw,/icons\/leo\.svg/);
 });
+
+test('service worker prefers fresh network content and retains an offline fallback',async()=>{
+  const sw=await readFile(path.join(root,'public/sw.js'),'utf8');
+  assert.match(sw,/polski-swiat-kids-v3/);
+  assert.match(sw,/fetch\(request\)\.then/);
+  assert.match(sw,/caches\.match\(request\)/);
+  assert.match(sw,/request\.mode==='navigate'/);
+  assert.match(sw,/keys\.filter\(key=>key\.startsWith\('polski-swiat-kids-'\)/);
+});
