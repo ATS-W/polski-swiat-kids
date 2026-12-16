@@ -72,16 +72,85 @@ function Get-PublicPreviewProcesses {
     )
 }
 
-function Stop-PublicPreview {
-    foreach ($process in @(Get-PublicPreviewProcesses)) {
-        Write-Log "Stopping Vite Preview process $($process.ProcessId) on port 4173."
-        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+function Get-PublicPreviewProcessTree {
+    $roots = @(Get-PublicPreviewProcesses)
+    if ($roots.Count -eq 0) { return @() }
+
+    $allProcesses = @(Get-CimInstance Win32_Process)
+    $tree = [System.Collections.Generic.List[object]]::new()
+    $seen = @{}
+    $frontier = @()
+
+    foreach ($root in $roots) {
+        $id = [int]$root.ProcessId
+        if (-not $seen.ContainsKey($id)) {
+            $seen[$id] = 0
+            $tree.Add([pscustomobject]@{ ProcessId = $id; Name = $root.Name; Depth = 0 })
+            $frontier += $id
+        }
     }
-    for ($i = 0; $i -lt 15; $i++) {
-        if (@(Get-PublicPreviewProcesses).Count -eq 0) { return }
+
+    while ($frontier.Count -gt 0) {
+        $nextFrontier = @()
+        foreach ($parentId in $frontier) {
+            $parentDepth = [int]$seen[$parentId]
+            foreach ($child in @($allProcesses | Where-Object {
+                ([int]$_.ParentProcessId -eq $parentId) -and
+                (-not $seen.ContainsKey([int]$_.ProcessId))
+            })) {
+                $childId = [int]$child.ProcessId
+                $seen[$childId] = $parentDepth + 1
+                $tree.Add([pscustomobject]@{
+                    ProcessId = $childId
+                    Name = $child.Name
+                    Depth = $parentDepth + 1
+                })
+                $nextFrontier += $childId
+            }
+        }
+        $frontier = @($nextFrontier)
+    }
+
+    return @($tree | Sort-Object Depth -Descending)
+}
+
+function Stop-PublicPreview {
+    # Capture the complete process tree before stopping the listener. Once the
+    # Vite parent exits, its descendants may no longer be discoverable by port.
+    $processTree = @(Get-PublicPreviewProcessTree)
+    if ($processTree.Count -eq 0) { return }
+
+    $trackedIds = @($processTree | ForEach-Object { [int]$_.ProcessId } | Select-Object -Unique)
+    foreach ($process in $processTree) {
+        $stillRunning = @(Get-CimInstance Win32_Process | Where-Object {
+            [int]$_.ProcessId -eq [int]$process.ProcessId
+        }).Count -gt 0
+        if ($stillRunning) {
+            Write-Log "Stopping Vite Preview process-tree member $($process.Name) ($($process.ProcessId), depth $($process.Depth))."
+            Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+        }
+    }
+
+    # Verify every captured PID, including esbuild descendants, rather than
+    # merely checking whether the Vite listener on port 4173 has disappeared.
+    for ($i = 0; $i -lt 30; $i++) {
+        $remaining = @(
+            Get-CimInstance Win32_Process |
+                Where-Object { $trackedIds -contains [int]$_.ProcessId }
+        )
+        if ($remaining.Count -eq 0) {
+            Write-Log 'Vite Preview process tree, including child processes, has stopped.'
+            return
+        }
         Start-Sleep -Seconds 1
     }
-    throw 'Vite Preview did not stop; refusing to run npm ci while files may be locked.'
+
+    $remainingIds = @(
+        Get-CimInstance Win32_Process |
+            Where-Object { $trackedIds -contains [int]$_.ProcessId } |
+            ForEach-Object { "$($_.Name):$($_.ProcessId)" }
+    ) -join ', '
+    throw "Vite Preview process tree did not stop; refusing to run npm ci while files may be locked. Remaining processes: $remainingIds"
 }
 
 function Start-PublicWebsite {
