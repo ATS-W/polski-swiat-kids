@@ -51,16 +51,20 @@ export function validateTeachingQuality({
     }
   }
 
-  const completed = normaliseIds(progress?.completedPolishLessonIds);
-  const nextLessonId = Number(progress?.nextPolishLesson?.id) || 0;
   const asksNext = /\b(?:what(?:'s| is) next|next lesson|continue|co dalej|jaka następna lekcja|następna lekcja)\b/iu.test(String(userMessage));
   const lessonMentions = [...text.matchAll(/\b(?:lesson|lekcja)\s*#?\s*(\d{1,3})\b/giu)]
     .map(match => Number(match[1]));
-  if (language === 'Polish' && asksNext && lessonMentions.some(id => completed.includes(id)) &&
+  const completed = normaliseIds(language === 'Polish'
+    ? progress?.completedPolishLessonIds
+    : progress?.completedEnglishLessonIds);
+  const nextLessonId = Number(language === 'Polish'
+    ? progress?.nextPolishLesson?.id
+    : progress?.nextEnglishLesson?.id) || 0;
+  if (asksNext && lessonMentions.some(id => completed.includes(id)) &&
       (!nextLessonId || !lessonMentions.includes(nextLessonId))) {
     failures.push({
-      code: 'curriculum-completed-lesson',
-      detail: 'The answer appears to recommend a completed Polish lesson instead of the next available lesson.'
+      code: language === 'Polish' ? 'curriculum-completed-polish-lesson' : 'curriculum-completed-english-lesson',
+      detail: 'The answer appears to recommend a completed ' + language + ' lesson instead of the next available lesson.'
     });
   }
 
