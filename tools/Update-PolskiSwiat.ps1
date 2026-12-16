@@ -140,6 +140,8 @@ $lock = $null
 $apiWasRunning = $false
 $oldSha = $null
 $updated = $false
+$rollbackOutcome = 'not-attempted'
+$rollbackDetails = ''
 
 try {
     $lock = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
@@ -251,22 +253,76 @@ try {
         }
     } catch {
         $failure = $_.Exception.Message
+        $rollbackOutcome = 'in-progress'
+        $rollbackIssues = @()
         Write-Log "Update failed; rolling back: $failure"
-        if ($apiWasRunning) { Stop-LeoApi }
-        Invoke-Git @('reset', '--hard', $oldSha)
-        & npm.cmd ci --ignore-scripts
-        & npm.cmd run build
+
         if ($apiWasRunning) {
-            try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
+            try { Stop-LeoApi } catch {
+                $rollbackIssues += "Stopping Leo API failed: $($_.Exception.Message)"
+                Write-Log "ROLLBACK ERROR: $($rollbackIssues[-1])"
+            }
         }
+
+        $gitRestored = $false
+        try {
+            Invoke-Git @('reset', '--hard', $oldSha)
+            $gitRestored = $true
+            Write-Log "Rollback source restored to $oldSha."
+        } catch {
+            $rollbackIssues += "Git source restore failed: $($_.Exception.Message)"
+            Write-Log "ROLLBACK ERROR: $($rollbackIssues[-1])"
+        }
+
+        if ($gitRestored) {
+            try {
+                & npm.cmd ci --ignore-scripts
+                if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
+
+                & npm.cmd run build
+                if ($LASTEXITCODE -ne 0) { throw "Production build failed with exit code $LASTEXITCODE." }
+                Write-Log 'Rollback dependency installation and production build passed.'
+            } catch {
+                $rollbackIssues += "Dependency restore/build failed: $($_.Exception.Message)"
+                Write-Log "ROLLBACK ERROR: $($rollbackIssues[-1])"
+            }
+        } else {
+            Write-Log 'ROLLBACK WARNING: dependency restore skipped because the previous Git revision was not restored.'
+        }
+
+        if ($apiWasRunning) {
+            try {
+                Start-LeoApi
+                Write-Log 'Leo API restarted after rollback.'
+            } catch {
+                $rollbackIssues += "Leo API restart failed: $($_.Exception.Message)"
+                Write-Log "ROLLBACK ERROR: $($rollbackIssues[-1])"
+            }
+        }
+
         if ($previewWasRunning) {
             try {
                 Start-PublicWebsite
                 Write-Log 'Public website restarted after rollback.'
             } catch {
-                Write-Log "WARNING: public website did not restart after rollback: $($_.Exception.Message)"
+                $rollbackIssues += "Public website restart failed: $($_.Exception.Message)"
+                Write-Log "ROLLBACK ERROR: $($rollbackIssues[-1])"
             }
         }
+
+        if ($gitRestored -and $rollbackIssues.Count -eq 0) {
+            $rollbackOutcome = 'verified'
+            $rollbackDetails = "Previous revision restored; dependency install, production build, and required service checks passed."
+            Write-Log 'ROLLBACK VERIFIED: previous revision restored and required recovery checks passed.'
+        } else {
+            $rollbackOutcome = 'failed'
+            $rollbackDetails = ($rollbackIssues -join ' | ')
+            if ([string]::IsNullOrWhiteSpace($rollbackDetails)) {
+                $rollbackDetails = 'One or more rollback stages could not be verified.'
+            }
+            Write-Log "ROLLBACK INCOMPLETE: $rollbackDetails"
+        }
+
         throw $failure
     }
 
@@ -279,7 +335,16 @@ try {
 } catch {
     Write-Log "ERROR: $($_.Exception.Message)"
     if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
-        [void](Send-TelegramNotification "Polski Swiat Kids: automatic update failed. The updater attempted its existing rollback. Check auto-update.log on the Windows computer.")
+        if ($rollbackOutcome -eq 'verified') {
+            $notice = 'Polski Swiat Kids: automatic update failed, but rollback was verified. The previous revision was restored and recovery checks passed.'
+        } elseif ($rollbackOutcome -eq 'failed') {
+            $notice = 'Polski Swiat Kids: automatic update failed and rollback is INCOMPLETE. The previous revision or service recovery could not be fully verified. Check auto-update.log on the Windows computer.'
+        } elseif ($rollbackOutcome -eq 'in-progress') {
+            $notice = 'Polski Swiat Kids: automatic update failed; rollback status is uncertain. Check auto-update.log on the Windows computer.'
+        } else {
+            $notice = 'Polski Swiat Kids: automatic update failed before rollback started. Check auto-update.log on the Windows computer.'
+        }
+        [void](Send-TelegramNotification $notice)
     }
     if (-not $Scheduled) { Write-Error $_ }
     exit 1
