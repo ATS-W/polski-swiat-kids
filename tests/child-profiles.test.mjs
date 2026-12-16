@@ -5,8 +5,10 @@ import {
   CHILD_PROFILES_KEY,
   ACTIVE_CHILD_PROFILE_KEY,
   createProfileStorage,
+  deleteChildProfile,
   migrateLegacyProgress,
   normalizeChildName,
+  renameChildProfile,
   profileStorageKey,
   readChildProfiles,
   resolveActiveProfileId
@@ -97,4 +99,64 @@ test('scopes every known learning and Leo history key to the active profile', ()
   for (const key of CHILD_DATA_KEYS) {
     assert.equal(profileStorageKey('child-aaaaaaaa', key), 'psk-child-profile:child-aaaaaaaa:' + key);
   }
+});
+
+
+test('renames a child profile after validating and normalizing the name', () => {
+  const storage = memoryStorage({
+    [CHILD_PROFILES_KEY]: JSON.stringify([
+      { id: 'child-aaaaaaaa', name: 'Artur', createdAt: '2026-12-14' },
+      { id: 'child-bbbbbbbb', name: 'Mila', createdAt: '2026-12-15' }
+    ])
+  });
+  const result = renameChildProfile(storage, 'child-aaaaaaaa', '  Łukasz  ');
+  assert.equal(result.ok, true);
+  assert.equal(readChildProfiles(storage)[0].name, 'Łukasz');
+  assert.equal(renameChildProfile(storage, 'child-aaaaaaaa', 'Mila').error, 'duplicate-name');
+  assert.equal(renameChildProfile(storage, 'child-aaaaaaaa', '<script>').error, 'invalid-name');
+});
+
+test('deletes only the selected profile data and preserves other profiles and global settings', () => {
+  const firstKey = profileStorageKey('child-aaaaaaaa', 'psk-xp');
+  const secondKey = profileStorageKey('child-bbbbbbbb', 'psk-xp');
+  const storage = memoryStorage({
+    [CHILD_PROFILES_KEY]: JSON.stringify([
+      { id: 'child-aaaaaaaa', name: 'Artur', createdAt: '2026-12-14' },
+      { id: 'child-bbbbbbbb', name: 'Mila', createdAt: '2026-12-15' }
+    ]),
+    [ACTIVE_CHILD_PROFILE_KEY]: 'child-aaaaaaaa',
+    [firstKey]: '120',
+    [secondKey]: '45',
+    'psk-parent-pin-v1': 'hashed-parent-pin',
+    'psk-lang': 'ru',
+    'psk-leo-access-code-v1': 'global-leo-code'
+  });
+  const result = deleteChildProfile(storage, 'child-aaaaaaaa', 'child-aaaaaaaa');
+  assert.equal(result.ok, true);
+  assert.equal(result.activeProfileId, 'child-bbbbbbbb');
+  assert.equal(storage.getItem(firstKey), null);
+  assert.equal(storage.getItem(secondKey), '45');
+  assert.equal(storage.getItem(ACTIVE_CHILD_PROFILE_KEY), 'child-bbbbbbbb');
+  assert.equal(storage.getItem('psk-parent-pin-v1'), 'hashed-parent-pin');
+  assert.equal(storage.getItem('psk-lang'), 'ru');
+  assert.equal(storage.getItem('psk-leo-access-code-v1'), 'global-leo-code');
+  assert.deepEqual(readChildProfiles(storage).map(profile => profile.id), ['child-bbbbbbbb']);
+});
+
+test('does not delete the last child profile or change global state', () => {
+  const key = profileStorageKey('child-aaaaaaaa', 'psk-xp');
+  const storage = memoryStorage({
+    [CHILD_PROFILES_KEY]: JSON.stringify([
+      { id: 'child-aaaaaaaa', name: 'Artur', createdAt: '2026-12-14' }
+    ]),
+    [ACTIVE_CHILD_PROFILE_KEY]: 'child-aaaaaaaa',
+    [key]: '120',
+    'psk-parent-pin-v1': 'hashed-parent-pin'
+  });
+  const result = deleteChildProfile(storage, 'child-aaaaaaaa', 'child-aaaaaaaa');
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'last-profile');
+  assert.equal(storage.getItem(key), '120');
+  assert.equal(storage.getItem(ACTIVE_CHILD_PROFILE_KEY), 'child-aaaaaaaa');
+  assert.equal(storage.getItem('psk-parent-pin-v1'), 'hashed-parent-pin');
 });
