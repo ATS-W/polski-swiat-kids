@@ -57,7 +57,8 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
-    if (request.method !== 'POST' || new URL(request.url).pathname !== '/api/tutor') {
+    const pathname = new URL(request.url).pathname;
+    if (request.method !== 'POST' || !['/api/tutor', '/api/connect'].includes(pathname)) {
       return Response.json({ error: 'Not found' }, { status: 404, headers });
     }
 
@@ -72,6 +73,22 @@ export default {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     if (!allowed(ip)) {
       return Response.json({ error: 'Лео предлагает сделать небольшую паузу.' }, { status: 429, headers });
+    }
+
+    if (pathname === '/api/connect') {
+      try {
+        const healthResponse = await fetch(env.LOCAL_AI_ORIGIN.replace(/\\/$/, '') + '/health', {
+          method: 'GET',
+          signal: AbortSignal.timeout(7000)
+        });
+        const health = await healthResponse.json().catch(() => ({}));
+        if (!healthResponse.ok || health.ok !== true || !health.modelConfigured || !health.ollamaAvailable) {
+          return Response.json({ error: 'Сервер Лео доступен не полностью. Проверь модель и локальный AI-сервер.' }, { status: 503, headers: { ...headers, 'Cache-Control': 'no-store' } });
+        }
+        return Response.json({ connected: true }, { status: 200, headers: { ...headers, 'Cache-Control': 'no-store' } });
+      } catch {
+        return Response.json({ error: 'Не удалось связаться с локальным сервером Лео.' }, { status: 502, headers: { ...headers, 'Cache-Control': 'no-store' } });
+      }
     }
 
     const body = await request.arrayBuffer();
