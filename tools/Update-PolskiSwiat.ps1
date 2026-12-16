@@ -36,10 +36,24 @@ function Get-LeoApiProcesses {
 }
 
 function Stop-LeoApi {
-    foreach ($process in (Get-LeoApiProcesses)) {
-        Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+    $processes = @(Get-LeoApiProcesses)
+    foreach ($process in $processes) {
+        Write-Log "Stopping Leo API process $($process.ProcessId)."
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
     }
-    Start-Sleep -Seconds 2
+
+    $deadline = (Get-Date).AddSeconds(20)
+    do {
+        $remaining = @(Get-LeoApiProcesses)
+        if ($remaining.Count -eq 0) {
+            Write-Log 'Leo API processes have stopped.'
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+
+    $remainingIds = (@(Get-LeoApiProcesses) | ForEach-Object { $_.ProcessId }) -join ', '
+    throw "Leo API did not stop within 20 seconds. Remaining process IDs: $remainingIds"
 }
 
 function Get-PublicPreviewProcesses {
@@ -58,22 +72,102 @@ function Get-PublicPreviewProcesses {
     )
 }
 
-function Stop-PublicPreview {
-    foreach ($process in @(Get-PublicPreviewProcesses)) {
-        Write-Log "Stopping Vite Preview process $($process.ProcessId) on port 4173."
-        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+function Get-PublicPreviewProcessTree {
+    $roots = @(Get-PublicPreviewProcesses)
+    if ($roots.Count -eq 0) { return @() }
+
+    $allProcesses = @(Get-CimInstance Win32_Process)
+    $tree = [System.Collections.Generic.List[object]]::new()
+    $seen = @{}
+    $frontier = @()
+
+    foreach ($root in $roots) {
+        $id = [int]$root.ProcessId
+        if (-not $seen.ContainsKey($id)) {
+            $seen[$id] = 0
+            $tree.Add([pscustomobject]@{ ProcessId = $id; Name = $root.Name; Depth = 0 })
+            $frontier += $id
+        }
     }
-    for ($i = 0; $i -lt 15; $i++) {
-        if (@(Get-PublicPreviewProcesses).Count -eq 0) { return }
+
+    while ($frontier.Count -gt 0) {
+        $nextFrontier = @()
+        foreach ($parentId in $frontier) {
+            $parentDepth = [int]$seen[$parentId]
+            foreach ($child in @($allProcesses | Where-Object {
+                ([int]$_.ParentProcessId -eq $parentId) -and
+                (-not $seen.ContainsKey([int]$_.ProcessId))
+            })) {
+                $childId = [int]$child.ProcessId
+                $seen[$childId] = $parentDepth + 1
+                $tree.Add([pscustomobject]@{
+                    ProcessId = $childId
+                    Name = $child.Name
+                    Depth = $parentDepth + 1
+                })
+                $nextFrontier += $childId
+            }
+        }
+        $frontier = @($nextFrontier)
+    }
+
+    return @($tree | Sort-Object Depth -Descending)
+}
+
+function Stop-PublicPreview {
+    # Capture the complete process tree before stopping the listener. Once the
+    # Vite parent exits, its descendants may no longer be discoverable by port.
+    $processTree = @(Get-PublicPreviewProcessTree)
+    if ($processTree.Count -eq 0) { return }
+
+    $trackedIds = @($processTree | ForEach-Object { [int]$_.ProcessId } | Select-Object -Unique)
+    foreach ($process in $processTree) {
+        $stillRunning = @(Get-CimInstance Win32_Process | Where-Object {
+            [int]$_.ProcessId -eq [int]$process.ProcessId
+        }).Count -gt 0
+        if ($stillRunning) {
+            Write-Log "Stopping Vite Preview process-tree member $($process.Name) ($($process.ProcessId), depth $($process.Depth))."
+            Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+        }
+    }
+
+    # Verify every captured PID, including esbuild descendants, rather than
+    # merely checking whether the Vite listener on port 4173 has disappeared.
+    for ($i = 0; $i -lt 30; $i++) {
+        $remaining = @(
+            Get-CimInstance Win32_Process |
+                Where-Object { $trackedIds -contains [int]$_.ProcessId }
+        )
+        if ($remaining.Count -eq 0) {
+            Write-Log 'Vite Preview process tree, including child processes, has stopped.'
+            return
+        }
         Start-Sleep -Seconds 1
     }
-    throw 'Vite Preview did not stop; refusing to run npm ci while files may be locked.'
+
+    $remainingIds = @(
+        Get-CimInstance Win32_Process |
+            Where-Object { $trackedIds -contains [int]$_.ProcessId } |
+            ForEach-Object { "$($_.Name):$($_.ProcessId)" }
+    ) -join ', '
+    throw "Vite Preview process tree did not stop; refusing to run npm ci while files may be locked. Remaining processes: $remainingIds"
 }
 
 function Start-PublicWebsite {
     $node = 'C:\Program Files\nodejs\node.exe'
     if (-not (Test-Path -LiteralPath $node)) {
         throw 'Node.js executable was not found.'
+    }
+
+    $indexPath = Join-Path $ProjectRoot 'dist\index.html'
+    if (-not (Test-Path -LiteralPath $indexPath)) {
+        throw 'The production build index.html is missing; refusing to report the website as recovered.'
+    }
+
+    $indexHtml = Get-Content -LiteralPath $indexPath -Raw
+    $assetMatches = [regex]::Matches($indexHtml, '(?:src|href)=["'']([^"'']+\.(?:js|css))["'']')
+    if ($assetMatches.Count -eq 0) {
+        throw 'The production index does not reference a JavaScript or CSS build asset.'
     }
 
     if ((Get-PublicPreviewProcesses).Count -eq 0) {
@@ -92,8 +186,25 @@ function Start-PublicWebsite {
     for ($i = 0; $i -lt 40; $i++) {
         try {
             $response = Invoke-WebRequest 'http://127.0.0.1:4173/polski-swiat-kids/' -UseBasicParsing -TimeoutSec 3
-            if ($response.StatusCode -eq 200) { return }
-        } catch {}
+            if ($response.StatusCode -eq 200) {
+                foreach ($match in $assetMatches) {
+                    $assetPath = $match.Groups[1].Value
+                    if ($assetPath.StartsWith('/')) {
+                        $assetUrl = 'http://127.0.0.1:4173' + $assetPath
+                    } else {
+                        $assetUrl = 'http://127.0.0.1:4173/polski-swiat-kids/' + $assetPath
+                    }
+                    $assetResponse = Invoke-WebRequest -Uri $assetUrl -UseBasicParsing -TimeoutSec 5
+                    if ($assetResponse.StatusCode -ne 200) {
+                        throw "Production asset failed its HTTP check: $assetPath"
+                    }
+                }
+                Write-Log 'Public website index and referenced production assets passed HTTP checks.'
+                return
+            }
+        } catch {
+            if ($i -eq 39) { throw }
+        }
         Start-Sleep -Seconds 2
     }
 
@@ -121,8 +232,12 @@ function Start-LeoApi {
         $env:ALLOWED_ORIGINS = 'http://localhost:5173,https://ats-w.github.io'
     }
 
-    $node = (Get-Command node.exe -ErrorAction Stop).Source
-    Start-Process -FilePath $node -ArgumentList @('local-ai/server.mjs') -WorkingDirectory $ProjectRoot -WindowStyle Hidden | Out-Null
+    if ((Get-LeoApiProcesses).Count -eq 0) {
+        $node = (Get-Command node.exe -ErrorAction Stop).Source
+        Start-Process -FilePath $node -ArgumentList @('local-ai/server.mjs') -WorkingDirectory $ProjectRoot -WindowStyle Hidden | Out-Null
+    } else {
+        Write-Log 'Leo API process is already present; checking its health without starting a duplicate.'
+    }
 
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Seconds 2
@@ -136,10 +251,135 @@ function Start-LeoApi {
     throw 'Leo local API did not pass its health check after restart.'
 }
 
+function Invoke-UpdateRollback {
+    param(
+        [Parameter(Mandatory)][string]$OldSha,
+        [bool]$MergeAttempted,
+        [bool]$DependenciesTouched,
+        [bool]$ApiWasRunning,
+        [bool]$PreviewWasRunning
+    )
+
+    $issues = [System.Collections.Generic.List[string]]::new()
+    $apiStopped = $true
+    if ($ApiWasRunning) {
+        try { Stop-LeoApi } catch {
+            $apiStopped = $false
+            $issues.Add("Leo API stop before rollback failed: $($_.Exception.Message)")
+            Write-Log "ROLLBACK ERROR: $($issues[-1])"
+        }
+    }
+
+    $previewStopped = $true
+    if ($PreviewWasRunning) {
+        try { Stop-PublicPreview } catch {
+            $previewStopped = $false
+            $issues.Add("Public preview stop before rollback failed: $($_.Exception.Message)")
+            Write-Log "ROLLBACK ERROR: $($issues[-1])"
+        }
+    }
+
+    $gitRestored = $false
+    try {
+        if ($MergeAttempted) {
+            Invoke-Git @('reset', '--hard', $OldSha) | Out-Null
+        } else {
+            Write-Log 'Git merge was not attempted; verifying that the original revision is still checked out.'
+        }
+        $restoredSha = (& git rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or $restoredSha -ne $OldSha) {
+            throw "Git HEAD verification failed; expected $OldSha, found $restoredSha."
+        }
+        $gitRestored = $true
+        Write-Log "Rollback source verified at $OldSha."
+    } catch {
+        $issues.Add("Git source restore failed: $($_.Exception.Message)")
+        Write-Log "ROLLBACK ERROR: $($issues[-1])"
+    }
+
+    # A usable build requires both the previous source revision and either
+    # untouched dependencies or a successful reinstall/build.
+    $buildRestored = $gitRestored -and -not $DependenciesTouched
+    if (-not $DependenciesTouched) {
+        if ($gitRestored) {
+            Write-Log 'Dependency installation was not started; the existing production build remains untouched.'
+        }
+    } elseif ($gitRestored -and $apiStopped -and $previewStopped) {
+        try {
+            $ciLog = Join-Path $StateDir 'rollback-npm-ci.log'
+            & npm.cmd ci --ignore-scripts *> $ciLog
+            if ($LASTEXITCODE -ne 0) { throw "Rollback npm ci failed with exit code $LASTEXITCODE. See $ciLog." }
+
+            $buildLog = Join-Path $StateDir 'rollback-build.log'
+            & npm.cmd run build *> $buildLog
+            if ($LASTEXITCODE -ne 0) { throw "Rollback production build failed with exit code $LASTEXITCODE. See $buildLog." }
+            $buildRestored = $true
+            Write-Log 'Rollback dependency installation and production build passed.'
+        } catch {
+            $issues.Add("Dependency restore/build failed: $($_.Exception.Message)")
+            Write-Log "ROLLBACK ERROR: $($issues[-1])"
+        }
+    } elseif (-not $gitRestored) {
+        Write-Log 'ROLLBACK WARNING: dependency restore skipped because the previous Git revision was not restored.'
+    } else {
+        Write-Log 'ROLLBACK WARNING: dependency restore skipped because one or more services could not be stopped safely.'
+    }
+
+    if ($ApiWasRunning) {
+        if ($gitRestored -and $buildRestored) {
+            try {
+                Start-LeoApi
+                Write-Log 'Leo API restarted and passed its health check after rollback.'
+            } catch {
+                $issues.Add("Leo API restart/health check failed: $($_.Exception.Message)")
+                Write-Log "ROLLBACK ERROR: $($issues[-1])"
+            }
+        } else {
+            $issues.Add('Leo API restart skipped because the previous source/build were not restored.')
+            Write-Log "ROLLBACK ERROR: $($issues[-1])"
+        }
+    }
+
+    if ($PreviewWasRunning) {
+        if ($gitRestored -and $buildRestored) {
+            try {
+                Start-PublicWebsite
+                Write-Log 'Public website restarted and passed index/asset checks after rollback.'
+            } catch {
+                $issues.Add("Public website restart/asset check failed: $($_.Exception.Message)")
+                Write-Log "ROLLBACK ERROR: $($issues[-1])"
+            }
+        } else {
+            $issues.Add('Public website restart skipped because the previous source/build were not restored.')
+            Write-Log "ROLLBACK ERROR: $($issues[-1])"
+        }
+    }
+
+    $outcome = if ($gitRestored -and $buildRestored -and $issues.Count -eq 0) { 'verified' } else { 'failed' }
+    if ($outcome -eq 'verified') {
+        Write-Log 'ROLLBACK VERIFIED: previous revision, dependency install, production build, and required service checks passed.'
+    } else {
+        Write-Log ("ROLLBACK INCOMPLETE: " + ($issues -join ' | '))
+    }
+
+    return [pscustomobject]@{
+        Outcome = $outcome
+        Issues = $issues.ToArray()
+        GitRestored = $gitRestored
+        BuildRestored = $buildRestored
+        ApiStopped = $apiStopped
+        PreviewStopped = $previewStopped
+    }
+}
+
 $lock = $null
 $apiWasRunning = $false
+$previewWasRunning = $false
 $oldSha = $null
 $updated = $false
+$rollbackOutcome = 'not-attempted'
+$mergeAttempted = $false
+$dependenciesTouched = $false
 
 try {
     $lock = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
@@ -223,50 +463,55 @@ try {
     $bundle = Join-Path $BackupDir "polski-swiat-$stamp.bundle"
     Invoke-Git @('bundle', 'create', $bundle, 'HEAD')
 
-    if ($apiWasRunning) { Stop-LeoApi }
-    $previewWasRunning = (Get-PublicPreviewProcesses).Count -gt 0
-
     try {
+        # Service discovery and shutdown are part of the transaction. Any failure
+        # after the first stop attempt must enter the same rollback path.
+        $previewWasRunning = (Get-PublicPreviewProcesses).Count -gt 0
+        if ($apiWasRunning) {
+            Write-Log 'Stopping Leo API before updating dependencies.'
+            Stop-LeoApi
+        }
         if ($previewWasRunning) {
             Write-Log 'Stopping public Vite preview before dependency installation.'
             Stop-PublicPreview
         }
 
+        $mergeAttempted = $true
         Invoke-Git @('merge', '--ff-only', "origin/$Branch")
+        $dependenciesTouched = $true
         & npm.cmd ci --ignore-scripts
-        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
+        if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
 
         & npm.cmd run build
-        if ($LASTEXITCODE -ne 0) { throw 'The production build failed.' }
+        if ($LASTEXITCODE -ne 0) { throw "The production build failed with exit code $LASTEXITCODE." }
 
-        if ($apiWasRunning) { Start-LeoApi }
+        if ($apiWasRunning) {
+            Start-LeoApi
+            Write-Log 'Leo API restarted and passed its health check after update.'
+        }
         if ($previewWasRunning) {
             Start-PublicWebsite
-            Write-Log 'Public website restarted after update.'
+            Write-Log 'Public website restarted and passed index/asset checks after update.'
         }
         $updated = $true
         Write-Log "Update successful: $oldSha -> $newSha"
         if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
-            [void](Send-TelegramNotification ("Polski Swiat Kids: update installed successfully.`n{0} -> {1}`nProduction build passed." -f $oldSha.Substring(0,7), $newSha.Substring(0,7)))
+            [void](Send-TelegramNotification ("Polski Swiat Kids: update installed successfully.`n{0} -> {1}`nProduction build and required service checks passed." -f $oldSha.Substring(0,7), $newSha.Substring(0,7)))
         }
     } catch {
         $failure = $_.Exception.Message
-        Write-Log "Update failed; rolling back: $failure"
-        if ($apiWasRunning) { Stop-LeoApi }
-        Invoke-Git @('reset', '--hard', $oldSha)
-        & npm.cmd ci --ignore-scripts
-        & npm.cmd run build
-        if ($apiWasRunning) {
-            try { Start-LeoApi } catch { Write-Log "WARNING: previous API did not restart: $($_.Exception.Message)" }
-        }
-        if ($previewWasRunning) {
-            try {
-                Start-PublicWebsite
-                Write-Log 'Public website restarted after rollback.'
-            } catch {
-                Write-Log "WARNING: public website did not restart after rollback: $($_.Exception.Message)"
-            }
-        }
+        $rollbackOutcome = 'in-progress'
+        $rollbackIssues = @()
+        Write-Log "Update failed; starting rollback: $failure"
+
+        $rollbackResult = Invoke-UpdateRollback `
+            -OldSha $oldSha `
+            -MergeAttempted $mergeAttempted `
+            -DependenciesTouched $dependenciesTouched `
+            -ApiWasRunning $apiWasRunning `
+            -PreviewWasRunning $previewWasRunning
+        $rollbackOutcome = $rollbackResult.Outcome
+
         throw $failure
     }
 
@@ -279,7 +524,16 @@ try {
 } catch {
     Write-Log "ERROR: $($_.Exception.Message)"
     if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
-        [void](Send-TelegramNotification "Polski Swiat Kids: automatic update failed. The updater attempted its existing rollback. Check auto-update.log on the Windows computer.")
+        if ($rollbackOutcome -eq 'verified') {
+            $notice = 'Polski Swiat Kids: automatic update failed, but rollback was verified. The previous revision, build, and required service checks passed.'
+        } elseif ($rollbackOutcome -eq 'failed') {
+            $notice = 'Polski Swiat Kids: automatic update failed and rollback is INCOMPLETE. Check auto-update.log on the Windows computer before retrying.'
+        } elseif ($rollbackOutcome -eq 'in-progress') {
+            $notice = 'Polski Swiat Kids: automatic update failed; rollback status is uncertain. Check auto-update.log on the Windows computer before retrying.'
+        } else {
+            $notice = 'Polski Swiat Kids: automatic update failed before any service or source changes. Check auto-update.log on the Windows computer.'
+        }
+        [void](Send-TelegramNotification $notice)
     }
     if (-not $Scheduled) { Write-Error $_ }
     exit 1
