@@ -28,7 +28,7 @@ Assert-Contract ($source -match '\$buildRestored = \$gitRestored -and -not \$Dep
 Assert-Contract ($source -match 'if \(\$gitRestored -and \$buildRestored\)') 'Services restart only after source and build recovery are verified.'
 
 # Load functions only. The updater entry point is never dot-sourced.
-foreach ($name in @('Stop-LeoApi', 'Stop-PublicPreview', 'Start-PublicWebsite', 'Invoke-UpdateRollback')) {
+foreach ($name in @('Stop-LeoApi', 'Get-PublicPreviewProcessTree', 'Stop-PublicPreview', 'Start-PublicWebsite', 'Invoke-UpdateRollback')) {
     Invoke-Expression (Get-FunctionSource $name)
 }
 function Write-Log([string]$Message) { }
