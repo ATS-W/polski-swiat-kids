@@ -213,7 +213,7 @@ const reminderSettings=(()=>{try{return {...reminderDefaults,...JSON.parse(profi
 function startRecommendedStudy(preferred){
  const rec=recommendedStudy(preferred);
  if(rec.kind==='polish'||rec.kind==='polish-review'){
-  s.page='lessons';s.lessonId=rec.course.id;s.lessonStep=0;s.lessonActive=true;s.feedback='';savePolishLessonState();
+  s.page='lessons';s.lessonId=rec.course.id;s.lessonStep=0;s.lessonActive=true;s.lessonAudioPlayed=false;s.feedback='';savePolishLessonState();
   s.reaction=s.lang==='ru'?(rec.kind==='polish-review'?'Лео выбрал повторение. Давай спокойно потренируемся!':'Пора заниматься! Начнём с польского урока.'):(rec.kind==='polish-review'?'Czas na powtórkę. Poćwiczmy spokojnie!':'Czas na naukę! Zaczynamy lekcję polskiego.');
  }else{
   s.page='english';s.englishUnitId=rec.kind==='english-review'?'__review__':rec.unit.id;s.englishIndex=-1;
