@@ -57,23 +57,41 @@ function Stop-LeoApi {
 }
 
 function Get-PublicPreviewProcesses {
-    $listenerIds = @(
-        Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty OwningProcess -Unique
-    )
-    if ($listenerIds.Count -eq 0) { return @() }
-
-    @(
+    # Do not make process discovery depend on Get-NetTCPConnection. In a
+    # scheduled-task session that query can return no rows even while Vite is
+    # running, which would let npm ci unlink binaries that Vite has loaded.
+    $viteEntryPoint = Join-Path $ProjectRoot 'node_modules\vite\bin\vite.js'
+    $vitePattern = [regex]::Escape($viteEntryPoint)
+    $processes = @(
         Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
             Where-Object {
-                ($listenerIds -contains $_.ProcessId) -and
-                ($_.CommandLine -match 'vite[\\/]+bin[\\/]+vite\.js.*\bpreview\b')
+                $_.CommandLine -and
+                $_.CommandLine -match $vitePattern -and
+                $_.CommandLine -match '(?:^|\s)preview(?:\s|$)'
             }
     )
-}
 
+    $listenerIds = @()
+    try {
+        $listenerIds = @(
+            Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction Stop |
+                Select-Object -ExpandProperty OwningProcess -Unique
+        )
+    } catch {
+        Write-Log "Vite Preview listener query unavailable; process-command-line detection remains authoritative: $($_.Exception.Message)"
+    }
+
+    $processIds = @($processes | ForEach-Object { [int]$_.ProcessId })
+    Write-Log ("Vite Preview discovery: process matches [{0}]; port 4173 listener PIDs [{1}]." -f ($processIds -join ', '), ($listenerIds -join ', '))
+    return $processes
+}
 function Get-PublicPreviewProcessTree {
-    $roots = @(Get-PublicPreviewProcesses)
+    param([object[]]$RootProcesses)
+    $roots = if ($PSBoundParameters.ContainsKey('RootProcesses')) {
+        @($RootProcesses)
+    } else {
+        @(Get-PublicPreviewProcesses)
+    }
     if ($roots.Count -eq 0) { return @() }
 
     $allProcesses = @(Get-CimInstance Win32_Process)
@@ -115,9 +133,15 @@ function Get-PublicPreviewProcessTree {
 }
 
 function Stop-PublicPreview {
-    # Capture the complete process tree before stopping the listener. Once the
-    # Vite parent exits, its descendants may no longer be discoverable by port.
-    $processTree = @(Get-PublicPreviewProcessTree)
+    param([object[]]$RootProcesses)
+    # Capture the complete process tree before stopping the listener. Reuse
+    # roots already found during preflight so a second discovery query cannot
+    # silently turn a positive detection into an empty tree.
+    $processTree = if ($PSBoundParameters.ContainsKey('RootProcesses')) {
+        @(Get-PublicPreviewProcessTree -RootProcesses $RootProcesses)
+    } else {
+        @(Get-PublicPreviewProcessTree)
+    }
     if ($processTree.Count -eq 0) { return }
 
     $trackedIds = @($processTree | ForEach-Object { [int]$_.ProcessId } | Select-Object -Unique)
@@ -543,14 +567,28 @@ try {
     try {
         # Service discovery and shutdown are part of the transaction. Any failure
         # after the first stop attempt must enter the same rollback path.
-        $previewWasRunning = (Get-PublicPreviewProcesses).Count -gt 0
+        $previewProcesses = @(Get-PublicPreviewProcesses)
+        $previewWasRunning = $previewProcesses.Count -gt 0
+        if ($previewWasRunning) {
+            Write-Log ("Vite Preview detected before dependency installation; PIDs: {0}." -f ((@($previewProcesses | ForEach-Object { $_.ProcessId })) -join ', '))
+        } else {
+            Write-Log 'No project Vite Preview process detected during preflight.'
+        }
         if ($apiWasRunning) {
             Write-Log 'Stopping Leo API before updating dependencies.'
             Stop-LeoApi
         }
         if ($previewWasRunning) {
             Write-Log 'Stopping public Vite preview before dependency installation.'
-            Stop-PublicPreview
+            Stop-PublicPreview -RootProcesses $previewProcesses
+        }
+
+        # Final fail-closed preflight: npm must never run while a project
+        # Vite Preview process remains, even if a stop routine returned early.
+        $remainingPreview = @(Get-PublicPreviewProcesses)
+        if ($remainingPreview.Count -gt 0) {
+            $remainingIds = (@($remainingPreview | ForEach-Object { $_.ProcessId })) -join ', '
+            throw "Vite Preview processes remain before npm ci; refusing dependency installation. PIDs: $remainingIds"
         }
 
         $mergeAttempted = $true
