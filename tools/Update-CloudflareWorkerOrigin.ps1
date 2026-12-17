@@ -105,8 +105,8 @@ try {
         throw 'Leo tunnel URL must be an HTTPS Quick Tunnel origin without a path, query, or fragment.'
     }
     $health = Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 8
-    if (-not $health.ok -or -not $health.modelConfigured -or -not $health.ollamaAvailable -or -not $health.dataProxyAuthConfigured) {
-        throw 'Leo API health check did not confirm the model, Ollama, and data proxy.'
+    if (-not $health.ok -or -not $health.modelConfigured -or -not $health.ollamaAvailable -or -not $health.proxyAuthConfigured -or -not $health.dataProxyAuthConfigured) {
+        throw 'Leo API health check did not confirm the model, Ollama, API proxy authentication, and data proxy authentication.'
     }
 
     $config = Get-Config
@@ -114,13 +114,17 @@ try {
     $settingsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/settings"
     $current = Invoke-CloudflareRequest -Method 'GET' -Uri $settingsUri -Token $config.Token
     $bindings = @($current.bindings)
+    $secretBindings = @($bindings | Where-Object { $_.type -in @('secret_text', 'inherit') })
+    if ($secretBindings.Count -gt 0) {
+        $names = ($secretBindings | ForEach-Object { [string]$_.name } | Where-Object { $_ } | Sort-Object -Unique) -join ', '
+        throw "Worker has secret or inherited bindings ($names). Refusing to PATCH settings because this legacy endpoint inherits from the latest uploaded version, which may not be deployed. No Cloudflare settings were changed."
+    }
+
     $originBindingFound = $false
     $nextBindings = foreach ($binding in $bindings) {
         if ($binding.name -eq 'LOCAL_AI_ORIGIN') {
             $originBindingFound = $true
             [ordered]@{ type = 'plain_text'; name = 'LOCAL_AI_ORIGIN'; text = $origin }
-        } elseif ($binding.type -eq 'secret_text') {
-            [ordered]@{ type = 'inherit'; name = $binding.name; version_id = 'latest' }
         } else {
             $binding
         }
@@ -140,8 +144,12 @@ try {
 
     $settings = [ordered]@{ bindings = @($nextBindings) }
     $updated = Invoke-CloudflareRequest -Method 'PATCH' -Uri ($settingsUri + '?bindings_inherit=strict') -Token $config.Token -MultipartSettings $settings
-    $verified = @($updated.bindings) | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' } | Select-Object -First 1
+    $verifiedBindings = @($updated.bindings)
+    $verified = $verifiedBindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' } | Select-Object -First 1
     if (-not $verified -or $verified.text -ne $origin) { throw 'Cloudflare accepted the request but LOCAL_AI_ORIGIN could not be verified in the returned settings.' }
+    $expectedOther = @($bindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name | ConvertTo-Json -Depth 40 -Compress)
+    $actualOther = @($verifiedBindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name | ConvertTo-Json -Depth 40 -Compress)
+    if ($expectedOther -ne $actualOther) { throw 'Cloudflare returned unexpected changes to other Worker bindings; manual inspection is required.' }
 
     Write-Log 'Updated Cloudflare LOCAL_AI_ORIGIN after a successful Leo health check.'
     Write-Host 'Cloudflare LOCAL_AI_ORIGIN updated and verified.' -ForegroundColor Green
