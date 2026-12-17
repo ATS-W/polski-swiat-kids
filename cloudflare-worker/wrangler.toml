@@ -1,0 +1,8 @@
+name = "leo-ai-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+# Keep dashboard-managed values such as LOCAL_AI_ORIGIN during code deployments.
+# Wrangler also preserves existing Worker secrets during deployments.
+keep_vars = true
