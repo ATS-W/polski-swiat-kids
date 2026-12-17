@@ -10,7 +10,7 @@ if (-not (Test-Path $Updater)) { throw 'Updater script was not found. Run this i
 if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { throw 'Install Git for Windows first.' }
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { throw 'Install Node.js 22.13 or newer first.' }
 $nodeVersionText = (& node.exe --version).Trim()
-try { $nodeVersion = [version]$nodeVersionText.TrimStart('v') } catch { throw 'Could not determine the installed Node.js version.' }
+try { $nodeVersion = [version]($nodeVersionText.TrimStart('v')) } catch { throw 'Could not determine the installed Node.js version.' }
 if ($nodeVersion -lt [version]'22.13.0') { throw "Node.js 22.13 or newer is required. Installed version: $nodeVersionText" }
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'npm was not found. Reinstall Node.js with npm included.' }
 
