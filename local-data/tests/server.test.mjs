@@ -143,8 +143,15 @@ test('one-time invitation links a second parent as guardian with limited permiss
   assert.equal(remove.status, 403);
 });
 
-test('database backup is created as a separate integrity-checked SQLite file', async t => {
+test('database backup preserves progress in a separate integrity-checked SQLite file', async t => {
   const { service, root } = await fixture(t);
+  const childId = 'c0ffee00-0000-4000-8000-000000000001';
+  const time = Date.now();
+  service.db.prepare('INSERT INTO children(id,name,created_at,updated_at) VALUES(?,?,?,?)')
+    .run(childId, 'Test', time, time);
+  service.db.prepare('INSERT INTO progress(child_id,revision,data_json,updated_at) VALUES(?,?,?,?)')
+    .run(childId, 7, JSON.stringify({ 'psk-xp': '42', 'psk-english-xp': '15' }), time);
+
   const backup = await service.backupNow();
   assert.equal(backup.integrity, 'ok');
   const names = await readdir(join(root, 'backups'));
@@ -152,6 +159,9 @@ test('database backup is created as a separate integrity-checked SQLite file', a
   const copy = new DatabaseSync(backup.file, { readOnly: true });
   try {
     assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    const saved = copy.prepare('SELECT revision,data_json FROM progress WHERE child_id=?').get(childId);
+    assert.equal(saved.revision, 7);
+    assert.deepEqual(JSON.parse(saved.data_json), { 'psk-xp': '42', 'psk-english-xp': '15' });
   } finally {
     copy.close();
   }
