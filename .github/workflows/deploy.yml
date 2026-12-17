@@ -25,8 +25,8 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Check local Ollama API syntax
         run: node --check local-ai/server.mjs
-      - name: Run parent gate regression tests
-        run: node --test tests/*.test.mjs
+      - name: Run parent gate and Worker regression tests
+        run: node --test tests/*.test.mjs cloudflare-worker/tests/*.test.mjs
       - name: Build app
         run: npm run build
         env:
