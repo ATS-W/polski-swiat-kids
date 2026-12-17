@@ -156,3 +156,22 @@ test('database backup is created as a separate integrity-checked SQLite file', a
     copy.close();
   }
 });
+
+
+test('graceful shutdown requires the private secret and verifies a fresh backup first', async t => {
+  const { service, call, root } = await fixture(t);
+  const denied = await call('/admin/shutdown', { method: 'POST', secret: 'wrong-secret' });
+  assert.equal(denied.status, 401);
+
+  const health = await call('/health');
+  assert.equal(health.status, 200);
+
+  const shutdown = await call('/admin/shutdown', { method: 'POST' });
+  assert.equal(shutdown.status, 202);
+  assert.equal(shutdown.data.ok, true);
+  assert.equal(shutdown.data.backupIntegrity, 'ok');
+
+  await service.close();
+  const names = await readdir(join(root, 'backups'));
+  assert.ok(names.length >= 2, 'startup and shutdown backups should both be retained');
+});
