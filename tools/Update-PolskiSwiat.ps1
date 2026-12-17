@@ -395,7 +395,10 @@ try {
     if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { throw 'Git is not installed or not available in PATH.' }
     if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'npm is not installed or not available in PATH.' }
     $nodeVersionText = (& node.exe --version).Trim()
-    if ($nodeVersionText -notmatch '^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)
+    if ($nodeVersionText -notmatch '^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$') { throw 'Could not determine the installed Node.js version.' }
+    $nodeMajor = [int]$Matches.major
+    $nodeMinor = [int]$Matches.minor
+    if ($nodeMajor -lt 22 -or ($nodeMajor -eq 22 -and $nodeMinor -lt 13)) { throw "Node.js 22.13 or newer is required for the SQLite data service. Installed version: $nodeVersionText" }
     $remote = (& git remote get-url origin).Trim()
     if ($LASTEXITCODE -ne 0 -or $remote -notmatch '^(https://github\.com/ATS-W/polski-swiat-kids(\.git)?|git@github\.com:ATS-W/polski-swiat-kids(\.git)?)$') {
         throw 'The origin remote does not match the expected ATS-W/polski-swiat-kids repository.'
