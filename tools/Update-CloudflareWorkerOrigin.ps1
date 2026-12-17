@@ -84,9 +84,9 @@ if ($InstallTask) {
     $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $scriptPath + '" -Once'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
     $logon = New-ScheduledTaskTrigger -AtLogOn
-    $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration ([TimeSpan]::MaxValue)
+    $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration (New-TimeSpan -Days 3650)
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($logon, $repeat) -Settings $settings -Description 'Synchronizes the healthy Leo Quick Tunnel origin to the Cloudflare Worker.' -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($logon, $repeat) -Settings $settings -Hidden -Description 'Synchronizes the healthy Leo Quick Tunnel origin to the Cloudflare Worker.' -Force | Out-Null
     Write-Host "Installed separate hidden task $TaskName. Existing Watchdog and AutoUpdate tasks are not modified." -ForegroundColor Green
     exit 0
 }
