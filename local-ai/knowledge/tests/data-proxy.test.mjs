@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createDataProxy } from '../data-proxy.mjs';
+import { createDataProxy } from '../../data-proxy.mjs';
 
 async function startServer(handler) {
   const server = http.createServer(handler);
