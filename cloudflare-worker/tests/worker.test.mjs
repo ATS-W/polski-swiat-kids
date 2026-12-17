@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../src/index.js';
+
+const origin = 'https://ats-w.github.io';
+const env = {
+  LOCAL_AI_ORIGIN: 'https://local-ai.example',
+  LOCAL_AI_SECRET: 'worker-shared-secret'
+};
+
+test('parent data login is proxied without the child access code', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, init) => {
+    captured = { url: String(url), init };
+    return new Response('{"token":"test-session"}', {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+  try {
+    const request = new Request('https://worker.example/api/data/auth/login', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        Authorization: 'Bearer should-not-be-needed-for-login',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ username: 'parent_one', password: 'not-a-real-password' })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { token: 'test-session' });
+    assert.equal(captured.url, 'https://local-ai.example/api/data/auth/login');
+    assert.equal(captured.init.method, 'POST');
+    assert.equal(captured.init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
+    assert.equal(captured.init.headers.Authorization, 'Bearer should-not-be-needed-for-login');
+    assert.equal(captured.init.headers['X-Data-Proxy-Secret'], undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('data API CORS preflight permits authenticated cross-origin sync methods', async () => {
+  const request = new Request('https://worker.example/api/data/children/example/progress', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'authorization,content-type'
+    }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('Access-Control-Allow-Methods'), /PUT/);
+  assert.match(response.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+});
+
+test('data API gateway rejects oversized payloads before contacting the local server', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('must not call upstream'); };
+  try {
+    const request = new Request('https://worker.example/api/data/auth/register', {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: 'x'.repeat(256 * 1024 + 1)
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 413);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('data API gateway rejects unapproved browser origins', async () => {
+  const request = new Request('https://worker.example/api/data/auth/me', {
+    headers: { Origin: 'https://untrusted.example' }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 403);
+});

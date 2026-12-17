@@ -33,7 +33,8 @@ The source repository is intentionally public, and the website is published thro
 A public repository exposes all committed source and history. Vite variables prefixed with `VITE_` are compiled into public browser code and must never contain secrets. Never commit tokens, passwords, private keys, `.env` files, or children's personal information.
 
 ## Progress, accounts and privacy
-Learning progress in the currently deployed app is still stored locally in the browser and is not synchronized between devices. A proposed Supabase schema for adult parent accounts, child profiles, two-parent invitations, and shared Polish/English progress is available in `supabase/migrations/202612110001_parent_profiles.sql`. It is a database foundation only: authentication, invitations, and cloud progress sync are not connected to the website yet. Review `docs/PARENT_ACCOUNTS.md` before enabling it. Avoid entering children's personal information.
+
+Learning progress in the currently deployed app is still stored locally in the browser and is not synchronized between devices. The first Windows-hosted SQLite data-service foundation is now in the repository: it provides parent-account primitives, child profiles, guardian invitations, revisioned progress snapshots, and integrity-checked backups. The parent UI, Cloudflare data gateway, non-destructive browser-data import, and background sync are being implemented in separate tested stages. **No browser data is migrated or deleted by the current foundation.** The older Supabase schema in `supabase/migrations/202612110001_parent_profiles.sql` is not the selected primary storage. Avoid entering children's personal information.
 
 ## Free local AI direction
 

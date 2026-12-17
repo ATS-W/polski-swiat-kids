@@ -3,6 +3,7 @@ import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/ret
 import { sanitizeChildName } from './knowledge/child-name.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
+import { createDataProxy } from './data-proxy.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -19,6 +20,11 @@ const MAX_MESSAGE_LENGTH = 400;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const rateBuckets = new Map();
+const dataProxy = createDataProxy({
+  workerSecret: AI_PROXY_SECRET,
+  dataProxySecret: process.env.PSK_DATA_PROXY_SECRET || '',
+  dataApiUrl: process.env.PSK_DATA_API_URL || 'http://127.0.0.1:8789'
+});
 
 const BASE_SYSTEM_PROMPT = [
   'You are Leo, a patient, encouraging language teacher for a young child around age 7.',
@@ -179,8 +185,8 @@ function send(res, status, data, headers = {}) {
 function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Child-Code',
     'Vary': 'Origin'
   };
 }
@@ -235,9 +241,12 @@ const server = http.createServer(async (req, res) => {
       service: 'polski-swiat-kids-local-ai',
       modelConfigured: Boolean(OLLAMA_MODEL),
       ollamaAvailable,
-      proxyAuthConfigured: Boolean(AI_PROXY_SECRET)
+      proxyAuthConfigured: Boolean(AI_PROXY_SECRET),
+      dataProxyAuthConfigured: Boolean(process.env.PSK_DATA_PROXY_SECRET)
     });
   }
+
+  if (req.url.startsWith('/api/data/')) return dataProxy(req, res);
 
   if (req.method !== 'POST' || req.url !== '/api/tutor') return send(res, 404, { error: 'Not found' });
   if (!AI_PROXY_SECRET) {

@@ -223,6 +223,10 @@ function Start-LeoApi {
     }
 
     $env:AI_PROXY_SECRET = $secret
+    $dataProxySecret = $env:PSK_DATA_PROXY_SECRET
+    if ([string]::IsNullOrWhiteSpace($dataProxySecret)) { $dataProxySecret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'User') }
+    if ([string]::IsNullOrWhiteSpace($dataProxySecret)) { $dataProxySecret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'Machine') }
+    if (-not [string]::IsNullOrWhiteSpace($dataProxySecret)) { $env:PSK_DATA_PROXY_SECRET = $dataProxySecret }
     if ([string]::IsNullOrWhiteSpace($env:OLLAMA_MODEL)) {
         $savedModel = [Environment]::GetEnvironmentVariable('OLLAMA_MODEL', 'User')
         if ([string]::IsNullOrWhiteSpace($savedModel)) { $savedModel = 'qwen2.5:3b' }
@@ -243,7 +247,8 @@ function Start-LeoApi {
         Start-Sleep -Seconds 2
         try {
             $health = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 3
-            if ($health.ok -and $health.modelConfigured -and $health.ollamaAvailable -and $health.proxyAuthConfigured) {
+            $dataProxyReady = [string]::IsNullOrWhiteSpace($env:PSK_DATA_PROXY_SECRET) -or $health.dataProxyAuthConfigured
+            if ($health.ok -and $health.modelConfigured -and $health.ollamaAvailable -and $health.proxyAuthConfigured -and $dataProxyReady) {
                 return
             }
         } catch { }
@@ -487,6 +492,14 @@ try {
 
         & npm.cmd run build
         if ($LASTEXITCODE -ne 0) { throw "The production build failed with exit code $LASTEXITCODE." }
+
+        $dataServerInstaller = Join-Path $ProjectRoot 'INSTALL_DATA_SERVER.ps1'
+        if (Test-Path -LiteralPath $dataServerInstaller) {
+            $dataInstallerLog = Join-Path $StateDir 'install-data-server-task.log'
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dataServerInstaller -InstallOnly *> $dataInstallerLog
+            if ($LASTEXITCODE -ne 0) { throw "Data server task installation failed with exit code $LASTEXITCODE. See $dataInstallerLog." }
+            Write-Log 'Separate SQLite data-server task is installed/verified. Existing Watchdog task was not changed.'
+        }
 
         if ($apiWasRunning) {
             Start-LeoApi

@@ -116,6 +116,8 @@ export async function createDataService(options = {}) {
   const origins = new Set(options.allowedOrigins || (process.env.DATA_ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(',')).split(',').map(x => x.trim()).filter(Boolean));
   const now = options.now || Date.now;
   const buckets = new Map();
+  let serviceInstance = null;
+  let closePromise = null;
   await mkdir(dataDir, { recursive: true });
   await mkdir(backupDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'progress.sqlite'));
@@ -189,6 +191,19 @@ export async function createDataService(options = {}) {
     const path = new URL(req.url || '/', 'http://localhost').pathname;
     if (req.method === 'GET' && path === '/health') {
       return json(res, 200, { ok: true, service: 'polski-swiat-kids-data', database: 'sqlite', proxyAuthConfigured: Boolean(proxySecret) }, headers);
+    }
+    if (req.method === 'POST' && path === '/admin/shutdown') {
+      if (!proxySecret) return json(res, 503, { error: 'proxy_secret_not_configured' }, headers);
+      if (!equal(req.headers['x-data-proxy-secret'], proxySecret)) return json(res, 401, { error: 'gateway_auth_failed' }, headers);
+      try {
+        const backup = await backupNow();
+        json(res, 202, { ok: true, backupIntegrity: backup.integrity, retained: backup.retained }, headers);
+        setImmediate(() => { void serviceInstance.close().catch(error => console.error('[data-api] graceful shutdown failed', error)); });
+        return;
+      } catch (error) {
+        console.error('[data-api] shutdown backup failed; service remains running', error);
+        return json(res, 503, { error: 'backup_failed_shutdown_cancelled' }, headers);
+      }
     }
     if (!proxySecret) return json(res, 503, { error: 'proxy_secret_not_configured' }, headers);
     if (!equal(req.headers['x-data-proxy-secret'], proxySecret)) return json(res, 401, { error: 'gateway_auth_failed' }, headers);
@@ -364,7 +379,7 @@ export async function createDataService(options = {}) {
   timer.unref?.();
   await backupNow();
 
-  return {
+  const service = {
     db, dbPath: join(dataDir, 'progress.sqlite'), dataDir, backupDir, server, backupNow,
     listen(port = PORT, host = HOST) {
       return new Promise((resolveListen, reject) => {
@@ -374,11 +389,17 @@ export async function createDataService(options = {}) {
       });
     },
     async close() {
-      clearInterval(timer);
-      if (server.listening) await new Promise((resolveClose, reject) => server.close(error => error ? reject(error) : resolveClose()));
-      db.close();
+      if (closePromise) return closePromise;
+      closePromise = (async () => {
+        clearInterval(timer);
+        if (server.listening) await new Promise((resolveClose, reject) => server.close(error => error ? reject(error) : resolveClose()));
+        db.close();
+      })();
+      return closePromise;
     }
   };
+  serviceInstance = service;
+  return service;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

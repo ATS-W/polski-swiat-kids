@@ -1,22 +1,45 @@
-# Secure local Leo AI gateway
+# Secure local Leo AI and parent-data gateway
 
-Cloudflare Worker relay for GitHub Pages -> Worker -> Quick Tunnel -> local Node API -> Ollama.
+Cloudflare Worker relay:
 
-Worker secrets/settings (never commit values):
-- CHILD_ACCESS_CODE: long random family code provided privately by a parent to approved users.
-- LOCAL_AI_SECRET: separate random proxy secret shared only by Worker and local Node server.
-- LOCAL_AI_ORIGIN: current HTTPS Quick Tunnel origin (https://...trycloudflare.com). Quick Tunnel URL changes after restart.
+- Child tutor: GitHub Pages -> Worker -> Cloudflare Quick Tunnel -> local Leo API -> Ollama.
+- Parent data: GitHub Pages -> Worker -> local Leo API -> loopback-only SQLite data API.
 
-Start local Node API with AI_PROXY_SECRET set to the same value as LOCAL_AI_SECRET. When configured,
-the API rejects /api/tutor calls without a matching X-Worker-Secret header. Keep it bound to 127.0.0.1;
-never expose Ollama port 11434.
+## Worker configuration
 
-Set VITE_LOCAL_AI_API to the deployed Worker URL (origin only), then rebuild/deploy the static site.
-Parents enter the family access code in the protected Parents section. The browser verifies it
-through `POST /api/connect`, then stores it in localStorage so the site can check the gateway automatically
-when opened again. The code is not embedded in the site bundle. Because browser storage is accessible to
-people with access to the device and developer tools, use a dedicated family code and rotate it if exposed.
+Set these values in the Cloudflare Worker environment. Never commit their values:
 
-Configure a Cloudflare rate-limiting rule too. The Worker has a basic in-memory per-isolate limit,
-which is best-effort and resets when an isolate restarts. The family code is shared, not per-child
-identity. Rotate it if it is shared too widely. Quick Tunnels are temporary and not high availability.
+- `CHILD_ACCESS_CODE`: dedicated family code for the child tutor and `/api/connect`.
+- `LOCAL_AI_SECRET`: separate random proxy secret shared only by the Worker and local Leo API.
+- `LOCAL_AI_ORIGIN`: current HTTPS Quick Tunnel origin (for example, `https://...trycloudflare.com`). Quick Tunnel URLs can change after restart.
+
+The child tutor routes `POST /api/tutor` and `POST /api/connect` require both the family code and the Worker-to-local-AI secret.
+
+## Parent data routes
+
+The Worker also forwards the following route family:
+
+- `/api/data/auth/*`
+- `/api/data/children`
+- `/api/data/children/:id/*`
+- `/api/data/invitations/accept`
+
+These routes do **not** use the shared child access code. Parent registration/login and subsequent requests are protected by the server-side parent-account/session system. The Worker forwards only the browser's bearer `Authorization` header and its own `X-Worker-Secret`. The local Leo API validates that secret and injects a second secret, `X-Data-Proxy-Secret`, when it calls the data API.
+
+The browser must never receive `LOCAL_AI_SECRET` or `PSK_DATA_PROXY_SECRET`. Do not add either secret to Vite variables, Worker responses, URLs, or client-side code.
+
+## Windows host configuration
+
+- Leo API: `127.0.0.1:8788`
+- SQLite data API: `127.0.0.1:8789`
+- Ollama: `127.0.0.1:11434` (never expose this port)
+
+Set `AI_PROXY_SECRET` for the local Leo API and a different `PSK_DATA_PROXY_SECRET` for both local Node processes. The data API reads `PSK_DATA_PROXY_SECRET`; the Leo API reads the same value and adds it to its private loopback request. `PSK_DATA_API_URL` defaults to `http://127.0.0.1:8789` and rejects non-loopback URLs.
+
+The data API has its own allowlist of routes and methods. It does not expose a generic HTTP proxy. Parent login uses bearer sessions; the SQLite service remains loopback-only.
+
+## CORS, limits and availability
+
+The Worker accepts the GitHub Pages origin, the local development origins, and a Cloudflare Quick Tunnel origin. CORS is not authentication. Parent data requests have a separate best-effort per-IP rate limit and a 256 KiB request-body cap. Configure Cloudflare rate limiting as an additional edge control.
+
+The in-memory Worker limits reset when an isolate restarts. Quick Tunnels are temporary and not high availability. If the Windows computer or tunnel is unavailable, the browser-side offline queue must retain pending progress until the data service returns.

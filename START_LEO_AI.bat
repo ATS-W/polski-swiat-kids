@@ -32,6 +32,10 @@ if not defined AI_PROXY_SECRET (
   exit /b 1
 )
 
+if not defined PSK_DATA_PROXY_SECRET (
+  for /f "usebackq delims=" %%S in (`powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET','User')"`) do set "PSK_DATA_PROXY_SECRET=%%S"
+)
+
 echo [1/4] Checking Ollama...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-RestMethod -Uri '%OLLAMA_URL%/api/tags' -TimeoutSec 3 ^| Out-Null; exit 0 } catch { exit 1 }"
 if errorlevel 1 (
@@ -53,7 +57,7 @@ if errorlevel 1 (
   timeout /t 3 /nobreak >nul
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $h=Invoke-RestMethod -Uri '%API_URL%/health' -TimeoutSec 5; if ($h.ok -and $h.ollamaAvailable) { exit 0 } else { exit 1 } } catch { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $h=Invoke-RestMethod -Uri '%API_URL%/health' -TimeoutSec 5; if ($h.ok -and $h.ollamaAvailable -and ([string]::IsNullOrWhiteSpace($env:PSK_DATA_PROXY_SECRET) -or $h.dataProxyAuthConfigured)) { exit 0 } else { exit 1 } } catch { exit 1 }"
 if errorlevel 1 (echo [ERROR] Local AI API health check failed. Check its window.& pause& exit /b 1)
 
 echo [4/4] Starting Cloudflare Quick Tunnel...
