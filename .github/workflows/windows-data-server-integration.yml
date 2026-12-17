@@ -19,7 +19,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-data-server-integration-\${{ github.ref }}
+  group: windows-data-server-integration-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   integration:
