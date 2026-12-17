@@ -214,7 +214,10 @@ Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:A
 Assert-Contract ($source.Contains('Send-TelegramLogReport -LogPath $LogFile')) 'Updater sends the diagnostic log to Telegram after an update failure.'
 $telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
 $telegramHelper = Get-Content -LiteralPath $telegramHelperPath -Raw
-Assert-Contract ($telegramHelper.Contains('function Send-TelegramLogReport') -and $telegramHelper.Contains('sendDocument') -and $telegramHelper.Contains('200000')) 'Telegram log delivery attaches a bounded, credential-redacted diagnostic report.'
-Assert-Contract ($telegramHelper -match 'updater continues' -and $telegramHelper -match 'ZeroFreeBSTR') 'Telegram delivery failures do not interrupt updater recovery and decrypted token memory is cleared.'
+Assert-Contract ($telegramHelper.IndexOf('function Send-TelegramLogReport', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report helper is present.'
+Assert-Contract ($telegramHelper.IndexOf('sendDocument', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report uses the document upload endpoint.'
+Assert-Contract ($telegramHelper.IndexOf('200000', [StringComparison]::Ordinal) -ge 0) 'Telegram report size is bounded.'
+Assert-Contract ($telegramHelper.IndexOf('updater continues', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram delivery failures do not interrupt updater recovery.'
+Assert-Contract ($telegramHelper.IndexOf('ZeroFreeBSTR', [StringComparison]::Ordinal) -ge 0) 'Decrypted token memory is cleared.'
 
 Write-Host 'Updater mocked recovery scenario suite completed.'
