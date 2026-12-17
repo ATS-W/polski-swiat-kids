@@ -434,6 +434,22 @@ try {
         }
     }
 
+    # Load the trusted Telegram helper from fetched origin/main before any source
+    # or service changes. This also upgrades stale local helper copies safely.
+    $remoteTelegramContent = (& git show ("origin/" + $Branch + ":tools/Telegram-Notifications.ps1") | Out-String)
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteTelegramContent)) {
+        $remoteTelegramPath = Join-Path $StateDir 'Telegram-Notifications.remote.ps1'
+        try {
+            Set-Content -LiteralPath $remoteTelegramPath -Value $remoteTelegramContent -Encoding UTF8
+            . $remoteTelegramPath
+            Write-Log 'Loaded Telegram notification helper from fetched origin/main.'
+        } finally {
+            Remove-Item -LiteralPath $remoteTelegramPath -Force -ErrorAction SilentlyContinue
+        }
+    } else {
+        Write-Log 'WARNING: trusted Telegram helper could not be loaded from origin/main; using the local helper if available.'
+    }
+
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
     if ($apiWasRunning) {
         $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
@@ -468,22 +484,6 @@ try {
             throw 'Could not safely clear the verified updater self-refresh residue; automatic update stopped before merge.'
         }
         Write-Log 'Verified updater self-refresh residue cleared; working tree is clean.'
-    }
-
-    # Load the trusted Telegram helper from fetched origin/main before any source
-    # or service changes. This also upgrades stale local helper copies safely.
-    $remoteTelegramContent = (& git show ("origin/" + $Branch + ":tools/Telegram-Notifications.ps1") | Out-String)
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteTelegramContent)) {
-        $remoteTelegramPath = Join-Path $StateDir 'Telegram-Notifications.remote.ps1'
-        try {
-            Set-Content -LiteralPath $remoteTelegramPath -Value $remoteTelegramContent -Encoding UTF8
-            . $remoteTelegramPath
-            Write-Log 'Loaded Telegram notification helper from fetched origin/main.'
-        } finally {
-            Remove-Item -LiteralPath $remoteTelegramPath -Force -ErrorAction SilentlyContinue
-        }
-    } else {
-        Write-Log 'WARNING: trusted Telegram helper could not be loaded from origin/main; using the local helper if available.'
     }
 
     $oldSha = (& git rev-parse HEAD).Trim()
