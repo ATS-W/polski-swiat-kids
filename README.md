@@ -34,7 +34,7 @@ A public repository exposes all committed source and history. Vite variables pre
 
 ## Progress, accounts and privacy
 
-Learning progress in the currently deployed app is still stored locally in the browser and is not synchronized between devices. The first Windows-hosted SQLite data-service foundation is now in the repository: it provides parent-account primitives, child profiles, guardian invitations, revisioned progress snapshots, and integrity-checked backups. The parent UI, Cloudflare data gateway, non-destructive browser-data import, and background sync are being implemented in separate tested stages. **No browser data is migrated or deleted by the current foundation.** The older Supabase schema in `supabase/migrations/202612110001_parent_profiles.sql` is not the selected primary storage. Avoid entering children's personal information.
+Learning progress remains available locally in the browser and is synchronized to the Windows-hosted SQLite service after a parent signs in and links a child profile. Sync runs after progress changes, on reconnect, and when the app is opened; revision checks and deterministic merges protect concurrent changes. Offline changes remain local until the connection returns. The server is loopback-only and is reached through the authenticated Cloudflare/Worker gateway. The first parent account requires a one-time owner setup code generated locally in `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt`; the code is consumed during registration and is never published to the browser or repository. Later parent accounts require single-use invitations. The legacy Supabase schema is not the selected storage architecture. Avoid entering children's personal information.
 
 ## Free local AI direction
 

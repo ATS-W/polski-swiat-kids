@@ -113,11 +113,16 @@ export function createDataSyncClient({
   return Object.freeze({
     get isAuthenticated() { return Boolean(token()); },
 
-    async register({ username, password, inviteToken } = {}) {
+    async register({ username, password, inviteToken, ownerSetupToken, setupToken } = {}) {
+      const bootstrapOrInvite = setupToken || ownerSetupToken || inviteToken || '';
       const payload = await request('/auth/register', {
         method: 'POST',
         authenticated: false,
-        body: { username, password, ...(inviteToken ? { inviteToken } : {}) }
+        body: {
+          username,
+          password,
+          ...(bootstrapOrInvite ? { ownerSetupToken: bootstrapOrInvite, inviteToken: bootstrapOrInvite } : {})
+        }
       });
       if (typeof payload.token !== 'string' || !payload.user?.id) {
         throw new DataSyncError('The server returned an invalid session.', { code: 'invalid_response' });

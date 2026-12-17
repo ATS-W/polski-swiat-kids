@@ -65,8 +65,9 @@ export function createDataProxy(options = {}) {
 
     const url = new URL(req.url || '/', 'http://localhost');
     if (!url.pathname.startsWith('/api/data/')) return reply(res, 404, { error: 'not_found' });
-    const targetPath = url.pathname.slice('/api/data'.length);
-    if (!ROUTES.some(([method, pattern]) => method === req.method && pattern.test(targetPath))) {
+    const routePath = url.pathname.slice('/api/data'.length);
+    const targetPath = '/api' + routePath;
+    if (!ROUTES.some(([method, pattern]) => method === req.method && pattern.test(routePath))) {
       return reply(res, 404, { error: 'not_found' });
     }
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDataService } from '../server.mjs';
@@ -44,13 +44,22 @@ test('data API fails closed without the gateway secret and reports local health'
   assert.equal(denied.status, 401);
 });
 
-test('first parent can register and create an isolated child progress record', async t => {
-  const { call } = await fixture(t);
+test('first parent requires the local one-time setup code and creates an isolated child progress record', async t => {
+  const { call, root } = await fixture(t);
+  const denied = await call('/api/auth/register', {
+    method: 'POST',
+    body: { username: 'attacker_one', password: 'a-long-test-password-2026' }
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.data.error, 'owner_setup_code_required');
+  const setupCode = (await readFile(join(root, 'owner-setup-code.txt'), 'utf8')).trim();
+  assert.ok(setupCode.length >= 40);
   const registration = await call('/api/auth/register', {
     method: 'POST',
-    body: { username: 'parent_one', password: 'a-long-test-password-2026' }
+    body: { username: 'parent_one', password: 'a-long-test-password-2026', ownerSetupToken: setupCode }
   });
   assert.equal(registration.status, 201);
+  await assert.rejects(() => readFile(join(root, 'owner-setup-code.txt'), 'utf8'));
   const token = registration.data.token;
   assert.ok(token);
 
@@ -103,9 +112,10 @@ test('first parent can register and create an isolated child progress record', a
 });
 
 test('one-time invitation links a second parent as guardian with limited permissions', async t => {
-  const { call } = await fixture(t);
+  const { call, root } = await fixture(t);
+  const setupCode = (await readFile(join(root, 'owner-setup-code.txt'), 'utf8')).trim();
   const first = await call('/api/auth/register', {
-    method: 'POST', body: { username: 'owner_parent', password: 'owner-password-long-enough' }
+    method: 'POST', body: { username: 'owner_parent', password: 'owner-password-long-enough', ownerSetupToken: setupCode }
   });
   const ownerToken = first.data.token;
   const created = await call('/api/children', {

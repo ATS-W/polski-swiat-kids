@@ -1,5 +1,8 @@
 name: Validate Leo application
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     branches: [main]
@@ -8,7 +11,9 @@ on:
 
 jobs:
   validate:
+    name: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +30,8 @@ jobs:
         run: node --test ./cloudflare-worker/tests/*.test.mjs
       - name: Run application tests
         run: node --test ./tests/*.test.mjs
+      - name: Run source-module tests
+        run: node --test ./src/*.test.js
       - name: Test Windows data API
         run: npm run test:data
       - name: Build production app

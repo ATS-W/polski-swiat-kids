@@ -133,3 +133,25 @@ test('API base must be a secure origin; plain HTTP is limited to loopback develo
   assert.doesNotThrow(() => createDataSyncClient({ apiBase: 'http://localhost:8788' }));
   assert.doesNotThrow(() => createDataSyncClient({ apiBase: 'https://gateway.example' }));
 });
+
+test('registration forwards the one-time setup or invitation code without storing it in the session', async () => {
+  const sessionStore = store();
+  let body;
+  const client = createDataSyncClient({
+    apiBase: 'https://gateway.example',
+    sessionStore,
+    fetchImpl: async (url, options) => {
+      body = JSON.parse(options.body);
+      return response(201, { token: 'new-session-token', user: { id: 'parent-id', username: 'owner_parent' } });
+    }
+  });
+  await client.register({
+    username: 'owner_parent',
+    password: 'a-long-test-password',
+    setupToken: 'one-time-local-owner-code'
+  });
+  assert.equal(body.ownerSetupToken, 'one-time-local-owner-code');
+  assert.equal(body.inviteToken, 'one-time-local-owner-code');
+  assert.equal(sessionStore.getItem(DATA_SESSION_KEY), 'new-session-token');
+  assert.equal(sessionStore.getItem('psk-owner-setup-code'), null);
+});
