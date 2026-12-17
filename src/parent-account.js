@@ -207,7 +207,7 @@ export function mountParentAccountPanel(app, options) {
           saveRemoteChildMapping(profile.id, child.id);
           current.children = await current.client.listChildren();
         } catch (error) {
-          current.error = error?.message || copy('error', options.language);
+          current.error = error?.message || copy('error', getOptions().language);
         } finally { current.busy = false; render(); }
       }
     });
