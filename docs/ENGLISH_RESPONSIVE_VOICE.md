@@ -31,3 +31,15 @@ Official language-support references reviewed:
 - ElevenLabs documents Polish support and multilingual models: https://elevenlabs.io/docs/overview/models
 
 No external provider, API key, paid usage or child-text upload is enabled by this change.
+
+## Android-first voice testing
+
+The parent-only voice test panel enumerates Polish voices exposed by the current browser through `speechSynthesis.getVoices()`. It lets an adult select one of those exposed voices, adjust speech rate, and play four short Polish test phrases. The list is refreshed after the browser reports voice availability changes.
+
+Important platform boundaries:
+- A PWA cannot install Android voice data or switch the Android system TTS engine. The engine and Polish voice data must be configured in Android system settings.
+- Android Chrome may expose an incomplete voice list. An empty list is not proof that no Polish system voice is installed; the automatic voice request may still be handled by the system.
+- The panel does not send audio, child progress or test phrases to a server. It uses only the browser's local Speech Synthesis API.
+- To compare Google Speech Services and RHVoice, change the preferred engine in Android's Text-to-speech settings, then return to the panel and repeat the same phrases. Voice availability and quality vary by device and Android version.
+
+This remains a browser-native test harness, not a production human-quality voice service.
