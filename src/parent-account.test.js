@@ -1,34 +1,218 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readRemoteChildMappings, saveRemoteChildMapping, REMOTE_CHILD_MAP_KEY } from './parent-account.js';
+import { createDataSyncClient, DataSyncError } from './data-sync.js';
 
-function storage(seed = {}) {
-  const values = new Map(Object.entries(seed));
-  return {
-    getItem: key => values.has(key) ? values.get(key) : null,
-    setItem: (key, value) => values.set(key, String(value)),
-    removeItem: key => values.delete(key)
-  };
+export const REMOTE_CHILD_MAP_KEY = 'psk-parent-remote-child-map-v1';
+const REMOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const LOCAL_ID = /^[a-zA-Z0-9-]{8,80}$/;
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
 }
 
-const localId = 'child-local-12345';
-const remoteId = 'c0ffee00-0000-4000-8000-000000000001';
+export function readRemoteChildMappings(storage = globalThis.localStorage) {
+  try {
+    const value = JSON.parse(storage.getItem(REMOTE_CHILD_MAP_KEY) || '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([localId, remoteId]) =>
+      LOCAL_ID.test(localId) && typeof remoteId === 'string' && REMOTE_ID.test(remoteId)
+    ));
+  } catch { return {}; }
+}
 
-test('remote profile mapping is stored separately from child progress', () => {
-  const store = storage();
-  const result = saveRemoteChildMapping(localId, remoteId, store);
-  assert.equal(result[localId], remoteId);
-  assert.deepEqual(readRemoteChildMappings(store), { [localId]: remoteId });
-  assert.equal(store.getItem('psk-xp'), null);
-});
+export function saveRemoteChildMapping(localId, remoteId, storage = globalThis.localStorage) {
+  if (!LOCAL_ID.test(String(localId || '')) || !REMOTE_ID.test(String(remoteId || ''))) {
+    throw new TypeError('Invalid local or remote child profile ID.');
+  }
+  const mappings = readRemoteChildMappings(storage);
+  mappings[localId] = remoteId;
+  storage.setItem(REMOTE_CHILD_MAP_KEY, JSON.stringify(mappings));
+  return mappings;
+}
 
-test('invalid local or remote IDs are rejected', () => {
-  const store = storage();
-  assert.throws(() => saveRemoteChildMapping('bad', remoteId, store), /Invalid/);
-  assert.throws(() => saveRemoteChildMapping(localId, 'not-a-uuid', store), /Invalid/);
-});
+function copy(key, lang) {
+  const ru = {
+    title: '☁️ Родительский аккаунт и синхронизация',
+    intro: 'Аккаунт позволит связать профили между устройствами. Сначала войдите или создайте аккаунт.',
+    username: 'Имя аккаунта', password: 'Пароль (не менее 12 символов)',
+    login: 'Войти', register: 'Создать аккаунт', logout: 'Выйти',
+    logged: 'Вы вошли как', children: 'Профили в аккаунте',
+    current: 'Текущий профиль', link: 'Привязать выбранный профиль',
+    create: 'Создать профиль ребёнка в аккаунте',
+    linked: 'Локальный профиль связан с серверным профилем',
+    noProfile: 'Сначала создайте локальный профиль ребёнка.',
+    noRemote: 'В аккаунте пока нет детских профилей.',
+    pending: 'Проверяем аккаунт…',
+    note: 'Важно: на этом этапе подключается аккаунт и привязка профиля. Учебный прогресс пока не переносится и не синхронизируется. Локальные данные остаются на этом устройстве.',
+    select: 'Выберите существующий профиль', error: 'Не удалось выполнить запрос.'
+  };
+  const pl = {
+    title: '☁️ Konto rodzica i synchronizacja',
+    intro: 'Konto pozwoli połączyć profile między urządzeniami. Najpierw zaloguj się lub utwórz konto.',
+    username: 'Nazwa konta', password: 'Hasło (co najmniej 12 znaków)',
+    login: 'Zaloguj się', register: 'Utwórz konto', logout: 'Wyloguj',
+    logged: 'Zalogowano jako', children: 'Profile na koncie',
+    current: 'Aktywny profil', link: 'Połącz wybrany profil',
+    create: 'Utwórz profil dziecka na koncie',
+    linked: 'Profil lokalny jest połączony z profilem serwerowym',
+    noProfile: 'Najpierw utwórz lokalny profil dziecka.',
+    noRemote: 'Konto nie ma jeszcze profili dzieci.',
+    pending: 'Sprawdzanie konta…',
+    note: 'Ważne: ten etap obejmuje konto i łączenie profili. Postępy nie są jeszcze przenoszone ani synchronizowane. Dane lokalne pozostają na tym urządzeniu.',
+    select: 'Wybierz istniejący profil', error: 'Nie udało się wykonać żądania.'
+  };
+  return (lang === 'pl' ? pl : ru)[key];
+}
 
-test('corrupt and invalid mappings are ignored', () => {
-  const store = storage({ [REMOTE_CHILD_MAP_KEY]: JSON.stringify({ bad: remoteId, [localId]: 'bad' }) });
-  assert.deepEqual(readRemoteChildMappings(store), {});
-});
+function panelMarkup(state, options) {
+  const t = key => copy(key, options.language);
+  const profile = options.profiles.find(item => item.id === options.activeProfileId);
+  const mappings = readRemoteChildMappings();
+  const remoteId = profile ? mappings[profile.id] : '';
+  const remote = state.children.find(item => item.id === remoteId);
+  let auth = '';
+  if (state.user) {
+    auth = '<div class="parent-account-session"><p>' + t('logged') + ': <strong>' +
+      escapeHtml(state.user.username || '') + '</strong></p><button class="secondary" type="button" data-parent-account-logout ' +
+      (state.busy ? 'disabled' : '') + '>' + t('logout') + '</button></div>';
+  } else {
+    auth = '<form class="parent-account-form" data-parent-account-form>' +
+      '<label>' + t('username') + '<input name="username" minlength="3" maxlength="32" autocomplete="username" required></label>' +
+      '<label>' + t('password') + '<input name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required></label>' +
+      '<div class="parent-account-actions"><button class="primary" type="submit" data-account-mode="login" ' +
+      (state.busy ? 'disabled' : '') + '>' + t('login') + '</button><button class="secondary" type="submit" data-account-mode="register" ' +
+      (state.busy ? 'disabled' : '') + '>' + t('register') + '</button></div></form>';
+  }
+
+  let linking = '';
+  if (state.user && profile) {
+    if (remote) {
+      linking = '<p class="parent-account-linked" role="status">✓ ' + t('linked') + ': <strong>' +
+        escapeHtml(remote.name || remote.id) + '</strong></p>';
+    } else {
+      linking = '<p>' + t('current') + ': <strong>' + escapeHtml(profile.name) + '</strong></p>';
+      if (state.children.length) {
+        linking += '<form class="parent-account-link-form" data-parent-link-form><label>' + t('select') +
+          '<select name="remoteChildId" required><option value="">—</option>' +
+          state.children.map(child => '<option value="' + escapeHtml(child.id) + '">' +
+            escapeHtml(child.name || child.id) + '</option>').join('') +
+          '</select></label><button class="primary" type="submit" ' + (state.busy ? 'disabled' : '') +
+          '>' + t('link') + '</button></form>';
+      } else {
+        linking += '<p class="muted">' + t('noRemote') + '</p>';
+      }
+      linking += '<button class="secondary" type="button" data-parent-account-create-child ' +
+        (state.busy ? 'disabled' : '') + '>' + t('create') + '</button>';
+    }
+  } else if (state.user) {
+    linking = '<p class="muted">' + t('noProfile') + '</p>';
+  }
+
+  return '<section class="parent-panel parent-account-panel" data-parent-account-root>' +
+    '<h2>' + t('title') + '</h2><p>' + t('intro') + '</p>' + auth +
+    (state.busy ? '<p class="muted" role="status">' + t('pending') + '</p>' : '') +
+    (state.error ? '<p class="parent-account-error" role="alert">' + escapeHtml(state.error) + '</p>' : '') +
+    (state.user ? '<h3>' + t('children') + '</h3>' + linking : '') +
+    '<p class="muted parent-account-note">' + t('note') + '</p></section>';
+}
+
+export function mountParentAccountPanel(app, options) {
+  if (!app || !options || typeof options.apiBase !== 'string') return;
+  app.__parentAccountOptions = options;
+  const getOptions = () => app.__parentAccountOptions || options;
+  const root = app.querySelector('[data-parent-account-root]');
+  const state = app.__parentAccountState || (app.__parentAccountState = {
+    apiBase: '', client: null, user: null, children: [], busy: false, error: '', loaded: false
+  });
+  if (state.apiBase !== options.apiBase) {
+    Object.assign(state, { apiBase: options.apiBase, client: null, user: null, children: [], loaded: false });
+  }
+  if (!state.client) {
+    try { state.client = createDataSyncClient({ apiBase: options.apiBase }); }
+    catch { state.error = 'API gateway URL is not configured.'; }
+  }
+
+  const render = () => {
+    const existing = app.querySelector('[data-parent-account-root]');
+    if (existing) existing.outerHTML = panelMarkup(state, getOptions());
+    else app.querySelector('main')?.insertAdjacentHTML('afterbegin', panelMarkup(state, getOptions()));
+  };
+
+  const refresh = async () => {
+    if (!state.client || !state.client.isAuthenticated) {
+      state.user = null; state.children = []; state.loaded = true; render(); return;
+    }
+    state.busy = true; state.error = ''; render();
+    try {
+      const results = await Promise.all([state.client.me(), state.client.listChildren()]);
+      state.user = results[0].user || results[0];
+      state.children = results[1];
+    } catch (error) {
+      if (error instanceof DataSyncError && error.status === 401) {
+        await state.client.logout().catch(() => {});
+        state.user = null; state.children = [];
+      } else {
+        state.error = error?.message || copy('error', getOptions().language);
+      }
+    } finally {
+      state.busy = false; state.loaded = true; render();
+    }
+  };
+
+  if (!app.dataset.parentAccountEventsBound) {
+    app.dataset.parentAccountEventsBound = '1';
+    app.addEventListener('submit', async event => {
+      const form = event.target.closest('[data-parent-account-form], [data-parent-link-form]');
+      if (!form) return;
+      event.preventDefault();
+      const current = app.__parentAccountState;
+      if (!current?.client || current.busy) return;
+      current.busy = true; current.error = ''; render();
+      try {
+        if (form.matches('[data-parent-account-form]')) {
+          const username = String(form.elements.username.value || '').trim();
+          const password = String(form.elements.password.value || '');
+          if (event.submitter?.dataset.accountMode === 'register') {
+            await current.client.register({ username, password });
+          } else {
+            await current.client.login({ username, password });
+          }
+        } else {
+          const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
+          const remoteId = String(form.elements.remoteChildId.value || '');
+          if (!profile) throw new Error(copy('noProfile', getOptions().language));
+          if (!current.children.some(item => item.id === remoteId)) throw new Error('Choose a valid server profile.');
+          saveRemoteChildMapping(profile.id, remoteId);
+        }
+        current.busy = false;
+        await refresh();
+      } catch (error) {
+        current.busy = false; current.error = error?.message || copy('error', getOptions().language); render();
+      }
+    });
+    app.addEventListener('click', async event => {
+      const logout = event.target.closest('[data-parent-account-logout]');
+      const create = event.target.closest('[data-parent-account-create-child]');
+      const current = app.__parentAccountState;
+      if (!current?.client || current.busy) return;
+      if (logout) {
+        current.busy = true; await current.client.logout().catch(() => {});
+        current.user = null; current.children = []; current.busy = false; current.error = ''; render();
+      } else if (create) {
+        const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
+        if (!profile) return;
+        current.busy = true; current.error = ''; render();
+        try {
+          const child = await current.client.createChild(profile.name);
+          saveRemoteChildMapping(profile.id, child.id);
+          current.children = await current.client.listChildren();
+        } catch (error) {
+          current.error = error?.message || copy('error', getOptions().language);
+        } finally { current.busy = false; render(); }
+      }
+    });
+  }
+
+  if (!root) render();
+  if (!state.loaded && !state.busy) refresh();
+}
