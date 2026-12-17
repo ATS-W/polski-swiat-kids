@@ -223,6 +223,10 @@ function Start-LeoApi {
     }
 
     $env:AI_PROXY_SECRET = $secret
+    $dataProxySecret = $env:PSK_DATA_PROXY_SECRET
+    if ([string]::IsNullOrWhiteSpace($dataProxySecret)) { $dataProxySecret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'User') }
+    if ([string]::IsNullOrWhiteSpace($dataProxySecret)) { $dataProxySecret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'Machine') }
+    if (-not [string]::IsNullOrWhiteSpace($dataProxySecret)) { $env:PSK_DATA_PROXY_SECRET = $dataProxySecret }
     if ([string]::IsNullOrWhiteSpace($env:OLLAMA_MODEL)) {
         $savedModel = [Environment]::GetEnvironmentVariable('OLLAMA_MODEL', 'User')
         if ([string]::IsNullOrWhiteSpace($savedModel)) { $savedModel = 'qwen2.5:3b' }
@@ -243,7 +247,8 @@ function Start-LeoApi {
         Start-Sleep -Seconds 2
         try {
             $health = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 3
-            if ($health.ok -and $health.modelConfigured -and $health.ollamaAvailable -and $health.proxyAuthConfigured) {
+            $dataProxyReady = [string]::IsNullOrWhiteSpace($env:PSK_DATA_PROXY_SECRET) -or $health.dataProxyAuthConfigured
+            if ($health.ok -and $health.modelConfigured -and $health.ollamaAvailable -and $health.proxyAuthConfigured -and $dataProxyReady) {
                 return
             }
         } catch { }
