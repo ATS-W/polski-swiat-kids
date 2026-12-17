@@ -646,3 +646,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  .english-unit-status{font-size:18px}.english-word-card,.english-answer-card{padding:8px}
 }
 @media(prefers-reduced-motion:reduce){.english-unit-card{transition:none}}
+
+/* Android-first Polish voice test in the parent area. */
+.android-voice-panel{border:1px solid #dce8f6;background:linear-gradient(145deg,#fff,#f2f8ff)}.android-voice-panel>label,.voice-test-controls label{display:block;font-weight:800;margin:14px 0 7px}.android-voice-panel select,.voice-test-controls input{width:100%;max-width:100%;min-height:48px;border:1px solid #cbd8e8;border-radius:14px;padding:10px 12px;background:#fff;color:inherit;font:inherit}.voice-test-controls{margin:12px 0}.voice-test-controls output{font-weight:900;margin-left:8px}.voice-test-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.voice-test-buttons button,.android-voice-panel>[data-android-voice-refresh]{min-height:46px}.android-voice-panel details{margin:12px 0}.android-voice-panel summary{cursor:pointer;font-weight:800}.android-voice-panel [data-android-voice-details]{overflow-wrap:anywhere;line-height:1.6}@media(max-width:520px){.voice-test-buttons{grid-template-columns:1fr}.android-voice-panel{padding:18px}.android-voice-panel select{font-size:16px}}
