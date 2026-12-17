@@ -39,7 +39,7 @@ Write-Host 'The separate SQLite data-server task is installed. Existing Watchdog
 
 if (-not $InstallOnly) {
     & $StartScript
-    if ($LASTEXITCODE -ne 0) { throw 'The data API could not be started. Check %LOCALAPPDATA%\PolskiSwiatKids\data-server.log.' }
+    if (-not $?) { throw 'The data API could not be started. Check %LOCALAPPDATA%\PolskiSwiatKids\data-server.log.' }
     Write-Host 'SQLite data API is running on 127.0.0.1:8789.'
 } else {
     Write-Host 'Install-only mode: the scheduled task will start the data API after the updater releases its lock.'
