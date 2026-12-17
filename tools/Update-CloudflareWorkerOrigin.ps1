@@ -12,6 +12,7 @@ $UrlPath = Join-Path $StateDir 'leo-tunnel-url.txt'
 $LogPath = Join-Path $StateDir 'cloudflare-origin-sync.log'
 $TaskName = 'PolskiSwiatKids-CloudflareOriginSync'
 $ApiRoot = 'https://api.cloudflare.com/client/v4'
+Add-Type -AssemblyName System.Net.Http
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 
 function Write-Log([string]$Message) {
