@@ -8,7 +8,7 @@ const buckets = new Map();
 
 function isAllowedOrigin(origin) {
   if (origin === GITHUB_PAGES_ORIGIN) return true;
-  if (origin === 'http://localhost:5173' || origin === 'http://localhost:4173') return true;
+  if (['http://localhost:5173', 'http://localhost:4173', 'http://127.0.0.1:5173', 'http://127.0.0.1:4173'].includes(origin)) return true;
   // Cloudflare Quick Tunnels use a single hostname directly under trycloudflare.com.
   return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin);
 }
