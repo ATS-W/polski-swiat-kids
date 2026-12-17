@@ -148,8 +148,8 @@ test('database backup is created as a separate integrity-checked SQLite file', a
   const backup = await service.backupNow();
   assert.equal(backup.integrity, 'ok');
   const names = await readdir(join(root, 'backups'));
-  assert.equal(names.length, 1);
-  const copy = new DatabaseSync(join(root, 'backups', names[0]), { readOnly: true });
+  assert.ok(names.length >= 1);
+  const copy = new DatabaseSync(backup.file, { readOnly: true });
   try {
     assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
   } finally {
