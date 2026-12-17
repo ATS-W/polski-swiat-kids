@@ -61,6 +61,9 @@ try {
     $env:PSK_DATA_DIR = Join-Path $StateDir 'data'
 
     $sourceStamp = (Get-Item -LiteralPath $ServerScript).LastWriteTimeUtc.Ticks.ToString()
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try { $secretStamp = [BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($secret))).Replace('-', '').ToLowerInvariant() } finally { $sha256.Dispose() }
+    $expectedStamp = $sourceStamp + ':' + $secretStamp
     $savedStamp = if (Test-Path -LiteralPath $StampFile) { (Get-Content -LiteralPath $StampFile -Raw).Trim() } else { '' }
     $processes = @(Get-DataServerProcesses)
 
@@ -71,7 +74,7 @@ try {
             $healthy = $health.ok -and $health.database -eq 'sqlite' -and $health.proxyAuthConfigured
         } catch { }
 
-        if ($savedStamp -eq $sourceStamp -and $healthy) {
+        if ($savedStamp -eq $expectedStamp -and $healthy) {
             return
         }
 
@@ -95,7 +98,7 @@ try {
     }
     if (-not $ready) { throw 'Data API did not pass its SQLite/proxy-auth health check after start.' }
 
-    Set-Content -LiteralPath $StampFile -Value $sourceStamp -Encoding ASCII
+    Set-Content -LiteralPath $StampFile -Value $expectedStamp -Encoding ASCII
     Write-Log 'SQLite data API is running and passed its loopback health check.'
 } catch {
     Write-Log "ERROR: $($_.Exception.Message)"
