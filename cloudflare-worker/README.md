@@ -2,8 +2,28 @@
 
 Cloudflare Worker relay:
 
-- Child tutor: GitHub Pages -> Worker -> Cloudflare Quick Tunnel -> local Leo API -> Ollama.
-- Parent data: GitHub Pages -> Worker -> local Leo API -> loopback-only SQLite data API.
+- Child tutor: app origin -> Worker -> Cloudflare Quick Tunnel -> local Leo API -> Ollama.
+- Parent data: app origin -> Worker -> local Leo API -> loopback-only SQLite data API.
+
+## Production deployment source
+
+The production parent-data gateway is the Worker named `leo-ai-gateway`. Its source of truth is:
+
+- Entry point: `cloudflare-worker/src/index.js`
+- Wrangler config: `cloudflare-worker/wrangler.toml`
+
+The older `worker/index.js` and `worker/wrangler.toml` belong to the legacy tutor-only Worker named `polski-swiat-kids-ai`. Do not deploy that legacy folder to the `leo-ai-gateway` script.
+
+From the repository root, authenticate Wrangler with the Cloudflare account that owns `leo-ai-gateway`, then validate and deploy explicitly:
+
+```powershell
+npx wrangler@4 deploy --config cloudflare-worker/wrangler.toml --dry-run
+npx wrangler@4 deploy --config cloudflare-worker/wrangler.toml
+```
+
+The config sets `keep_vars = true` so dashboard-managed values such as `LOCAL_AI_ORIGIN` are retained during code deployment. Wrangler deployments preserve existing secrets; never move secrets into `[vars]` or commit their values. Confirm the deployment output names `leo-ai-gateway` before proceeding.
+
+After deployment, verify CORS preflight from the current app origin for `PUT` with `authorization,content-type`. The response must be HTTP 204 and include `GET, POST, PUT, PATCH, DELETE, OPTIONS` plus `Authorization` in the allow headers.
 
 ## Worker configuration
 

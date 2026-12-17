@@ -52,8 +52,45 @@ test('data API CORS preflight permits authenticated cross-origin sync methods', 
   });
   const response = await worker.fetch(request, env);
   assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.match(response.headers.get('Access-Control-Allow-Methods'), /GET/);
+  assert.match(response.headers.get('Access-Control-Allow-Methods'), /POST/);
   assert.match(response.headers.get('Access-Control-Allow-Methods'), /PUT/);
-  assert.match(response.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+  assert.match(response.headers.get('Access-Control-Allow-Methods'), /PATCH/);
+  assert.match(response.headers.get('Access-Control-Allow-Methods'), /DELETE/);
+  assert.match(response.headers.get('Access-Control-Allow-Headers'), /Authorization/i);
+  assert.match(response.headers.get('Access-Control-Allow-Headers'), /Content-Type/i);
+});
+
+test('current Cloudflare Quick Tunnel app origins are accepted for sync preflight', async () => {
+  const tunnelOrigin = 'https://msgid-applicant-provisions-looked.trycloudflare.com';
+  const request = new Request('https://worker.example/api/data/auth/register', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: tunnelOrigin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type'
+    }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), tunnelOrigin);
+});
+
+test('data API gateway rejects unapproved browser origins', async () => {
+  const request = new Request('https://worker.example/api/data/auth/me', {
+    headers: { Origin: 'https://untrusted.example' }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 403);
+});
+
+test('data API gateway rejects lookalike Quick Tunnel origins', async () => {
+  const request = new Request('https://worker.example/api/data/auth/me', {
+    headers: { Origin: 'https://msgid-applicant-provisions-looked.trycloudflare.com.attacker.example' }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 403);
 });
 
 test('data API gateway rejects oversized payloads before contacting the local server', async () => {
@@ -72,12 +109,4 @@ test('data API gateway rejects oversized payloads before contacting the local se
   } finally {
     globalThis.fetch = originalFetch;
   }
-});
-
-test('data API gateway rejects unapproved browser origins', async () => {
-  const request = new Request('https://worker.example/api/data/auth/me', {
-    headers: { Origin: 'https://untrusted.example' }
-  });
-  const response = await worker.fetch(request, env);
-  assert.equal(response.status, 403);
 });
