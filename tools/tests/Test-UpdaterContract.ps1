@@ -21,6 +21,9 @@ $previewDiscoverySource = Get-FunctionSource 'Get-PublicPreviewProcesses'
 Assert-Contract ($previewDiscoverySource.Contains('Get-CimInstance Win32_Process') -and $previewDiscoverySource.Contains('[regex]::Escape($viteEntryPoint)')) 'Vite Preview discovery uses the project-specific process command line.'
 Assert-Contract (-not $previewDiscoverySource.Contains('if ($listenerIds.Count -eq 0) { return @() }')) 'Vite Preview discovery does not rely exclusively on port-listener visibility.'
 Assert-Contract ($source.Contains('Vite Preview discovery: process matches') -and $source.Contains('No project Vite Preview process detected during preflight.')) 'Updater logs process and listener discovery results before dependency installation.'
+Assert-Contract ($source.Contains('Stop-PublicPreview -RootProcesses $previewProcesses')) 'Updater passes the exact preflight-detected Vite processes into the stop routine.'
+Assert-Contract ($source.Contains('Vite Preview processes remain before npm ci; refusing dependency installation.')) 'Updater performs a final fail-closed Vite process check immediately before npm ci.'
+
 
 $stopMarker = $source.IndexOf('# Service discovery and shutdown are part of the transaction.')
 $firstStop = $source.IndexOf('Stop-LeoApi', $stopMarker)
