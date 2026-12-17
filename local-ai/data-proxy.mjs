@@ -49,7 +49,12 @@ async function readBody(req) {
 export function createDataProxy(options = {}) {
   const workerSecret = options.workerSecret ?? process.env.AI_PROXY_SECRET ?? '';
   const dataProxySecret = options.dataProxySecret ?? process.env.PSK_DATA_PROXY_SECRET ?? '';
-  const dataApiUrl = (options.dataApiUrl ?? process.env.PSK_DATA_API_URL ?? 'http://127.0.0.1:8789').replace(/\/$/, '');
+  const configuredUrl = options.dataApiUrl ?? process.env.PSK_DATA_API_URL ?? 'http://127.0.0.1:8789';
+  const parsedDataApiUrl = new URL(configuredUrl);
+  if (parsedDataApiUrl.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(parsedDataApiUrl.hostname) || parsedDataApiUrl.username || parsedDataApiUrl.password || parsedDataApiUrl.pathname !== '/' || parsedDataApiUrl.search || parsedDataApiUrl.hash) {
+    throw new Error('PSK_DATA_API_URL must be a plain HTTP loopback origin.');
+  }
+  const dataApiUrl = parsedDataApiUrl.origin;
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return async function proxyDataRequest(req, res) {
