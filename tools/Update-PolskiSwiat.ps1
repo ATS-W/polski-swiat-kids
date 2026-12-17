@@ -416,38 +416,64 @@ try {
 
     $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
+    $remoteTelegramContent = (& git show ("origin/" + $Branch + ":tools/Telegram-Notifications.ps1") | Out-String)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($remoteTelegramContent)) {
+        throw 'Could not read the trusted Telegram helper from origin/main.'
+    }
+
     $normalizeLines = { param([string]$Text) $Text.Replace([string][char]13, '').TrimEnd() }
     $updaterRefreshResidue = $false
+    $telegramHelperRefreshResidue = $false
     $dirty = @(& git status --porcelain --untracked-files=all)
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the working tree.' }
     if ($dirty.Count -gt 0) {
-        $onlyUpdaterRefresh = $dirty.Count -eq 1 -and $dirty[0].StartsWith(' M ') -and $dirty[0].Substring(3) -eq 'tools/Update-PolskiSwiat.ps1'
-        if ($onlyUpdaterRefresh) {
-            $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
-            if ((& $normalizeLines $localUpdaterContent) -eq (& $normalizeLines $remoteUpdaterContent)) {
-                $updaterRefreshResidue = $true
-                Write-Log 'Recognized the exact trusted updater self-refresh residue from origin/main; it will be cleared immediately before the fast-forward merge.'
+        $refreshResidueValid = $true
+        foreach ($entry in $dirty) {
+            if (-not $entry.StartsWith(' M ')) {
+                $refreshResidueValid = $false
+                break
             }
+
+            $changedPath = $entry.Substring(3)
+            switch ($changedPath) {
+                'tools/Update-PolskiSwiat.ps1' {
+                    $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
+                    if ((& $normalizeLines $localUpdaterContent) -ne (& $normalizeLines $remoteUpdaterContent)) {
+                        $refreshResidueValid = $false
+                    } else {
+                        $updaterRefreshResidue = $true
+                    }
+                }
+                'tools/Telegram-Notifications.ps1' {
+                    $localHelperPath = Join-Path $ProjectRoot 'tools/Telegram-Notifications.ps1'
+                    $localHelperContent = Get-Content -LiteralPath $localHelperPath -Raw
+                    if ((& $normalizeLines $localHelperContent) -ne (& $normalizeLines $remoteTelegramContent)) {
+                        $refreshResidueValid = $false
+                    } else {
+                        $telegramHelperRefreshResidue = $true
+                    }
+                }
+                default { $refreshResidueValid = $false }
+            }
+
+            if (-not $refreshResidueValid) { break }
         }
-        if (-not $updaterRefreshResidue) {
+
+        if (-not $refreshResidueValid -or (-not $updaterRefreshResidue -and -not $telegramHelperRefreshResidue)) {
             throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.'
         }
+        Write-Log 'Recognized exact trusted updater/Telegram self-refresh residue from origin/main; it will be cleared immediately before the fast-forward merge.'
     }
 
     # Load the trusted Telegram helper from fetched origin/main before any source
     # or service changes. This also upgrades stale local helper copies safely.
-    $remoteTelegramContent = (& git show ("origin/" + $Branch + ":tools/Telegram-Notifications.ps1") | Out-String)
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteTelegramContent)) {
-        $remoteTelegramPath = Join-Path $StateDir 'Telegram-Notifications.remote.ps1'
-        try {
-            Set-Content -LiteralPath $remoteTelegramPath -Value $remoteTelegramContent -Encoding UTF8
-            . $remoteTelegramPath
-            Write-Log 'Loaded Telegram notification helper from fetched origin/main.'
-        } finally {
-            Remove-Item -LiteralPath $remoteTelegramPath -Force -ErrorAction SilentlyContinue
-        }
-    } else {
-        Write-Log 'WARNING: trusted Telegram helper could not be loaded from origin/main; using the local helper if available.'
+    $remoteTelegramPath = Join-Path $StateDir 'Telegram-Notifications.remote.ps1'
+    try {
+        Set-Content -LiteralPath $remoteTelegramPath -Value $remoteTelegramContent -Encoding UTF8
+        . $remoteTelegramPath
+        Write-Log 'Loaded Telegram notification helper from fetched origin/main.'
+    } finally {
+        Remove-Item -LiteralPath $remoteTelegramPath -Force -ErrorAction SilentlyContinue
     }
 
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
@@ -477,13 +503,17 @@ try {
         exit $LASTEXITCODE
     }
 
-    if ($updaterRefreshResidue) {
-        Invoke-Git @('restore', '--source=HEAD', '--worktree', '--', 'tools/Update-PolskiSwiat.ps1')
+    if ($updaterRefreshResidue -or $telegramHelperRefreshResidue) {
+        $restorePaths = @()
+        if ($updaterRefreshResidue) { $restorePaths += 'tools/Update-PolskiSwiat.ps1' }
+        if ($telegramHelperRefreshResidue) { $restorePaths += 'tools/Telegram-Notifications.ps1' }
+        $restoreArgs = @('restore', '--source=HEAD', '--worktree', '--') + $restorePaths
+        Invoke-Git $restoreArgs
         $remainingDirty = @(& git status --porcelain --untracked-files=all)
         if ($LASTEXITCODE -ne 0 -or $remainingDirty.Count -gt 0) {
-            throw 'Could not safely clear the verified updater self-refresh residue; automatic update stopped before merge.'
+            throw 'Could not safely clear the verified updater/Telegram self-refresh residue; automatic update stopped before merge.'
         }
-        Write-Log 'Verified updater self-refresh residue cleared; working tree is clean.'
+        Write-Log 'Verified updater/Telegram self-refresh residue cleared; working tree is clean.'
     }
 
     $oldSha = (& git rev-parse HEAD).Trim()
