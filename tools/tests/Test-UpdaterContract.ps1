@@ -213,7 +213,7 @@ Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:A
 
 Assert-Contract ($source.Contains('Send-TelegramLogReport -LogPath $LogFile')) 'Updater sends the diagnostic log to Telegram after an update failure.'
 $telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
-$telegramHelper = Get-Content -LiteralPath $telegramHelperPath -Raw
+$telegramHelper = [IO.File]::ReadAllText($telegramHelperPath)
 Assert-Contract ($telegramHelper.IndexOf('function Send-TelegramLogReport', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report helper is present.'
 Assert-Contract ($telegramHelper.IndexOf('sendDocument', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report uses the document upload endpoint.'
 Assert-Contract ($telegramHelper.IndexOf('200000', [StringComparison]::Ordinal) -ge 0) 'Telegram report size is bounded.'
