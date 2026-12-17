@@ -87,7 +87,7 @@ try {
 
     Write-Host '6/6 Verify backup files and SQLite integrity.'
     $backupDir = Join-Path $StateDir 'data\backups'
-    $backups = @(Get-ChildItem -LiteralPath $backupDir -Filter '*.sqlite' -File)
+    $backups = @(Get-ChildItem -LiteralPath $backupDir -Filter '*.sqlite' -File | Sort-Object LastWriteTimeUtc)
     if ($backups.Count -lt 2) { throw "Expected startup and shutdown backups; found $($backups.Count)." }
     $integrity = & $node --input-type=module -e "import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync(process.argv[1],{readOnly:true}); const r=db.prepare('PRAGMA integrity_check').get(); db.close(); if(r.integrity_check!=='ok') process.exit(2); console.log(r.integrity_check)" $backups[-1].FullName
     if ($LASTEXITCODE -ne 0 -or ($integrity -join '').Trim() -ne 'ok') { throw 'Latest SQLite backup failed integrity_check.' }
