@@ -4,10 +4,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$SourceCommit = 'bb4d6293f97c57a17698ab169379cfc867a7c2e0'
+$SourceCommit = '914377f7d9d6350c61d461fd90647a74777efaab'
 $Repo = 'ATS-W/polski-swiat-kids'
 $ExpectedFiles = [ordered]@{
-    'tools/Update-PolskiSwiat.ps1' = '58f5e660bdf8f09e7cfe97772c1c02b9f022271e'
+    'tools/Update-PolskiSwiat.ps1' = '7992d69379261e9bf0bd233b462a71add714a1a9'
     'tools/Telegram-Notifications.ps1' = '123731f73b2c6c4c36972e055674d4491e82165a'
 }
 
