@@ -220,6 +220,9 @@ $restorePosition = $source.IndexOf("Invoke-Git @('restore', '--source=HEAD', '--
 $mergePosition = $source.IndexOf("Invoke-Git @('merge', '--ff-only',")
 Assert-Contract ($restorePosition -gt 0 -and $mergePosition -gt $restorePosition) 'Trusted updater residue is restored before the fast-forward merge.'
 Assert-Contract ($source.Contains('Telegram-Notifications.remote.ps1') -and $source.Contains('Loaded Telegram notification helper from fetched origin/main.')) 'Updater loads the latest trusted Telegram helper before changing source or services.'
+$helperLoadPosition = $source.IndexOf('Loaded Telegram notification helper from fetched origin/main.')
+$preflightPosition = $source.IndexOf('$apiWasRunning = (Get-LeoApiProcesses).Count -gt 0')
+Assert-Contract ($helperLoadPosition -gt 0 -and $helperLoadPosition -lt $preflightPosition) 'Telegram helper is loaded before service-secret preflight can fail.'
 $telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
 $telegramHelper = [IO.File]::ReadAllText($telegramHelperPath)
 Assert-Contract ($telegramHelper.IndexOf('function Send-TelegramLogReport', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report helper is present.'
