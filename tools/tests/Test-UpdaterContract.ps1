@@ -231,4 +231,17 @@ Assert-Contract ($telegramHelper.IndexOf('200000', [StringComparison]::Ordinal) 
 Assert-Contract ($telegramHelper.IndexOf('updater continues', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram delivery failures do not interrupt updater recovery.'
 Assert-Contract ($telegramHelper.IndexOf('ZeroFreeBSTR', [StringComparison]::Ordinal) -ge 0) 'Decrypted token memory is cleared.'
 
+
+$bootstrapPath = Join-Path $root 'tools/Bootstrap-Updater.ps1'
+$bootstrapSource = [IO.File]::ReadAllText($bootstrapPath)
+$bootstrapTokens = $null
+$bootstrapParseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile($bootstrapPath, [ref]$bootstrapTokens, [ref]$bootstrapParseErrors)
+Assert-Contract ($bootstrapParseErrors.Count -eq 0) 'One-time bootstrap script passes the PowerShell parser.'
+Assert-Contract ($bootstrapSource.Contains('Get-GitBlobSha1') -and $bootstrapSource.Contains('ExpectedFiles')) 'Bootstrap verifies exact trusted Git blob hashes before writing.'
+Assert-Contract ($bootstrapSource.Contains('bootstrap-backups') -and $bootstrapSource.Contains('Copy-Item -LiteralPath $target -Destination $backup')) 'Bootstrap creates local backups before replacing either file.'
+Assert-Contract ($bootstrapSource.Contains('update.lock') -and $bootstrapSource.Contains('FileShare]::None')) 'Bootstrap refuses to overlap a running updater.'
+Assert-Contract ($bootstrapSource.Contains('servicesStartedOrStopped = $false') -and $bootstrapSource.Contains('scheduledTasksChanged = $false') -and $bootstrapSource.Contains('databaseTouched = $false')) 'Bootstrap explicitly leaves services, scheduled tasks, and database untouched.'
+Assert-Contract ($bootstrapSource.Contains('servicesStartedOrStopped') -and $bootstrapSource.Contains('No project files have been replaced')) 'Bootstrap verifies downloads before replacing project files.'
+
 Write-Host 'Updater mocked recovery scenario suite completed.'
