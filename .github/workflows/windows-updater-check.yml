@@ -31,6 +31,7 @@ jobs:
             'tools/tests/DataServer.integration.test.ps1',
             'REMOVE_AUTO_UPDATE.ps1',
             'tools/Update-PolskiSwiat.ps1',
+            'tools/Update-CloudflareWorkerOrigin.ps1',
             'tools/Telegram-Notifications.ps1',
             'tools/Configure-TelegramNotifications.ps1'
           )
