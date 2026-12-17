@@ -241,7 +241,8 @@ const server = http.createServer(async (req, res) => {
       service: 'polski-swiat-kids-local-ai',
       modelConfigured: Boolean(OLLAMA_MODEL),
       ollamaAvailable,
-      proxyAuthConfigured: Boolean(AI_PROXY_SECRET)
+      proxyAuthConfigured: Boolean(AI_PROXY_SECRET),
+      dataProxyAuthConfigured: Boolean(process.env.PSK_DATA_PROXY_SECRET)
     });
   }
 
