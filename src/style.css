@@ -556,3 +556,15 @@
 .child-profile-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
 .child-profile-actions button{min-height:38px;padding:8px 11px;font-size:.9rem}
 @media(max-width:650px){.child-profile-entry{align-items:flex-start;flex-direction:column}.child-profile-actions{justify-content:flex-start;width:100%}.child-profile-actions button{flex:1 1 auto}}
+
+/* Parent account and explicit local-to-server child profile linking */
+.parent-account-panel{border:2px solid #dce8f8;background:linear-gradient(135deg,#f7fbff,#fff)}
+.parent-account-form,.parent-account-link-form{display:grid;gap:12px;max-width:560px;margin:16px 0}
+.parent-account-form label,.parent-account-link-form label{display:grid;gap:6px;font-weight:800}
+.parent-account-form input,.parent-account-link-form select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--border,#cbd0da);border-radius:10px;font:inherit}
+.parent-account-actions,.parent-account-session{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.parent-account-session{justify-content:space-between}
+.parent-account-error{padding:10px 12px;border-radius:10px;background:#fff0f0;color:#9b1c1c}
+.parent-account-linked{padding:12px;border-radius:12px;background:#edf8f0;color:#24643d}
+.parent-account-note{margin-top:18px;line-height:1.55}
+@media(max-width:600px){.parent-account-actions{display:grid}.parent-account-actions button{width:100%}.parent-account-session{align-items:stretch;flex-direction:column}}
