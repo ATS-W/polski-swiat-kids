@@ -58,6 +58,16 @@ function Invoke-CloudflareRequest([string]$Method, [string]$Uri, [string]$Token,
     }
 }
 
+function Assert-CloudflareDeploymentBaseline([string]$LatestVersionId, $Deployment) {
+    $versions = @($Deployment.versions)
+    if (-not $Deployment -or $versions.Count -ne 1 -or
+        [double]$versions[0].percentage -ne 100 -or
+        [string]$versions[0].version_id -ne $LatestVersionId) {
+        throw 'The latest uploaded Worker version is not the sole version serving 100% of traffic. Refusing to create or deploy a version from an uncertain baseline.'
+    }
+    return $true
+}
+
 function Get-OtherBindingsFingerprint($Bindings) {
     $items = @($Bindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name)
     return ConvertTo-Json -InputObject $items -Depth 40 -Compress
@@ -124,12 +134,7 @@ try {
 
     $deploymentList = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
     $activeDeployment = @($deploymentList.deployments | Select-Object -First 1)[0]
-    $activeVersions = @($activeDeployment.versions)
-    if (-not $activeDeployment -or $activeVersions.Count -ne 1 -or
-        [double]$activeVersions[0].percentage -ne 100 -or
-        [string]$activeVersions[0].version_id -ne [string]$latest.id) {
-        throw 'The latest uploaded Worker version is not the sole version serving 100% of traffic. Refusing to create or deploy a version from an uncertain baseline.'
-    }
+    Assert-CloudflareDeploymentBaseline -LatestVersionId ([string]$latest.id) -Deployment $activeDeployment | Out-Null
 
     $bindings = @($latest.bindings)
     $originBindings = @($bindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
