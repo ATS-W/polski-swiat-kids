@@ -66,7 +66,7 @@ function copy(key, lang) {
 
 function panelMarkup(state, options) {
   const t = key => copy(key, options.language);
-  const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
+  const profile = options.profiles.find(item => item.id === options.activeProfileId);
   const mappings = readRemoteChildMappings();
   const remoteId = profile ? mappings[profile.id] : '';
   const remote = state.children.find(item => item.id === remoteId);
