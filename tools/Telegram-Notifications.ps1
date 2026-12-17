@@ -36,6 +36,7 @@ function Send-TelegramLogReport {
     $client = $null
     $multipart = $null
     $fileContent = $null
+    $response = $null
     try {
         $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
         if ([string]::IsNullOrWhiteSpace($config.BotTokenProtected) -or [string]::IsNullOrWhiteSpace($config.ChatId)) { return $false }
@@ -88,6 +89,7 @@ function Send-TelegramLogReport {
         }
         if ($fileContent) { $fileContent.Dispose() }
         if ($multipart) { $multipart.Dispose() }
+        if ($response) { $response.Dispose() }
         if ($client) { $client.Dispose() }
         $token = $null
     }
