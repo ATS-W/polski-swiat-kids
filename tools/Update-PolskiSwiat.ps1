@@ -416,12 +416,24 @@ try {
 
     $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
-    $normalizeLines = { param([string]$Text) [regex]::Replace($Text, '\r\n?', "`n").TrimEnd() }
+    $normalizeLines = { param([string]$Text) $Text.Replace([string][char]13, '').TrimEnd() }
     $updaterRefreshResidue = $false
     $dirty = @(& git status --porcelain --untracked-files=all)
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the working tree.' }
     if ($dirty.Count -gt 0) {
-        $onlyUpdaterRefresh = $dirty.Count -eq 1 -and $dirty[0] -match '^\s*M\s+tools/Update-PolskiSwiat\.ps1
+        $onlyUpdaterRefresh = $dirty.Count -eq 1 -and $dirty[0].StartsWith(' M ') -and $dirty[0].Substring(3) -eq 'tools/Update-PolskiSwiat.ps1'
+        if ($onlyUpdaterRefresh) {
+            $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
+            if ((& $normalizeLines $localUpdaterContent) -eq (& $normalizeLines $remoteUpdaterContent)) {
+                $updaterRefreshResidue = $true
+                Write-Log 'Recognized the exact trusted updater self-refresh residue from origin/main; it will be cleared immediately before the fast-forward merge.'
+            }
+        }
+        if (-not $updaterRefreshResidue) {
+            throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.'
+        }
+    }
+
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
     if ($apiWasRunning) {
         $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
@@ -436,6 +448,7 @@ try {
     # Refresh this updater from trusted origin/main before running update logic.
     # Fetching does not replace the PowerShell script already executing.
     $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
+    $normalizeLines = { param([string]$Text) [regex]::Replace($Text, '\r\n?', "`n").TrimEnd() }
     if ((& $normalizeLines $localUpdaterContent) -ne (& $normalizeLines $remoteUpdaterContent)) {
         $temporaryUpdater = "$PSCommandPath.new"
         Set-Content -LiteralPath $temporaryUpdater -Value $remoteUpdaterContent -Encoding UTF8
@@ -471,163 +484,6 @@ try {
         }
     } else {
         Write-Log 'WARNING: trusted Telegram helper could not be loaded from origin/main; using the local helper if available.'
-    }
-
-    $oldSha = (& git rev-parse HEAD).Trim()
-    $newSha = (& git rev-parse "origin/$Branch").Trim()
-    if ($LASTEXITCODE -ne 0) { throw 'Could not read the Git commit IDs.' }
-
-    if ($oldSha -eq $newSha) {
-        Write-Log 'Already up to date.'
-        $noUpdateDateFile = Join-Path $StateDir 'telegram-no-updates-last-date.txt'
-        $today = Get-Date -Format 'yyyy-MM-dd'
-        $lastNotice = if (Test-Path -LiteralPath $noUpdateDateFile) { (Get-Content -LiteralPath $noUpdateDateFile -Raw).Trim() } else { '' }
-        if ($lastNotice -ne $today -and (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue)) {
-            if (Send-TelegramNotification ("Polski Swiat Kids: no new updates are available. Last check: {0}." -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))) {
-                Set-Content -LiteralPath $noUpdateDateFile -Value $today -Encoding UTF8
-            }
-        }
-        exit 0
-    }
-
-    & git merge-base --is-ancestor $oldSha $newSha
-    if ($LASTEXITCODE -ne 0) { throw 'Remote main is not a fast-forward of this local checkout. No update was applied.' }
-
-    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-    $bundle = Join-Path $BackupDir "polski-swiat-$stamp.bundle"
-    Invoke-Git @('bundle', 'create', $bundle, 'HEAD')
-
-    try {
-        # Service discovery and shutdown are part of the transaction. Any failure
-        # after the first stop attempt must enter the same rollback path.
-        $previewWasRunning = (Get-PublicPreviewProcesses).Count -gt 0
-        if ($apiWasRunning) {
-            Write-Log 'Stopping Leo API before updating dependencies.'
-            Stop-LeoApi
-        }
-        if ($previewWasRunning) {
-            Write-Log 'Stopping public Vite preview before dependency installation.'
-            Stop-PublicPreview
-        }
-
-        $mergeAttempted = $true
-        Invoke-Git @('merge', '--ff-only', "origin/$Branch")
-        $dependenciesTouched = $true
-        & npm.cmd ci --ignore-scripts
-        if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
-
-        & npm.cmd run build
-        if ($LASTEXITCODE -ne 0) { throw "The production build failed with exit code $LASTEXITCODE." }
-
-        $dataServerInstaller = Join-Path $ProjectRoot 'INSTALL_DATA_SERVER.ps1'
-        if (Test-Path -LiteralPath $dataServerInstaller) {
-            $dataInstallerLog = Join-Path $StateDir 'install-data-server-task.log'
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dataServerInstaller -InstallOnly *> $dataInstallerLog
-            if ($LASTEXITCODE -ne 0) { throw "Data server task installation failed with exit code $LASTEXITCODE. See $dataInstallerLog." }
-            Write-Log 'Separate SQLite data-server task is installed/verified. Existing Watchdog task was not changed.'
-        }
-
-        if ($apiWasRunning) {
-            Start-LeoApi
-            Write-Log 'Leo API restarted and passed its health check after update.'
-        }
-        if ($previewWasRunning) {
-            Start-PublicWebsite
-            Write-Log 'Public website restarted and passed index/asset checks after update.'
-        }
-        $updated = $true
-        Write-Log "Update successful: $oldSha -> $newSha"
-        if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
-            [void](Send-TelegramNotification ("Polski Swiat Kids: update installed successfully.`n{0} -> {1}`nProduction build and required service checks passed." -f $oldSha.Substring(0,7), $newSha.Substring(0,7)))
-        }
-    } catch {
-        $failure = $_.Exception.Message
-        $rollbackOutcome = 'in-progress'
-        $rollbackIssues = @()
-        Write-Log "Update failed; starting rollback: $failure"
-
-        $rollbackResult = Invoke-UpdateRollback `
-            -OldSha $oldSha `
-            -MergeAttempted $mergeAttempted `
-            -DependenciesTouched $dependenciesTouched `
-            -ApiWasRunning $apiWasRunning `
-            -PreviewWasRunning $previewWasRunning
-        $rollbackOutcome = $rollbackResult.Outcome
-
-        throw $failure
-    }
-
-    Get-ChildItem -LiteralPath $BackupDir -Filter '*.bundle' -File |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -Skip 5 |
-        Remove-Item -Force -ErrorAction SilentlyContinue
-
-    if ($updated) { Write-Log 'Update process completed.' }
-} catch {
-    Write-Log "ERROR: $($_.Exception.Message)"
-    if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
-        if ($rollbackOutcome -eq 'verified') {
-            $notice = 'Polski Swiat Kids: automatic update failed, but rollback was verified. The previous revision, build, and required service checks passed.'
-        } elseif ($rollbackOutcome -eq 'failed') {
-            $notice = 'Polski Swiat Kids: automatic update failed and rollback is INCOMPLETE. Check auto-update.log on the Windows computer before retrying.'
-        } elseif ($rollbackOutcome -eq 'in-progress') {
-            $notice = 'Polski Swiat Kids: automatic update failed; rollback status is uncertain. Check auto-update.log on the Windows computer before retrying.'
-        } else {
-            $notice = 'Polski Swiat Kids: automatic update failed before any service or source changes. Check auto-update.log on the Windows computer.'
-        }
-        [void](Send-TelegramNotification $notice)
-        if (Get-Command Send-TelegramLogReport -ErrorAction SilentlyContinue) {
-            $caption = "Polski Swiat Kids updater failure. Rollback status: $rollbackOutcome. Recent diagnostic log attached."
-            [void](Send-TelegramLogReport -LogPath $LogFile -Caption $caption)
-        }
-    }
-    if (-not $Scheduled) { Write-Error $_ }
-    exit 1
-} finally {
-    if ($lock) { $lock.Dispose() }
-}
-        if ($onlyUpdaterRefresh) {
-            $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
-            if ((& $normalizeLines $localUpdaterContent) -eq (& $normalizeLines $remoteUpdaterContent)) {
-                $updaterRefreshResidue = $true
-                Write-Log 'Recognized the exact trusted updater self-refresh residue from origin/main; it will be cleared immediately before the fast-forward merge.'
-            }
-        }
-        if (-not $updaterRefreshResidue) {
-            throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.'
-        }
-    }
-
-    $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
-    if ($apiWasRunning) {
-        $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
-        if ([string]::IsNullOrWhiteSpace($persistentSecret)) {
-            $persistentSecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Machine')
-        }
-        if ([string]::IsNullOrWhiteSpace($persistentSecret) -and [string]::IsNullOrWhiteSpace($env:AI_PROXY_SECRET)) {
-            throw 'AI_PROXY_SECRET is not available persistently. The update was stopped before changing files so the running API cannot be left offline.'
-        }
-    }
-
-    Write-Log 'Checking GitHub main for updates.'
-    Invoke-Git @('fetch', '--prune', 'origin')
-
-    # Refresh this updater from trusted origin/main before running update logic.
-    # Fetching does not replace the PowerShell script already executing.
-    $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
-    if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
-    $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
-    $normalizeLines = { param([string]$Text) [regex]::Replace($Text, '\r\n?', "`n").TrimEnd() }
-    if ((& $normalizeLines $localUpdaterContent) -ne (& $normalizeLines $remoteUpdaterContent)) {
-        $temporaryUpdater = "$PSCommandPath.new"
-        Set-Content -LiteralPath $temporaryUpdater -Value $remoteUpdaterContent -Encoding UTF8
-        Move-Item -LiteralPath $temporaryUpdater -Destination $PSCommandPath -Force
-        $lock.Dispose()
-        $lock = $null
-        $restartArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
-        if ($Scheduled) { $restartArgs += '-Scheduled' }
-        & (Join-Path $PSHOME 'powershell.exe') @restartArgs
-        exit $LASTEXITCODE
     }
 
     $oldSha = (& git rev-parse HEAD).Trim()
