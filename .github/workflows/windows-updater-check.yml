@@ -28,6 +28,7 @@ jobs:
             'INSTALL_AUTO_UPDATE.ps1',
             'INSTALL_DATA_SERVER.ps1',
             'tools/Start-DataServer.ps1',
+            'tools/tests/DataServer.integration.test.ps1',
             'REMOVE_AUTO_UPDATE.ps1',
             'tools/Update-PolskiSwiat.ps1',
             'tools/Telegram-Notifications.ps1',
@@ -53,3 +54,11 @@ jobs:
       - name: Run updater transaction contract tests
         shell: pwsh
         run: ./tools/tests/Test-UpdaterContract.ps1
+
+      - name: Set up Node.js for SQLite integration
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - name: Exercise SQLite data-server install, backup and restart
+        shell: pwsh
+        run: ./tools/tests/DataServer.integration.test.ps1
