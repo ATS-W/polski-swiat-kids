@@ -110,7 +110,9 @@ try {
 
     Write-Host '5/6 Restart through Task Scheduler and verify persisted progress.'
     Start-ScheduledTask -TaskName $TaskName
-    Wait-Health | Out-Null
+    # Task Scheduler may defer a second start until the next repetition trigger
+    # after the graceful shutdown; allow one full 5-minute supervisor cycle.
+    Wait-Health -Seconds 330 | Out-Null
     $restored = Invoke-DataApi "/api/children/$ChildId/progress"
     if ($restored.revision -ne 1 -or $restored.data.'psk-xp' -ne '31' -or $restored.data.'psk-english-xp' -ne '17') {
         throw 'Progress did not survive service shutdown and restart.'
