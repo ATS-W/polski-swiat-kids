@@ -64,9 +64,9 @@ function copy(key, lang) {
   return (lang === 'pl' ? pl : ru)[key];
 }
 
-function panelMarkup(state, options) {
+function panelMarkup(state, getOptions()) {
   const t = key => copy(key, options.language);
-  const profile = options.profiles.find(item => item.id === options.activeProfileId);
+  const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
   const mappings = readRemoteChildMappings();
   const remoteId = profile ? mappings[profile.id] : '';
   const remote = state.children.find(item => item.id === remoteId);
@@ -118,6 +118,8 @@ function panelMarkup(state, options) {
 
 export function mountParentAccountPanel(app, options) {
   if (!app || !options || typeof options.apiBase !== 'string') return;
+  app.__parentAccountOptions = options;
+  const getOptions = () => app.__parentAccountOptions || options;
   const root = app.querySelector('[data-parent-account-root]');
   const state = app.__parentAccountState || (app.__parentAccountState = {
     apiBase: '', client: null, user: null, children: [], busy: false, error: '', loaded: false
@@ -150,7 +152,7 @@ export function mountParentAccountPanel(app, options) {
         await state.client.logout().catch(() => {});
         state.user = null; state.children = [];
       } else {
-        state.error = error?.message || copy('error', options.language);
+        state.error = error?.message || copy('error', getOptions().language);
       }
     } finally {
       state.busy = false; state.loaded = true; render();
@@ -178,14 +180,14 @@ export function mountParentAccountPanel(app, options) {
         } else {
           const profile = options.profiles.find(item => item.id === options.activeProfileId);
           const remoteId = String(form.elements.remoteChildId.value || '');
-          if (!profile) throw new Error(copy('noProfile', options.language));
+          if (!profile) throw new Error(copy('noProfile', getOptions().language));
           if (!current.children.some(item => item.id === remoteId)) throw new Error('Choose a valid server profile.');
           saveRemoteChildMapping(profile.id, remoteId);
         }
         current.busy = false;
         await refresh();
       } catch (error) {
-        current.busy = false; current.error = error?.message || copy('error', options.language); render();
+        current.busy = false; current.error = error?.message || copy('error', getOptions().language); render();
       }
     });
     app.addEventListener('click', async event => {
