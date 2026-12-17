@@ -8,6 +8,36 @@ $Secret = $null
 $Token = $null
 $ChildId = $null
 
+function Write-StartupDiagnostics {
+    Write-Host '--- SQLite data-server startup diagnostics ---'
+    try {
+        $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+        Write-Host ("Task state: {0}" -f $task.State)
+        Write-Host ("Task action: {0} {1}" -f $task.Actions.Execute, $task.Actions.Arguments)
+        $info = Get-ScheduledTaskInfo -TaskName $TaskName -ErrorAction Stop
+        Write-Host ("Last run: {0}; last result: {1}; next run: {2}" -f $info.LastRunTime, $info.LastTaskResult, $info.NextRunTime)
+    } catch { Write-Host ("Task query failed: {0}" -f $_.Exception.Message) }
+    try {
+        $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+            Where-Object { $_.CommandLine -match 'local-data[\\/]+server\.mjs' })
+        Write-Host ("Matching Node processes: {0}" -f $processes.Count)
+        foreach ($process in $processes) { Write-Host ("PID {0}: {1}" -f $process.ProcessId, $process.CommandLine) }
+    } catch { Write-Host ("Process query failed: {0}" -f $_.Exception.Message) }
+    foreach ($file in @('data-server.log', 'data-server.stdout.log', 'data-server.stderr.log')) {
+        $path = Join-Path $StateDir $file
+        if (Test-Path -LiteralPath $path) {
+            Write-Host ("--- {0} (last 80 lines) ---" -f $file)
+            Get-Content -LiteralPath $path -Tail 80 | ForEach-Object { Write-Host $_ }
+        } else { Write-Host ("{0}: not created" -f $file) }
+    }
+    try {
+        $listener = @(Get-NetTCPConnection -LocalPort 8789 -State Listen -ErrorAction Stop)
+        Write-Host ("Port 8789 listeners: {0}" -f $listener.Count)
+        foreach ($item in $listener) { Write-Host ("PID {0} on {1}" -f $item.OwningProcess, $item.LocalAddress) }
+    } catch { Write-Host ("Port query: {0}" -f $_.Exception.Message) }
+    Write-Host '--- End startup diagnostics ---'
+}
+
 function Wait-Health([int]$Seconds = 30) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     do {
@@ -17,6 +47,7 @@ function Wait-Health([int]$Seconds = 30) {
         } catch { }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $deadline)
+    Write-StartupDiagnostics
     throw "SQLite data API did not become healthy within $Seconds seconds."
 }
 function Invoke-DataApi([string]$Path, [string]$Method = 'GET', $Body = $null) {
