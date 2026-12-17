@@ -1,45 +1,65 @@
-# Parent accounts and shared child profiles
+# Parent accounts, child profiles and progress synchronization
 
-## Product rules
+## Product and privacy rules
 
-- The public child-facing site has three top-level areas: Polish, English, and Parents.
-- A child profile is not a login account. It is a learning profile managed by adults.
-- Each child has one owner parent and may have a second parent/guardian on a separate account.
-- Both linked adults see the same Polish and English progress for that child.
-- The owner creates a child profile and invites the second adult. The second adult must sign in to their own account and accept a one-time invitation.
-- A parent can have access to multiple child profiles.
-- Do not use a child's email address. Use a nickname only; do not collect address, school, phone, photos, or precise location.
+- A child profile is managed by adults; it is not a login account.
+- Each child has one owner parent and may have invited guardian accounts.
+- A parent may manage multiple child profiles.
+- Collect only a first name or short nickname. Do not collect a child's email, address, school, phone number, photos, or precise location.
+- The child-facing interface is designed around listening, pictures, choices, and voice interaction. Free-form text entry is not required in the child-facing Leo companion.
 
-## Access model
+## Active architecture
 
-Supabase Auth authenticates adult accounts. PostgreSQL Row Level Security (RLS) is the enforcement layer:
-- A parent can read only child profiles for which a row exists in `child_guardians`.
-- The first parent is recorded as `owner`; the invited second parent is recorded as `guardian`.
-- Both roles can read and update learning progress.
-- Only the owner can rename/delete a child profile and create invitations.
-- Invitation tokens are random, single-use, time-limited, and stored only as SHA-256 hashes.
-- The invite is accepted by an authenticated second parent; the database function checks expiry and consumes it atomically.
-- The browser must never receive a Supabase service-role/secret key. Only the public publishable/anon key may be used in the client, with RLS enabled.
+The selected storage is a Windows-hosted SQLite service, not Supabase.
 
-The schema is in `supabase/migrations/202612110001_parent_profiles.sql`.
+1. The data service listens only on `127.0.0.1:8789`.
+2. The local AI gateway listens on `127.0.0.1:8788` and proxies only allowlisted data routes.
+3. The Cloudflare Worker forwards public `/api/data/*` requests to the local AI gateway.
+4. The Worker secret and data-proxy secret remain on the server. They are never placed in browser code.
+5. The SQLite database is stored under `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\progress.sqlite`; integrity-checked backups are stored in the adjacent `backups` directory.
 
-## Device model
+Do not expose SQLite, the data service port, or Ollama's port to the public internet.
 
-For the first version, a parent signs in on the child's tablet/computer, selects the child profile, and switches to child mode. The adult session stays on that device, while the parent area is protected by a separate parent-mode confirmation. Another parent can sign in on their own device and see the same profile through their own account.
+## First-owner bootstrap
 
-The parent-mode screen lock is a usability safeguard, not a replacement for server-side RLS. A device session must be signed out when the family no longer controls the device.
+The first account is not created by an open registration race.
 
-## Progress model
+- When the database contains no parent accounts, the data service creates a cryptographically random one-time code in `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt`.
+- The browser registration form asks the adult to enter this code. It is not fetched by the website.
+- The server stores only the SHA-256 hash in SQLite and validates/consumes the code inside the same transaction that creates the first parent.
+- After successful registration, the local code file is deleted. If the service restarts while the database is still empty and the file is missing, it creates a replacement code.
+- Once an owner exists, all further parent registrations require a valid, unexpired, single-use invitation.
 
-Progress is keyed by `child_id + language + lesson/word`, not by browser storage:
-- `word_progress`: seen count, first-try correct count, errors, streak, mastery.
-- `lesson_progress`: started/completed state, stars, XP, completion timestamp.
-- `language` is constrained to `pl` or `en`.
+The code must be read locally on the Windows PC and entered only into the HTTPS parent registration form. Never paste it into chat, GitHub, Telegram, or a public issue.
 
-Legacy localStorage data must remain available until a parent explicitly chooses to import it into a selected child profile. Never silently assign old browser progress to a child.
+## Parent roles and invitations
 
-## Setup and cost
+- The first parent is the owner.
+- The owner can create child profiles, rename/delete them, and issue invitations.
+- A second adult registers with the one-time invitation token and becomes a guardian.
+- Guardians can access linked progress but cannot rename/delete the child profile or create invitations.
+- Invitation tokens are random, single-use, time-limited, and stored as SHA-256 hashes.
 
-Supabase Free currently includes 500 MB database storage and 50,000 monthly active users. Free projects may pause after a week of low activity, and automatic backups are not included. It is suitable for a small prototype, but it is not an uptime guarantee. Check current plan limits before relying on it for regular family use.
+## Progress synchronization
 
-An adult account owner should create and administer the Supabase project. Do not put credentials in GitHub issues, chat messages, source files, or browser-visible environment variables. The Supabase project URL and public client key are browser-visible by design; RLS policies protect the data. A service-role/secret key must stay server-side and must never be added to a `VITE_` variable.
+The browser stores child progress under a profile-specific prefix. The server accepts only the allowlisted keys in `src/child-profiles.js` and validates the snapshot size.
+
+- A parent signs in, then links the active local child profile to a server child profile or creates the server profile.
+- The first sync merges existing local and server snapshots; it does not blindly overwrite either side.
+- Sync runs after profile-scoped progress changes, after linking, when the app opens, and when connectivity returns.
+- Offline progress remains in localStorage and is retried on reconnect/reopen.
+- The API uses a monotonically increasing revision and operation IDs. A stale write receives HTTP 409; the client fetches the latest revision, merges again, and retries.
+- Monotonic totals use the maximum value, completed-item arrays are unioned, nested statistics are merged recursively, and date fields keep the latest date. For other simultaneous scalar-state conflicts, the active device's value is retained.
+- Each browser/device keeps its own authenticated session in sessionStorage. Each device must sign in and link the appropriate local profile.
+
+The sync layer never uploads parent PINs, Leo access codes, session tokens, or arbitrary localStorage entries. Only `CHILD_DATA_KEYS` are eligible.
+
+## Backups and recovery
+
+The data service creates SQLite backups and verifies them with `PRAGMA integrity_check`. Keep the backup directory with the database when moving or restoring the service. A database restore should be performed only after stopping the data service and preserving a copy of the current data directory.
+
+## Legacy data
+
+Existing browser progress is not deleted during account setup. It is uploaded only after an adult explicitly links a local profile to a server profile. If no server account is configured or the service is offline, the app continues using local progress.
+
+The older Supabase migration in `supabase/migrations/` is historical and is not the active data architecture.

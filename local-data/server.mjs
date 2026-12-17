@@ -1,6 +1,6 @@
 import http from 'node:http';
 import os from 'node:os';
-import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -104,7 +104,8 @@ function schema(db) {
     'CREATE INDEX IF NOT EXISTS guardians_by_parent ON child_guardians(parent_id,child_id);',
     'CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, created_by TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, accepted_by TEXT REFERENCES parents(id) ON DELETE SET NULL, accepted_at INTEGER, created_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS progress(child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, revision INTEGER NOT NULL DEFAULT 0, data_json TEXT NOT NULL DEFAULT \'{}\', updated_at INTEGER NOT NULL);',
-    'CREATE TABLE IF NOT EXISTS sync_operations(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, operation_id TEXT NOT NULL, revision INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(child_id,operation_id));'
+    'CREATE TABLE IF NOT EXISTS sync_operations(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, operation_id TEXT NOT NULL, revision INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(child_id,operation_id));',
+    'CREATE TABLE IF NOT EXISTS owner_bootstrap(id INTEGER PRIMARY KEY CHECK(id=1), token_hash TEXT NOT NULL, created_at INTEGER NOT NULL, consumed_at INTEGER);'
   ].join('\n'));
 }
 
@@ -122,6 +123,27 @@ export async function createDataService(options = {}) {
   await mkdir(backupDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'progress.sqlite'));
   schema(db);
+  const ownerSetupFile = join(dataDir, 'owner-setup-code.txt');
+  const parentCount = () => db.prepare('SELECT COUNT(*) AS n FROM parents').get().n;
+  if (parentCount() === 0) {
+    const stored = db.prepare('SELECT token_hash,consumed_at FROM owner_bootstrap WHERE id=1').get();
+    let setupCode = '';
+    if (stored && !stored.consumed_at) {
+      try {
+        const candidate = (await readFile(ownerSetupFile, 'utf8')).trim();
+        if (candidate && equal(sha256(candidate), stored.token_hash)) setupCode = candidate;
+      } catch {}
+    }
+    if (!setupCode) {
+      setupCode = randomBytes(32).toString('base64url');
+      db.prepare('INSERT INTO owner_bootstrap(id,token_hash,created_at,consumed_at) VALUES(1,?,?,NULL) ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,created_at=excluded.created_at,consumed_at=NULL')
+        .run(sha256(setupCode), now());
+      await writeFile(ownerSetupFile, setupCode + '\n', { encoding: 'utf8', mode: 0o600 });
+    }
+  } else {
+    await unlink(ownerSetupFile).catch(() => {});
+    db.prepare('UPDATE owner_bootstrap SET consumed_at=COALESCE(consumed_at,?) WHERE id=1').run(now());
+  }
 
   const begin = () => db.exec('BEGIN IMMEDIATE');
   const commit = () => db.exec('COMMIT');
@@ -216,16 +238,26 @@ export async function createDataService(options = {}) {
         const username = usernameOf(body.username);
         const password = typeof body.password === 'string' ? body.password : '';
         const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken : '';
+        const ownerSetupToken = typeof body.ownerSetupToken === 'string' ? body.ownerSetupToken : '';
         if (!username) return json(res, 400, { error: 'invalid_username' }, headers);
         if (password.length < 12 || password.length > 128) return json(res, 400, { error: 'password_length_invalid' }, headers);
         const credentials = await makePasswordHash(password);
         const parentId = randomUUID();
         const time = now();
+        let firstOwner = false;
         begin();
         try {
           const count = db.prepare('SELECT COUNT(*) AS n FROM parents').get().n;
           let invite = null;
-          if (count > 0) {
+          if (count === 0) {
+            const bootstrap = db.prepare('SELECT token_hash,consumed_at FROM owner_bootstrap WHERE id=1').get();
+            if (!ownerSetupToken || ownerSetupToken.length > 160 || !bootstrap || bootstrap.consumed_at || !equal(sha256(ownerSetupToken), bootstrap.token_hash)) {
+              rollback();
+              return json(res, 403, { error: 'owner_setup_code_required' }, headers);
+            }
+            firstOwner = true;
+            db.prepare('UPDATE owner_bootstrap SET consumed_at=? WHERE id=1 AND consumed_at IS NULL').run(time);
+          } else {
             if (!inviteToken || inviteToken.length > 160) { rollback(); return json(res, 403, { error: 'registration_requires_invitation' }, headers); }
             invite = db.prepare('SELECT id,child_id FROM invitations WHERE token_hash=? AND accepted_at IS NULL AND expires_at>?')
               .get(sha256(inviteToken), time);
@@ -244,6 +276,7 @@ export async function createDataService(options = {}) {
           if (String(error.message).includes('UNIQUE constraint failed')) return json(res, 409, { error: 'username_already_exists' }, headers);
           throw error;
         }
+        if (firstOwner) await unlink(ownerSetupFile).catch(() => {});
         const token = session(parentId);
         return json(res, 201, { token, user: { id: parentId, username }, expiresAt: time + SESSION_TTL }, headers);
       }

@@ -62,7 +62,7 @@ test('data proxy authenticates the Worker and never forwards browser-supplied pr
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { ok: true });
   assert.equal(upstreamRequest.method, 'POST');
-  assert.equal(upstreamRequest.url, '/auth/login');
+  assert.equal(upstreamRequest.url, '/api/auth/login');
   assert.equal(upstreamRequest.authorization, 'Bearer parent-session-token');
   assert.equal(upstreamRequest.proxySecret, 'server-only-secret');
   assert.equal(upstreamRequest.workerSecret, undefined);

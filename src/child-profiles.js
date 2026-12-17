@@ -80,16 +80,29 @@ export function profileStorageKey(profileId, key) {
     : key;
 }
 
+function notifyProgressChange(profileId, key) {
+  if (!CHILD_DATA_KEY_SET.has(key)) return;
+  if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
+    globalThis.dispatchEvent(new CustomEvent('psk:progress-changed', { detail: { profileId, key } }));
+  }
+}
+
 export function createProfileStorage(storage, getProfileId) {
   return {
     getItem(key) {
       return storage.getItem(profileStorageKey(getProfileId(), key));
     },
     setItem(key, value) {
-      return storage.setItem(profileStorageKey(getProfileId(), key), value);
+      const profileId = getProfileId();
+      const result = storage.setItem(profileStorageKey(profileId, key), value);
+      notifyProgressChange(profileId, key);
+      return result;
     },
     removeItem(key) {
-      return storage.removeItem(profileStorageKey(getProfileId(), key));
+      const profileId = getProfileId();
+      const result = storage.removeItem(profileStorageKey(profileId, key));
+      notifyProgressChange(profileId, key);
+      return result;
     }
   };
 }

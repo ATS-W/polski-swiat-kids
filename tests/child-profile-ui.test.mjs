@@ -45,3 +45,15 @@ test('Leo receives the active first name and greets the child by name', () => {
   assert.match(main, /childName:activeChildProfile\(\)\?\.name\|\|''/);
   assert.ok(main.includes("childName?(ru?'Привет, ':'Cześć, ')+escHtml(childName)"));
 });
+
+test('child-facing Leo companion has no free-text field and keeps voice plus guided prompts', () => {
+  const panel = main.split('function leoCoachPanel(){')[1]?.split('\nfunction leoShowGuide')[0] || '';
+  assert.ok(panel);
+  assert.doesNotMatch(panel, /type="text"/);
+  assert.match(panel, /id="leo-coach-input" type="hidden"/);
+  assert.match(panel, /data-leo-mic/);
+  assert.match(panel, /data-leo-prompt="help"/);
+  assert.match(panel, /data-leo-prompt="next"/);
+  assert.match(main, /leoVoiceDraftPending=true/);
+  assert.match(main, /document\.querySelector\('\[data-leo-send\]'\)\?\.click\(\)/);
+});

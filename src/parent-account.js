@@ -1,6 +1,12 @@
 import { createDataSyncClient, DataSyncError } from './data-sync.js';
 
 export const REMOTE_CHILD_MAP_KEY = 'psk-parent-remote-child-map-v1';
+
+function notifyProgressSync() {
+  if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.Event === 'function') {
+    globalThis.dispatchEvent(new Event('psk:progress-sync'));
+  }
+}
 const REMOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LOCAL_ID = /^[a-zA-Z0-9-]{8,80}$/;
 
@@ -41,7 +47,7 @@ function copy(key, lang) {
   const ru = {
     title: '☁️ Родительский аккаунт и синхронизация',
     intro: 'Аккаунт позволит связать профили между устройствами. Сначала войдите или создайте аккаунт.',
-    username: 'Имя аккаунта', password: 'Пароль (не менее 12 символов)',
+    username: 'Имя аккаунта', password: 'Пароль (не менее 12 символов)', setupToken: 'Одноразовый код владельца или приглашение',
     login: 'Войти', register: 'Создать аккаунт', logout: 'Выйти',
     logged: 'Вы вошли как', children: 'Профили в аккаунте',
     current: 'Текущий профиль', link: 'Привязать выбранный профиль',
@@ -50,13 +56,13 @@ function copy(key, lang) {
     noProfile: 'Сначала создайте локальный профиль ребёнка.',
     noRemote: 'В аккаунте пока нет детских профилей.',
     pending: 'Проверяем аккаунт…',
-    note: 'Важно: на этом этапе подключается аккаунт и привязка профиля. Учебный прогресс пока не переносится и не синхронизируется. Локальные данные остаются на этом устройстве.',
+    note: 'После привязки профиля учебный прогресс объединяется с сервером автоматически. При отсутствии сети данные останутся на устройстве и синхронизируются при восстановлении соединения.',
     select: 'Выберите существующий профиль', remoteAlreadyLinked: 'Этот серверный профиль уже связан с другим локальным профилем.', error: 'Не удалось выполнить запрос.'
   };
   const pl = {
     title: '☁️ Konto rodzica i synchronizacja',
     intro: 'Konto pozwoli połączyć profile między urządzeniami. Najpierw zaloguj się lub utwórz konto.',
-    username: 'Nazwa konta', password: 'Hasło (co najmniej 12 znaków)',
+    username: 'Nazwa konta', password: 'Hasło (co najmniej 12 znaków)', setupToken: 'Jednorazowy kod właściciela lub zaproszenie',
     login: 'Zaloguj się', register: 'Utwórz konto', logout: 'Wyloguj',
     logged: 'Zalogowano jako', children: 'Profile na koncie',
     current: 'Aktywny profil', link: 'Połącz wybrany profil',
@@ -65,7 +71,7 @@ function copy(key, lang) {
     noProfile: 'Najpierw utwórz lokalny profil dziecka.',
     noRemote: 'Konto nie ma jeszcze profili dzieci.',
     pending: 'Sprawdzanie konta…',
-    note: 'Ważne: ten etap obejmuje konto i łączenie profili. Postępy nie są jeszcze przenoszone ani synchronizowane. Dane lokalne pozostają na tym urządzeniu.',
+    note: 'Po połączeniu profilu postępy są automatycznie łączone z serwerem. Bez internetu dane pozostają na urządzeniu i zsynchronizują się po odzyskaniu połączenia.',
     select: 'Wybierz istniejący profil', remoteAlreadyLinked: 'Ten profil serwerowy jest już połączony z innym profilem lokalnym.', error: 'Nie udało się wykonać żądania.'
   };
   return (lang === 'pl' ? pl : ru)[key];
@@ -86,6 +92,7 @@ function panelMarkup(state, options) {
     auth = '<form class="parent-account-form" data-parent-account-form>' +
       '<label>' + t('username') + '<input name="username" minlength="3" maxlength="32" autocomplete="username" required></label>' +
       '<label>' + t('password') + '<input name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required></label>' +
+      '<label>' + t('setupToken') + '<input name="setupToken" type="password" maxlength="160" autocomplete="off"></label>' +
       '<div class="parent-account-actions"><button class="primary" type="submit" data-account-mode="login" ' +
       (state.busy ? 'disabled' : '') + '>' + t('login') + '</button><button class="secondary" type="submit" data-account-mode="register" ' +
       (state.busy ? 'disabled' : '') + '>' + t('register') + '</button></div></form>';
@@ -180,16 +187,18 @@ export function mountParentAccountPanel(app, options) {
           const username = String(form.elements.username.value || '').trim();
           const password = String(form.elements.password.value || '');
           if (event.submitter?.dataset.accountMode === 'register') {
-            await current.client.register({ username, password });
+            const setupToken = String(form.elements.setupToken?.value || '').trim();
+            await current.client.register({ username, password, setupToken });
           } else {
             await current.client.login({ username, password });
           }
+          notifyProgressSync();
         } else {
           const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
           const remoteId = String(form.elements.remoteChildId.value || '');
           if (!profile) throw new Error(copy('noProfile', getOptions().language));
           if (!current.children.some(item => item.id === remoteId)) throw new Error('Choose a valid server profile.');
-          try { saveRemoteChildMapping(profile.id, remoteId); }
+          try { saveRemoteChildMapping(profile.id, remoteId); notifyProgressSync(); }
           catch (error) {
             if (error?.message === 'REMOTE_CHILD_ALREADY_LINKED') throw new Error(copy('remoteAlreadyLinked', getOptions().language));
             throw error;
@@ -216,6 +225,7 @@ export function mountParentAccountPanel(app, options) {
         try {
           const child = await current.client.createChild(profile.name);
           saveRemoteChildMapping(profile.id, child.id);
+          notifyProgressSync();
           current.children = await current.client.listChildren();
         } catch (error) {
           current.error = error?.message || copy('error', getOptions().language);
