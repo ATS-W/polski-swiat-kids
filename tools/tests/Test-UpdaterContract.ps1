@@ -252,4 +252,74 @@ Assert-Contract ($bootstrapSource.Contains('update.lock') -and $bootstrapSource.
 Assert-Contract ($bootstrapSource.Contains('servicesStartedOrStopped = $false') -and $bootstrapSource.Contains('scheduledTasksChanged = $false') -and $bootstrapSource.Contains('databaseTouched = $false')) 'Bootstrap explicitly leaves services, scheduled tasks, and database untouched.'
 Assert-Contract ($bootstrapSource.Contains('servicesStartedOrStopped') -and $bootstrapSource.Contains('No project files have been replaced')) 'Bootstrap verifies downloads before replacing project files.'
 
+
+
+# Cloudflare origin sync: validate the new version-aware update contract.
+$originSyncPath = Join-Path $root 'tools/Update-CloudflareWorkerOrigin.ps1'
+$originSource = [IO.File]::ReadAllText($originSyncPath)
+$originTokens = $null
+$originParseErrors = $null
+$originAst = [System.Management.Automation.Language.Parser]::ParseFile($originSyncPath, [ref]$originTokens, [ref]$originParseErrors)
+Assert-Contract ($originParseErrors.Count -eq 0) 'Cloudflare origin synchronizer passes the PowerShell parser.'
+
+function Get-OriginFunctionSource([string]$Name) {
+    $node = $originAst.Find({ param($item) $item -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $Name }, $true)
+    if (-not $node) { throw "Required Cloudflare sync function is missing: $Name" }
+    return $node.Extent.Text
+}
+
+Invoke-Expression (Get-OriginFunctionSource 'Assert-CloudflareDeploymentBaseline')
+Invoke-Expression (Get-OriginFunctionSource 'Get-OtherBindingsFingerprint')
+$validDeployment = [pscustomobject]@{
+    versions = @([pscustomobject]@{ version_id = 'deployed-version'; percentage = 100 })
+}
+Assert-Contract (Assert-CloudflareDeploymentBaseline -LatestVersionId 'deployed-version' -Deployment $validDeployment) 'Cloudflare sync accepts the exact single-version 100% deployment baseline.'
+
+$invalidDeployments = @(
+    [pscustomobject]@{ name = 'missing deployment'; latestId = 'deployed-version'; value = $null },
+    [pscustomobject]@{ name = 'gradual deployment'; latestId = 'deployed-version'; value = [pscustomobject]@{ versions = @(
+        [pscustomobject]@{ version_id = 'deployed-version'; percentage = 80 },
+        [pscustomobject]@{ version_id = 'other-version'; percentage = 20 }
+    ) } },
+    [pscustomobject]@{ name = 'partial traffic'; latestId = 'deployed-version'; value = [pscustomobject]@{ versions = @(
+        [pscustomobject]@{ version_id = 'deployed-version'; percentage = 99 }
+    ) } },
+    [pscustomobject]@{ name = 'newer upload not deployed'; latestId = 'latest-version'; value = [pscustomobject]@{ versions = @(
+        [pscustomobject]@{ version_id = 'deployed-version'; percentage = 100 }
+    ) } }
+)
+foreach ($case in $invalidDeployments) {
+    $threw = $false
+    try {
+        Assert-CloudflareDeploymentBaseline -LatestVersionId $case.latestId -Deployment $case.value | Out-Null
+    } catch { $threw = $true }
+    Assert-Contract $threw ("Cloudflare sync refuses an unsafe baseline: " + $case.name)
+}
+
+$beforeBindings = @(
+    [pscustomobject]@{ name = 'LOCAL_AI_ORIGIN'; type = 'plain_text'; text = 'https://old.trycloudflare.com' },
+    [pscustomobject]@{ name = 'LOCAL_AI_SECRET'; type = 'secret_text' },
+    [pscustomobject]@{ name = 'FEATURE_FLAG'; type = 'plain_text'; text = 'enabled' }
+)
+$afterBindings = @(
+    [pscustomobject]@{ name = 'LOCAL_AI_ORIGIN'; type = 'plain_text'; text = 'https://new.trycloudflare.com' },
+    [pscustomobject]@{ name = 'LOCAL_AI_SECRET'; type = 'secret_text' },
+    [pscustomobject]@{ name = 'FEATURE_FLAG'; type = 'plain_text'; text = 'enabled' }
+)
+Assert-Contract ((Get-OtherBindingsFingerprint $beforeBindings) -eq (Get-OtherBindingsFingerprint $afterBindings)) 'Cloudflare binding verification ignores only LOCAL_AI_ORIGIN and retains the secret binding descriptor.'
+$changedBindings = @(
+    [pscustomobject]@{ name = 'LOCAL_AI_ORIGIN'; type = 'plain_text'; text = 'https://new.trycloudflare.com' },
+    [pscustomobject]@{ name = 'LOCAL_AI_SECRET'; type = 'plain_text'; text = 'unexpected' },
+    [pscustomobject]@{ name = 'FEATURE_FLAG'; type = 'plain_text'; text = 'enabled' }
+)
+Assert-Contract ((Get-OtherBindingsFingerprint $beforeBindings) -ne (Get-OtherBindingsFingerprint $changedBindings)) 'Cloudflare binding verification detects an unexpected change to a non-origin binding.'
+
+$baselineGuardPosition = $originSource.IndexOf('Assert-CloudflareDeploymentBaseline')
+$patchPosition = $originSource.IndexOf("'/versions/latest?deploy=true'")
+Assert-Contract ($baselineGuardPosition -gt 0 -and $patchPosition -gt $baselineGuardPosition) 'Cloudflare deployment baseline is validated before the version PATCH.'
+Assert-Contract ($originSource.Contains('env = [ordered]@{') -and $originSource.Contains('LOCAL_AI_ORIGIN = [ordered]@{')) 'Cloudflare version patch changes only the LOCAL_AI_ORIGIN environment entry.'
+Assert-Contract ($originSource.Contains('proxyAuthConfigured') -and $originSource.Contains('dataProxyAuthConfigured')) 'Cloudflare sync requires both Leo proxy authentication health checks.'
+Assert-Contract ($originSource.Contains('deploy=true') -and $originSource.Contains('active 100% deployment could not be verified')) 'Cloudflare sync verifies the resulting deployment after creating the new version.'
+Assert-Contract (-not $originSource.Contains('/settings')) 'Cloudflare sync does not use the legacy Script Settings endpoint.'
+
 Write-Host 'Updater mocked recovery scenario suite completed.'
