@@ -28,9 +28,11 @@ function defaultSessionStorage() {
 
 function normalizeBaseUrl(value) {
   const url = new URL(value);
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password ||
-      url.search || url.hash || url.pathname !== '/') {
-    throw new TypeError('apiBase must be an HTTP(S) origin without credentials, path, query, or fragment.');
+  const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if ((!['https:', 'http:'].includes(url.protocol)) ||
+      (url.protocol !== 'https:' && !isLoopback) ||
+      url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+    throw new TypeError('apiBase must use HTTPS (HTTP is allowed only for loopback development) and contain no credentials, path, query, or fragment.');
   }
   return url.origin;
 }
