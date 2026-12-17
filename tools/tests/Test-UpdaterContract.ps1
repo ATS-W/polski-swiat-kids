@@ -276,22 +276,22 @@ $validDeployment = [pscustomobject]@{
 Assert-Contract (Assert-CloudflareDeploymentBaseline -LatestVersionId 'deployed-version' -Deployment $validDeployment) 'Cloudflare sync accepts the exact single-version 100% deployment baseline.'
 
 $invalidDeployments = @(
-    [pscustomobject]@{ name = 'missing deployment'; value = $null },
-    [pscustomobject]@{ name = 'gradual deployment'; value = [pscustomobject]@{ versions = @(
+    [pscustomobject]@{ name = 'missing deployment'; latestId = 'deployed-version'; value = $null },
+    [pscustomobject]@{ name = 'gradual deployment'; latestId = 'deployed-version'; value = [pscustomobject]@{ versions = @(
         [pscustomobject]@{ version_id = 'deployed-version'; percentage = 80 },
         [pscustomobject]@{ version_id = 'other-version'; percentage = 20 }
     ) } },
-    [pscustomobject]@{ name = 'partial traffic'; value = [pscustomobject]@{ versions = @(
+    [pscustomobject]@{ name = 'partial traffic'; latestId = 'deployed-version'; value = [pscustomobject]@{ versions = @(
         [pscustomobject]@{ version_id = 'deployed-version'; percentage = 99 }
     ) } },
-    [pscustomobject]@{ name = 'newer upload not deployed'; value = [pscustomobject]@{ versions = @(
+    [pscustomobject]@{ name = 'newer upload not deployed'; latestId = 'latest-version'; value = [pscustomobject]@{ versions = @(
         [pscustomobject]@{ version_id = 'deployed-version'; percentage = 100 }
     ) } }
 )
 foreach ($case in $invalidDeployments) {
     $threw = $false
     try {
-        Assert-CloudflareDeploymentBaseline -LatestVersionId 'latest-version' -Deployment $case.value | Out-Null
+        Assert-CloudflareDeploymentBaseline -LatestVersionId $case.latestId -Deployment $case.value | Out-Null
     } catch { $threw = $true }
     Assert-Contract $threw ("Cloudflare sync refuses an unsafe baseline: " + $case.name)
 }
