@@ -34,29 +34,33 @@ function Get-Config {
     return $config
 }
 
-function Invoke-CloudflareRequest([string]$Method, [string]$Uri, [string]$Token, $MultipartSettings = $null) {
+function Invoke-CloudflareRequest([string]$Method, [string]$Uri, [string]$Token, $JsonBody = $null) {
     $client = [System.Net.Http.HttpClient]::new()
     $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($Method), $Uri)
     $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $Token)
     $content = $null
     try {
-        if ($null -ne $MultipartSettings) {
-            $content = [System.Net.Http.MultipartFormDataContent]::new()
-            $part = [System.Net.Http.StringContent]::new(($MultipartSettings | ConvertTo-Json -Depth 40 -Compress), [Text.Encoding]::UTF8, 'application/json')
-            $content.Add($part, 'settings')
+        if ($null -ne $JsonBody) {
+            $json = ConvertTo-Json -InputObject $JsonBody -Depth 40 -Compress
+            $content = [System.Net.Http.StringContent]::new($json, [Text.Encoding]::UTF8, 'application/json')
             $request.Content = $content
         }
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $raw = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         if (-not $response.IsSuccessStatusCode) { throw "Cloudflare API returned HTTP $([int]$response.StatusCode)." }
         $payload = $raw | ConvertFrom-Json
-        if ($payload.success -ne $true) { throw 'Cloudflare API rejected the settings update.' }
+        if ($payload.success -ne $true) { throw 'Cloudflare API rejected the request.' }
         return $payload.result
     } finally {
         if ($content) { $content.Dispose() }
         $request.Dispose()
         $client.Dispose()
     }
+}
+
+function Get-OtherBindingsFingerprint($Bindings) {
+    $items = @($Bindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name)
+    return ConvertTo-Json -InputObject $items -Depth 40 -Compress
 }
 
 if ($Configure) {
@@ -111,45 +115,76 @@ try {
 
     $config = Get-Config
     $scriptName = [Uri]::EscapeDataString($config.WorkerName)
-    $settingsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/settings"
-    $current = Invoke-CloudflareRequest -Method 'GET' -Uri $settingsUri -Token $config.Token
-    $bindings = @($current.bindings)
-    $secretBindings = @($bindings | Where-Object { $_.type -in @('secret_text', 'inherit') })
-    if ($secretBindings.Count -gt 0) {
-        $names = ($secretBindings | ForEach-Object { [string]$_.name } | Where-Object { $_ } | Sort-Object -Unique) -join ', '
-        throw "Worker has secret or inherited bindings ($names). Refusing to PATCH settings because this legacy endpoint inherits from the latest uploaded version, which may not be deployed. No Cloudflare settings were changed."
+    $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
+    $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
+    $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
+    if ([string]::IsNullOrWhiteSpace([string]$latest.id)) {
+        throw 'Cloudflare did not return the latest Worker version ID.'
     }
 
-    $originBindingFound = $false
-    $nextBindings = foreach ($binding in $bindings) {
-        if ($binding.name -eq 'LOCAL_AI_ORIGIN') {
-            $originBindingFound = $true
-            [ordered]@{ type = 'plain_text'; name = 'LOCAL_AI_ORIGIN'; text = $origin }
-        } else {
-            $binding
-        }
-    }
-    if (-not $originBindingFound) {
-        $nextBindings = @($nextBindings) + @([ordered]@{ type = 'plain_text'; name = 'LOCAL_AI_ORIGIN'; text = $origin })
-    } else {
-        $nextBindings = @($nextBindings)
+    $deploymentList = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
+    $activeDeployment = @($deploymentList.deployments | Select-Object -First 1)[0]
+    $activeVersions = @($activeDeployment.versions)
+    if (-not $activeDeployment -or $activeVersions.Count -ne 1 -or
+        [double]$activeVersions[0].percentage -ne 100 -or
+        [string]$activeVersions[0].version_id -ne [string]$latest.id) {
+        throw 'The latest uploaded Worker version is not the sole version serving 100% of traffic. Refusing to create or deploy a version from an uncertain baseline.'
     }
 
-    $existingOrigin = ($bindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' } | Select-Object -First 1).text
+    $bindings = @($latest.bindings)
+    $originBindings = @($bindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
+    if ($originBindings.Count -gt 1) {
+        throw 'The latest Worker version contains duplicate LOCAL_AI_ORIGIN bindings. No Cloudflare settings were changed.'
+    }
+    if ($originBindings.Count -eq 1 -and $originBindings[0].type -ne 'plain_text') {
+        throw 'LOCAL_AI_ORIGIN is not a plain_text binding. No Cloudflare settings were changed.'
+    }
+    $existingOrigin = if ($originBindings.Count -eq 1) { [string]$originBindings[0].text } else { '' }
     if ($existingOrigin -eq $origin) {
         Write-Log 'Tunnel health passed; Cloudflare LOCAL_AI_ORIGIN is already current.'
         Write-Host 'No Cloudflare change needed; LOCAL_AI_ORIGIN already matches the healthy Leo tunnel.' -ForegroundColor Green
         exit 0
     }
 
-    $settings = [ordered]@{ bindings = @($nextBindings) }
-    $updated = Invoke-CloudflareRequest -Method 'PATCH' -Uri ($settingsUri + '?bindings_inherit=strict') -Token $config.Token -MultipartSettings $settings
+    $expectedOther = Get-OtherBindingsFingerprint -Bindings $bindings
+    $patchBody = [ordered]@{
+        env = [ordered]@{
+            LOCAL_AI_ORIGIN = [ordered]@{
+                type = 'plain_text'
+                text = $origin
+            }
+        }
+    }
+    $updated = Invoke-CloudflareRequest -Method 'PATCH' -Uri ($workerVersionRoot + '/versions/latest?deploy=true') -Token $config.Token -JsonBody $patchBody
+    if ([string]::IsNullOrWhiteSpace([string]$updated.id) -or [string]$updated.id -eq [string]$latest.id) {
+        throw 'Cloudflare did not return a new Worker version after the origin update.'
+    }
+
     $verifiedBindings = @($updated.bindings)
-    $verified = $verifiedBindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' } | Select-Object -First 1
-    if (-not $verified -or $verified.text -ne $origin) { throw 'Cloudflare accepted the request but LOCAL_AI_ORIGIN could not be verified in the returned settings.' }
-    $expectedOther = @($bindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name | ConvertTo-Json -Depth 40 -Compress)
-    $actualOther = @($verifiedBindings | Where-Object { $_.name -ne 'LOCAL_AI_ORIGIN' } | Sort-Object name | ConvertTo-Json -Depth 40 -Compress)
-    if ($expectedOther -ne $actualOther) { throw 'Cloudflare returned unexpected changes to other Worker bindings; manual inspection is required.' }
+    $verified = @($verifiedBindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
+    if ($verified.Count -ne 1 -or $verified[0].type -ne 'plain_text' -or $verified[0].text -ne $origin) {
+        throw 'Cloudflare accepted the request but LOCAL_AI_ORIGIN could not be verified in the returned version.'
+    }
+    $actualOther = Get-OtherBindingsFingerprint -Bindings $verifiedBindings
+    if ($expectedOther -ne $actualOther) {
+        throw 'Cloudflare returned unexpected changes to other Worker bindings; manual inspection is required.'
+    }
+
+    $deploymentVerified = $false
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        $afterDeployments = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
+        $afterActive = @($afterDeployments.deployments | Select-Object -First 1)[0]
+        $afterVersions = @($afterActive.versions)
+        if ($afterVersions.Count -eq 1 -and [double]$afterVersions[0].percentage -eq 100 -and
+            [string]$afterVersions[0].version_id -eq [string]$updated.id) {
+            $deploymentVerified = $true
+            break
+        }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $deploymentVerified) {
+        throw 'The new Worker version was created, but the active 100% deployment could not be verified. Check Cloudflare deployment history manually.'
+    }
 
     Write-Log 'Updated Cloudflare LOCAL_AI_ORIGIN after a successful Leo health check.'
     Write-Host 'Cloudflare LOCAL_AI_ORIGIN updated and verified.' -ForegroundColor Green
