@@ -64,7 +64,7 @@ function copy(key, lang) {
   return (lang === 'pl' ? pl : ru)[key];
 }
 
-function panelMarkup(state, getOptions()) {
+function panelMarkup(state, options) {
   const t = key => copy(key, options.language);
   const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
   const mappings = readRemoteChildMappings();
@@ -134,8 +134,8 @@ export function mountParentAccountPanel(app, options) {
 
   const render = () => {
     const existing = app.querySelector('[data-parent-account-root]');
-    if (existing) existing.outerHTML = panelMarkup(state, options);
-    else app.querySelector('main')?.insertAdjacentHTML('afterbegin', panelMarkup(state, options));
+    if (existing) existing.outerHTML = panelMarkup(state, getOptions());
+    else app.querySelector('main')?.insertAdjacentHTML('afterbegin', panelMarkup(state, getOptions()));
   };
 
   const refresh = async () => {
@@ -178,7 +178,7 @@ export function mountParentAccountPanel(app, options) {
             await current.client.login({ username, password });
           }
         } else {
-          const profile = options.profiles.find(item => item.id === options.activeProfileId);
+          const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
           const remoteId = String(form.elements.remoteChildId.value || '');
           if (!profile) throw new Error(copy('noProfile', getOptions().language));
           if (!current.children.some(item => item.id === remoteId)) throw new Error('Choose a valid server profile.');
@@ -199,7 +199,7 @@ export function mountParentAccountPanel(app, options) {
         current.busy = true; await current.client.logout().catch(() => {});
         current.user = null; current.children = []; current.busy = false; current.error = ''; render();
       } else if (create) {
-        const profile = options.profiles.find(item => item.id === options.activeProfileId);
+        const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
         if (!profile) return;
         current.busy = true; current.error = ''; render();
         try {
