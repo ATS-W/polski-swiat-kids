@@ -65,7 +65,9 @@ export function createDataProxy(options = {}) {
 
     const url = new URL(req.url || '/', 'http://localhost');
     if (!url.pathname.startsWith('/api/data/')) return reply(res, 404, { error: 'not_found' });
-    const targetPath = url.pathname.slice('/api/data'.length);
+    // The local data server mounts its routes under /api; the public gateway
+    // prefix is /api/data, so restore the server-side /api prefix here.
+    const targetPath = '/api' + url.pathname.slice('/api/data'.length);
     if (!ROUTES.some(([method, pattern]) => method === req.method && pattern.test(targetPath))) {
       return reply(res, 404, { error: 'not_found' });
     }
