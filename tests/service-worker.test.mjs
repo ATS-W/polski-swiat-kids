@@ -90,7 +90,6 @@ test('successful network responses are cached before being returned',async()=>{
 
 test('offline requests use the cached response',async()=>{
   const worker=createWorker({fetchImpl:async()=>{throw new Error('offline');}});
-  const cache=await worker.stores;
   const current=worker.stores.get('polski-swiat-kids-v3')||new Map();
   current.set(ORIGIN+'/polski-swiat-kids/assets/app.js',new Response('cached asset'));
   worker.stores.set('polski-swiat-kids-v3',current);
