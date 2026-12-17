@@ -41,7 +41,7 @@ try {
             $lock = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
         } catch {
             Write-Log 'A repository update is in progress; data API lifecycle check deferred.'
-            exit 0
+            return
         }
     }
 
@@ -72,7 +72,7 @@ try {
         } catch { }
 
         if ($savedStamp -eq $sourceStamp -and $healthy) {
-            exit 0
+            return
         }
 
         Stop-DataServer
@@ -99,7 +99,7 @@ try {
     Write-Log 'SQLite data API is running and passed its loopback health check.'
 } catch {
     Write-Log "ERROR: $($_.Exception.Message)"
-    exit 1
+    throw $_
 } finally {
     if ($lock) { $lock.Dispose() }
 }
