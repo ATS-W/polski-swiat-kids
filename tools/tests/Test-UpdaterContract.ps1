@@ -212,6 +212,14 @@ $r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -Dependencies
 Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:ApiStartCalls -eq 0 -and $script:WebsiteStartCalls -eq 0) 'Git restore failure prevents services from starting against an unverified source revision.'
 
 Assert-Contract ($source.Contains('Send-TelegramLogReport -LogPath $LogFile')) 'Updater sends the diagnostic log to Telegram after an update failure.'
+$fetchPosition = $source.IndexOf("Invoke-Git @('fetch', '--prune', 'origin')")
+$statusPosition = $source.IndexOf("git status --porcelain --untracked-files=all")
+Assert-Contract ($fetchPosition -ge 0 -and $statusPosition -gt $fetchPosition) 'Updater fetches trusted origin/main before evaluating the working tree.'
+Assert-Contract ($source.Contains('$onlyUpdaterRefresh') -and $source.Contains('$updaterRefreshResidue')) 'Updater recognizes only the exact self-refreshed updater file as recoverable residue.'
+$restorePosition = $source.IndexOf("Invoke-Git @('restore', '--source=HEAD', '--worktree', '--', 'tools/Update-PolskiSwiat.ps1')")
+$mergePosition = $source.IndexOf("Invoke-Git @('merge', '--ff-only', \"origin/$Branch\")")
+Assert-Contract ($restorePosition -gt 0 -and $mergePosition -gt $restorePosition) 'Trusted updater residue is restored before the fast-forward merge.'
+Assert-Contract ($source.Contains('Telegram-Notifications.remote.ps1') -and $source.Contains('Loaded Telegram notification helper from fetched origin/main.')) 'Updater loads the latest trusted Telegram helper before changing source or services.'
 $telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
 $telegramHelper = [IO.File]::ReadAllText($telegramHelperPath)
 Assert-Contract ($telegramHelper.IndexOf('function Send-TelegramLogReport', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report helper is present.'
