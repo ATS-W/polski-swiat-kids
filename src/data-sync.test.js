@@ -125,7 +125,11 @@ test('logout clears the local session even if the server is unavailable', async 
   assert.equal(client.isAuthenticated, false);
 });
 
-test('API base must be an origin and cannot contain credentials or a path', () => {
+test('API base must be a secure origin; plain HTTP is limited to loopback development', () => {
   assert.throws(() => createDataSyncClient({ apiBase: 'https://user:pass@gateway.example' }), TypeError);
   assert.throws(() => createDataSyncClient({ apiBase: 'https://gateway.example/api' }), TypeError);
+  assert.throws(() => createDataSyncClient({ apiBase: 'http://gateway.example' }), TypeError);
+  assert.doesNotThrow(() => createDataSyncClient({ apiBase: 'http://127.0.0.1:8788' }));
+  assert.doesNotThrow(() => createDataSyncClient({ apiBase: 'http://localhost:8788' }));
+  assert.doesNotThrow(() => createDataSyncClient({ apiBase: 'https://gateway.example' }));
 });
