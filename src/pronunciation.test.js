@@ -42,7 +42,7 @@ test('speechVoiceDiagnostics reports matching voices and selected voice only', (
   assert.equal(report.selected, 'Polski Neural');
   assert.equal(report.exactLocaleAvailable, true);
   assert.deepEqual(report.available, [
-    { name: 'Polski Neural', lang: 'pl-PL', localService: false }
+    { name: 'Polski Neural', lang: 'pl-pl', localService: false }
   ]);
 });
 
