@@ -151,7 +151,21 @@ function Stop-PublicPreview {
         }).Count -gt 0
         if ($stillRunning) {
             Write-Log "Stopping Vite Preview process-tree member $($process.Name) ($($process.ProcessId), depth $($process.Depth))."
-            Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+            try {
+                Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+            } catch {
+                # The process can exit naturally between the CIM existence check
+                # and Stop-Process. Treat that race as a successful stop, but
+                # preserve genuine access/termination failures while the PID
+                # remains present. The final full-tree check below remains
+                # authoritative before npm ci is allowed to run.
+                $stopError = $_.Exception.Message
+                $stillPresent = @(Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$process.ProcessId)" -ErrorAction Stop)
+                if ($stillPresent.Count -gt 0) {
+                    throw "Could not stop Vite Preview process-tree member $($process.Name) ($($process.ProcessId)): $stopError"
+                }
+                Write-Log "Vite Preview process-tree member $($process.Name) ($($process.ProcessId)) exited during stop; treating it as stopped."
+            }
         }
     }
 
