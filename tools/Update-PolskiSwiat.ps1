@@ -86,7 +86,12 @@ function Get-PublicPreviewProcesses {
     return $processes
 }
 function Get-PublicPreviewProcessTree {
-    $roots = @(Get-PublicPreviewProcesses)
+    param([object[]]$RootProcesses)
+    $roots = if ($PSBoundParameters.ContainsKey('RootProcesses')) {
+        @($RootProcesses)
+    } else {
+        @(Get-PublicPreviewProcesses)
+    }
     if ($roots.Count -eq 0) { return @() }
 
     $allProcesses = @(Get-CimInstance Win32_Process)
@@ -128,9 +133,15 @@ function Get-PublicPreviewProcessTree {
 }
 
 function Stop-PublicPreview {
-    # Capture the complete process tree before stopping the listener. Once the
-    # Vite parent exits, its descendants may no longer be discoverable by port.
-    $processTree = @(Get-PublicPreviewProcessTree)
+    param([object[]]$RootProcesses)
+    # Capture the complete process tree before stopping the listener. Reuse
+    # roots already found during preflight so a second discovery query cannot
+    # silently turn a positive detection into an empty tree.
+    $processTree = if ($PSBoundParameters.ContainsKey('RootProcesses')) {
+        @(Get-PublicPreviewProcessTree -RootProcesses $RootProcesses)
+    } else {
+        @(Get-PublicPreviewProcessTree)
+    }
     if ($processTree.Count -eq 0) { return }
 
     $trackedIds = @($processTree | ForEach-Object { [int]$_.ProcessId } | Select-Object -Unique)
@@ -569,7 +580,15 @@ try {
         }
         if ($previewWasRunning) {
             Write-Log 'Stopping public Vite preview before dependency installation.'
-            Stop-PublicPreview
+            Stop-PublicPreview -RootProcesses $previewProcesses
+        }
+
+        # Final fail-closed preflight: npm must never run while a project
+        # Vite Preview process remains, even if a stop routine returned early.
+        $remainingPreview = @(Get-PublicPreviewProcesses)
+        if ($remainingPreview.Count -gt 0) {
+            $remainingIds = (@($remainingPreview | ForEach-Object { $_.ProcessId })) -join ', '
+            throw "Vite Preview processes remain before npm ci; refusing dependency installation. PIDs: $remainingIds"
         }
 
         $mergeAttempted = $true
