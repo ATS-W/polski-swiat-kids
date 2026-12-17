@@ -77,6 +77,22 @@ test('current Cloudflare Quick Tunnel app origins are accepted for sync prefligh
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), tunnelOrigin);
 });
 
+test('local Vite preview on the IPv4 loopback address is accepted for parent account CORS', async () => {
+  for (const localOrigin of ['http://127.0.0.1:4173', 'http://127.0.0.1:5173']) {
+    const request = new Request('https://worker.example/api/data/auth/register', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: localOrigin,
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type'
+      }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 204, localOrigin);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), localOrigin);
+  }
+});
+
 test('data API gateway rejects unapproved browser origins', async () => {
   const request = new Request('https://worker.example/api/data/auth/me', {
     headers: { Origin: 'https://untrusted.example' }
