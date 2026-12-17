@@ -394,6 +394,9 @@ try {
     if (-not (Test-Path (Join-Path $ProjectRoot 'package-lock.json'))) { throw 'package-lock.json is missing; refusing an automatic dependency update.' }
     if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { throw 'Git is not installed or not available in PATH.' }
     if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'npm is not installed or not available in PATH.' }
+    $nodeVersionText = (& node.exe --version).Trim()
+    try { $nodeVersion = [version]($nodeVersionText.TrimStart('v')) } catch { throw 'Could not determine the installed Node.js version.' }
+    if ($nodeVersion -lt [version]'22.13.0') { throw "Node.js 22.13 or newer is required for the SQLite data service. Installed version: $nodeVersionText" }
 
     $remote = (& git remote get-url origin).Trim()
     if ($LASTEXITCODE -ne 0 -or $remote -notmatch '^(https://github\.com/ATS-W/polski-swiat-kids(\.git)?|git@github\.com:ATS-W/polski-swiat-kids(\.git)?)$') {

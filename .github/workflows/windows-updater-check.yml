@@ -39,8 +39,10 @@ jobs:
               [ref]$errors
             ) | Out-Null
             if ($errors.Count -gt 0) {
-              Write-Error ("PowerShell parse errors in {0}" -f $file)
-              $errors | Format-List
+              Write-Host ("PowerShell parse errors in {0}" -f $file)
+              foreach ($parseError in $errors) {
+                Write-Host ("Line {0}, column {1}: {2}" -f $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message)
+              }
               exit 1
             }
             Write-Host ("Syntax OK: {0}" -f $file)
