@@ -99,11 +99,11 @@ function schema(db) {
     'CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
     'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);',
     'CREATE TABLE IF NOT EXISTS children(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
-    'CREATE TABLE IF NOT EXISTS child_guardians(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN (\\'owner\\',\\'guardian\\')), created_at INTEGER NOT NULL, PRIMARY KEY(child_id,parent_id));',
-    'CREATE UNIQUE INDEX IF NOT EXISTS child_one_owner ON child_guardians(child_id) WHERE role=\\'owner\\';',
+    'CREATE TABLE IF NOT EXISTS child_guardians(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN (\'owner\',\'guardian\')), created_at INTEGER NOT NULL, PRIMARY KEY(child_id,parent_id));',
+    'CREATE UNIQUE INDEX IF NOT EXISTS child_one_owner ON child_guardians(child_id) WHERE role=\'owner\';',
     'CREATE INDEX IF NOT EXISTS guardians_by_parent ON child_guardians(parent_id,child_id);',
     'CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, created_by TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, accepted_by TEXT REFERENCES parents(id) ON DELETE SET NULL, accepted_at INTEGER, created_at INTEGER NOT NULL);',
-    'CREATE TABLE IF NOT EXISTS progress(child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, revision INTEGER NOT NULL DEFAULT 0, data_json TEXT NOT NULL DEFAULT \\'{}\\', updated_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS progress(child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, revision INTEGER NOT NULL DEFAULT 0, data_json TEXT NOT NULL DEFAULT \'{}\', updated_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS sync_operations(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, operation_id TEXT NOT NULL, revision INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(child_id,operation_id));'
   ].join('\n'));
 }
@@ -169,7 +169,7 @@ export async function createDataService(options = {}) {
     } finally { copy.close(); }
     const files = [];
     for (const name of await readdir(backupDir)) {
-      if (!/^progress-.*\\.sqlite$/.test(name)) continue;
+      if (!/^progress-.*\.sqlite$/.test(name)) continue;
       const full = join(backupDir, name);
       files.push({ full, time: (await stat(full)).mtimeMs });
     }
@@ -219,7 +219,7 @@ export async function createDataService(options = {}) {
           db.prepare('INSERT INTO parents(id,username,salt,password_hash,created_at) VALUES(?,?,?,?,?)')
             .run(parentId, username, credentials.salt, credentials.hash, time);
           if (invite) {
-            db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\\'guardian\\',?)')
+            db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\'guardian\',?)')
               .run(invite.child_id, parentId, time);
             db.prepare('UPDATE invitations SET accepted_by=?,accepted_at=? WHERE id=?').run(parentId, time, invite.id);
           }
@@ -272,8 +272,8 @@ export async function createDataService(options = {}) {
         begin();
         try {
           db.prepare('INSERT INTO children(id,name,created_at,updated_at) VALUES(?,?,?,?)').run(id, name, time, time);
-          db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\\'owner\\',?)').run(id, user.id, time);
-          db.prepare('INSERT INTO progress(child_id,revision,data_json,updated_at) VALUES(?,0,\\'{}\\',?)').run(id, time);
+          db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\'owner\',?)').run(id, user.id, time);
+          db.prepare('INSERT INTO progress(child_id,revision,data_json,updated_at) VALUES(?,0,\'{}\',?)').run(id, time);
           commit();
         } catch (error) { rollback(); throw error; }
         return json(res, 201, { child: { id, name, createdAt: time, role: 'owner', progressRevision: 0 } }, headers);
@@ -289,14 +289,14 @@ export async function createDataService(options = {}) {
           const invite = db.prepare('SELECT id,child_id FROM invitations WHERE token_hash=? AND accepted_at IS NULL AND expires_at>?').get(sha256(token), time);
           if (!invite) { rollback(); return json(res, 400, { error: 'invitation_invalid_or_expired' }, headers); }
           if (access(user.id, invite.child_id)) { rollback(); return json(res, 409, { error: 'already_linked' }, headers); }
-          db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\\'guardian\\',?)').run(invite.child_id, user.id, time);
+          db.prepare('INSERT INTO child_guardians(child_id,parent_id,role,created_at) VALUES(?,?,\'guardian\',?)').run(invite.child_id, user.id, time);
           db.prepare('UPDATE invitations SET accepted_by=?,accepted_at=? WHERE id=?').run(user.id, time, invite.id);
           commit();
           return json(res, 200, { ok: true, childId: invite.child_id }, headers);
         } catch (error) { rollback(); throw error; }
       }
 
-      const match = /^\\/api\\/children\\/([a-zA-Z0-9-]{8,80})(?:\\/(progress|invitations))?$/.exec(path);
+      const match = /^\/api\/children\/([a-zA-Z0-9-]{8,80})(?:\/(progress|invitations))?$/.exec(path);
       if (match) {
         const childId = match[1], action = match[2] || '';
         const role = access(user.id, childId);
