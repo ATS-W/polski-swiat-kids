@@ -62,7 +62,7 @@ test('child and progress methods use the server child ID and full snapshot contr
     sessionStore,
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
-      if (url.endsWith('/children')) return response(200, { children: [] });
+      if (url.endsWith('/children') && options.method === 'GET') return response(200, { children: [] });
       if (options.method === 'POST') return response(201, { child: { id: childId, name: 'Artur' } });
       if (options.method === 'GET') return response(200, { revision: 2, data: { 'psk-xp': '42' } });
       return response(200, { revision: 3, data: { 'psk-xp': '43' } });
