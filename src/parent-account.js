@@ -14,9 +14,14 @@ export function readRemoteChildMappings(storage = globalThis.localStorage) {
   try {
     const value = JSON.parse(storage.getItem(REMOTE_CHILD_MAP_KEY) || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value).filter(([localId, remoteId]) =>
-      LOCAL_ID.test(localId) && typeof remoteId === 'string' && REMOTE_ID.test(remoteId)
-    ));
+    const result = {};
+    const usedRemoteIds = new Set();
+    for (const [localId, remoteId] of Object.entries(value)) {
+      if (!LOCAL_ID.test(localId) || typeof remoteId !== 'string' || !REMOTE_ID.test(remoteId) || usedRemoteIds.has(remoteId)) continue;
+      result[localId] = remoteId;
+      usedRemoteIds.add(remoteId);
+    }
+    return result;
   } catch { return {}; }
 }
 
@@ -25,6 +30,8 @@ export function saveRemoteChildMapping(localId, remoteId, storage = globalThis.l
     throw new TypeError('Invalid local or remote child profile ID.');
   }
   const mappings = readRemoteChildMappings(storage);
+  const existingLocalId = Object.keys(mappings).find(id => id !== localId && mappings[id] === remoteId);
+  if (existingLocalId) throw new Error('REMOTE_CHILD_ALREADY_LINKED');
   mappings[localId] = remoteId;
   storage.setItem(REMOTE_CHILD_MAP_KEY, JSON.stringify(mappings));
   return mappings;
@@ -44,7 +51,7 @@ function copy(key, lang) {
     noRemote: 'В аккаунте пока нет детских профилей.',
     pending: 'Проверяем аккаунт…',
     note: 'Важно: на этом этапе подключается аккаунт и привязка профиля. Учебный прогресс пока не переносится и не синхронизируется. Локальные данные остаются на этом устройстве.',
-    select: 'Выберите существующий профиль', error: 'Не удалось выполнить запрос.'
+    select: 'Выберите существующий профиль', remoteAlreadyLinked: 'Этот серверный профиль уже связан с другим локальным профилем.', error: 'Не удалось выполнить запрос.'
   };
   const pl = {
     title: '☁️ Konto rodzica i synchronizacja',
@@ -59,7 +66,7 @@ function copy(key, lang) {
     noRemote: 'Konto nie ma jeszcze profili dzieci.',
     pending: 'Sprawdzanie konta…',
     note: 'Ważne: ten etap obejmuje konto i łączenie profili. Postępy nie są jeszcze przenoszone ani synchronizowane. Dane lokalne pozostają na tym urządzeniu.',
-    select: 'Wybierz istniejący profil', error: 'Nie udało się wykonać żądania.'
+    select: 'Wybierz istniejący profil', remoteAlreadyLinked: 'Ten profil serwerowy jest już połączony z innym profilem lokalnym.', error: 'Nie udało się wykonać żądania.'
   };
   return (lang === 'pl' ? pl : ru)[key];
 }
@@ -182,7 +189,11 @@ export function mountParentAccountPanel(app, options) {
           const remoteId = String(form.elements.remoteChildId.value || '');
           if (!profile) throw new Error(copy('noProfile', getOptions().language));
           if (!current.children.some(item => item.id === remoteId)) throw new Error('Choose a valid server profile.');
-          saveRemoteChildMapping(profile.id, remoteId);
+          try { saveRemoteChildMapping(profile.id, remoteId); }
+          catch (error) {
+            if (error?.message === 'REMOTE_CHILD_ALREADY_LINKED') throw new Error(copy('remoteAlreadyLinked', getOptions().language));
+            throw error;
+          }
         }
         current.busy = false;
         await refresh();
