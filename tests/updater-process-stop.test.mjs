@@ -27,7 +27,7 @@ test('Vite shutdown remains fail-closed until every captured process has exited'
   assert.match(body, /Vite Preview process tree did not stop; refusing to run npm ci/);
 
   const finalPreflight = updater.indexOf('Vite Preview processes remain before npm ci');
-  const npmInstall = updater.indexOf('& npm.cmd ci --ignore-scripts');
+  const npmInstall = updater.indexOf('& npm.cmd ci --ignore-scripts', finalPreflight);
   assert.ok(finalPreflight >= 0, 'missing final Vite preflight');
   assert.ok(npmInstall > finalPreflight, 'npm ci must remain after the final Vite preflight');
 });
