@@ -36,7 +36,7 @@ test('chooseSpeechVoice returns null when no voice matches the language', () => 
 
 test('speechVoiceDiagnostics reports matching voices and selected voice only', () => {
   const report = speechVoiceDiagnostics([
-    { name: 'Polski Neural', lang: 'pl-PL', localService: false },
+    { name: 'Polski Neural', lang: 'pl-pl', localService: false },
     { name: 'English', lang: 'en-US', localService: true }
   ], 'pl-PL');
   assert.equal(report.selected, 'Polski Neural');
