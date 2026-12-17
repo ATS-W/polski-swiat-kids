@@ -21,6 +21,8 @@ jobs:
         run: npm ci
       - name: Run local AI knowledge tests
         run: node --test ./local-ai/knowledge/tests/*.test.mjs
+      - name: Run Cloudflare Worker tests
+        run: node --test ./cloudflare-worker/tests/*.test.mjs
       - name: Run application tests
         run: node --test ./tests/*.test.mjs
       - name: Test Windows data API
