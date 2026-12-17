@@ -66,7 +66,7 @@ try {
     if ($nodeVersion -lt [version]'22.13.0') { throw "Node.js 22.13+ required; found $nodeVersion." }
 
     Write-Host '1/6 Install separate data-server scheduled task in disposable runner.'
-    & (Join-Path $PSScriptRoot '..\\..\\INSTALL_DATA_SERVER.ps1') -InstallOnly
+    & (Join-Path $PSScriptRoot '..\..\INSTALL_DATA_SERVER.ps1') -InstallOnly
     if (-not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) { throw 'Installer did not register the data-server task.' }
     $Secret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'User')
     if ([string]::IsNullOrWhiteSpace($Secret)) { throw 'Installer did not persist the dedicated proxy secret.' }
@@ -117,7 +117,7 @@ try {
     }
 
     Write-Host '6/6 Verify backup files and SQLite integrity.'
-    $backupDir = Join-Path $StateDir 'data\\backups'
+    $backupDir = Join-Path $StateDir 'data\backups'
     $backups = @(Get-ChildItem -LiteralPath $backupDir -Filter '*.sqlite' -File | Sort-Object LastWriteTimeUtc)
     if ($backups.Count -lt 2) { throw "Expected startup and shutdown backups; found $($backups.Count)." }
     $integrity = & $node --input-type=module -e "import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync(process.argv[1],{readOnly:true}); const r=db.prepare('PRAGMA integrity_check').get(); db.close(); if(r.integrity_check!=='ok') process.exit(2); console.log(r.integrity_check)" $backups[-1].FullName
