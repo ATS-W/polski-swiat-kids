@@ -160,7 +160,7 @@ export async function createDataService(options = {}) {
     const check = db.prepare('PRAGMA integrity_check').get();
     if (!check || check.integrity_check !== 'ok') throw new Error('Database integrity check failed.');
     const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-');
-    const file = join(backupDir, 'progress-' + stamp + '.sqlite');
+    const file = join(backupDir, 'progress-' + stamp + '-' + randomBytes(3).toString('hex') + '.sqlite');
     db.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'");
     const copy = new DatabaseSync(file, { readOnly: true });
     try {
@@ -329,10 +329,10 @@ export async function createDataService(options = {}) {
           if (Object.keys(data).some(key => !CHILD_PROGRESS_KEYS.includes(key))) return json(res, 400, { error: 'unsupported_progress_key' }, headers);
           const serialized = JSON.stringify(data);
           if (Buffer.byteLength(serialized, 'utf8') > MAX_PROGRESS) return json(res, 413, { error: 'progress_payload_too_large' }, headers);
-          const duplicate = db.prepare('SELECT revision FROM sync_operations WHERE child_id=? AND operation_id=?').get(childId, operationId);
-          if (duplicate) return json(res, 200, { ...snapshot(childId), duplicate: true }, headers);
           begin();
           try {
+            const duplicate = db.prepare('SELECT revision FROM sync_operations WHERE child_id=? AND operation_id=?').get(childId, operationId);
+            if (duplicate) { rollback(); return json(res, 200, { ...snapshot(childId), duplicate: true }, headers); }
             const current = snapshot(childId);
             if (current.revision !== revision) { rollback(); return json(res, 409, { error: 'revision_conflict', ...current }, headers); }
             const next = current.revision + 1, time = now();
@@ -362,6 +362,7 @@ export async function createDataService(options = {}) {
   });
   const timer = setInterval(() => { void backupNow().catch(error => console.error('[data-api] backup failed', error)); }, options.backupIntervalMs || 24 * 60 * 60 * 1000);
   timer.unref?.();
+  await backupNow();
 
   return {
     db, dbPath: join(dataDir, 'progress.sqlite'), dataDir, backupDir, server, backupNow,
