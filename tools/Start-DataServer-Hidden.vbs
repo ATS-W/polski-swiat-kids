@@ -18,6 +18,6 @@ End If
 powershellPath = shell.ExpandEnvironmentStrings("%SystemRoot%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"
 command = """" & powershellPath & """ -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & scriptPath & """"
 
-' WindowStyle 0 = hidden; wait=False lets Task Scheduler manage the wrapper
-' lifetime without displaying a console window.
-shell.Run command, 0, False
+' WindowStyle 0 = hidden; wait=True keeps Task Scheduler's execution-time limit and
+' MultipleInstances policy attached to the full PowerShell run.
+shell.Run command, 0, True
