@@ -23,16 +23,24 @@ function Get-DataServerProcesses {
 }
 
 function Stop-DataServer {
-    foreach ($process in @(Get-DataServerProcesses)) {
-        Write-Log "Stopping data API process $($process.ProcessId) for a source update."
-        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+    $processes = @(Get-DataServerProcesses)
+    if ($processes.Count -eq 0) { return }
+
+    Write-Log 'Requesting a backup-verified graceful shutdown of the SQLite data API.'
+    $shutdown = Invoke-RestMethod -Method Post -Uri "$ApiUrl/admin/shutdown" -Headers @{ 'X-Data-Proxy-Secret' = $secret } -TimeoutSec 30
+    if (-not $shutdown.ok -or $shutdown.backupIntegrity -ne 'ok') {
+        throw 'Data API did not confirm a verified backup; refusing to terminate the process.'
     }
+
     $deadline = (Get-Date).AddSeconds(20)
     do {
-        if (@(Get-DataServerProcesses).Count -eq 0) { return }
+        if (@(Get-DataServerProcesses).Count -eq 0) {
+            Write-Log 'Data API stopped after creating and verifying a SQLite backup.'
+            return
+        }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
-    throw 'Data API process did not stop within 20 seconds.'
+    throw 'Data API did not complete its graceful shutdown within 20 seconds; the process was left running.'
 }
 
 try {
