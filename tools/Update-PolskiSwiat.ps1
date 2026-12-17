@@ -617,7 +617,7 @@ try {
         $dataServerInstaller = Join-Path $ProjectRoot 'INSTALL_DATA_SERVER.ps1'
         if (Test-Path -LiteralPath $dataServerInstaller) {
             $dataInstallerLog = Join-Path $StateDir 'install-data-server-task.log'
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dataServerInstaller -InstallOnly *> $dataInstallerLog
+            & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $dataServerInstaller -InstallOnly *> $dataInstallerLog
             if ($LASTEXITCODE -ne 0) { throw "Data server task installation failed with exit code $LASTEXITCODE. See $dataInstallerLog." }
             Write-Log 'Separate SQLite data-server task is installed/verified. Existing Watchdog task was not changed.'
         }

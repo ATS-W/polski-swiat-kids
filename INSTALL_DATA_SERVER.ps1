@@ -28,8 +28,11 @@ $env:DATA_PORT = '8789'
 $env:PSK_DATA_DIR = Join-Path $env:LOCALAPPDATA 'PolskiSwiatKids\data'
 
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-$argument = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $StartScript + '"'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
+$launcherScript = Join-Path $Root 'tools\Start-DataServer-Hidden.vbs'
+if (-not (Test-Path -LiteralPath $launcherScript)) { throw 'tools\Start-DataServer-Hidden.vbs was not found.' }
+$wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$argument = '"' + $launcherScript + '" "' + $StartScript + '"'
+$action = New-ScheduledTaskAction -Execute $wscript -Argument $argument
 $atLogon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $periodic = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
 $settings = New-ScheduledTaskSettingsSet -Hidden -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 3)
