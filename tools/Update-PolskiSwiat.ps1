@@ -411,9 +411,44 @@ try {
     $branchName = (& git branch --show-current).Trim()
     if ($branchName -ne $Branch) { throw "Expected local branch '$Branch'; found '$branchName'. No files were changed." }
 
+    Write-Log 'Checking GitHub main for updates.'
+    Invoke-Git @('fetch', '--prune', 'origin')
+
+    $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
+    $normalizeLines = { param([string]$Text) $Text.Replace([string][char]13, '').TrimEnd() }
+    $updaterRefreshResidue = $false
     $dirty = @(& git status --porcelain --untracked-files=all)
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the working tree.' }
-    if ($dirty.Count -gt 0) { throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.' }
+    if ($dirty.Count -gt 0) {
+        $onlyUpdaterRefresh = $dirty.Count -eq 1 -and $dirty[0].StartsWith(' M ') -and $dirty[0].Substring(3) -eq 'tools/Update-PolskiSwiat.ps1'
+        if ($onlyUpdaterRefresh) {
+            $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
+            if ((& $normalizeLines $localUpdaterContent) -eq (& $normalizeLines $remoteUpdaterContent)) {
+                $updaterRefreshResidue = $true
+                Write-Log 'Recognized the exact trusted updater self-refresh residue from origin/main; it will be cleared immediately before the fast-forward merge.'
+            }
+        }
+        if (-not $updaterRefreshResidue) {
+            throw 'Local changes or untracked files were found. Automatic update skipped to protect your work.'
+        }
+    }
+
+    # Load the trusted Telegram helper from fetched origin/main before any source
+    # or service changes. This also upgrades stale local helper copies safely.
+    $remoteTelegramContent = (& git show ("origin/" + $Branch + ":tools/Telegram-Notifications.ps1") | Out-String)
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteTelegramContent)) {
+        $remoteTelegramPath = Join-Path $StateDir 'Telegram-Notifications.remote.ps1'
+        try {
+            Set-Content -LiteralPath $remoteTelegramPath -Value $remoteTelegramContent -Encoding UTF8
+            . $remoteTelegramPath
+            Write-Log 'Loaded Telegram notification helper from fetched origin/main.'
+        } finally {
+            Remove-Item -LiteralPath $remoteTelegramPath -Force -ErrorAction SilentlyContinue
+        }
+    } else {
+        Write-Log 'WARNING: trusted Telegram helper could not be loaded from origin/main; using the local helper if available.'
+    }
 
     $apiWasRunning = (Get-LeoApiProcesses).Count -gt 0
     if ($apiWasRunning) {
@@ -426,13 +461,8 @@ try {
         }
     }
 
-    Write-Log 'Checking GitHub main for updates.'
-    Invoke-Git @('fetch', '--prune', 'origin')
-
     # Refresh this updater from trusted origin/main before running update logic.
     # Fetching does not replace the PowerShell script already executing.
-    $remoteUpdaterContent = (& git show ("origin/" + $Branch + ":tools/Update-PolskiSwiat.ps1") | Out-String)
-    if ($LASTEXITCODE -ne 0) { throw 'Could not read the trusted updater from origin/main.' }
     $localUpdaterContent = Get-Content -LiteralPath $PSCommandPath -Raw
     $normalizeLines = { param([string]$Text) [regex]::Replace($Text, '\r\n?', "`n").TrimEnd() }
     if ((& $normalizeLines $localUpdaterContent) -ne (& $normalizeLines $remoteUpdaterContent)) {
@@ -445,6 +475,15 @@ try {
         if ($Scheduled) { $restartArgs += '-Scheduled' }
         & (Join-Path $PSHOME 'powershell.exe') @restartArgs
         exit $LASTEXITCODE
+    }
+
+    if ($updaterRefreshResidue) {
+        Invoke-Git @('restore', '--source=HEAD', '--worktree', '--', 'tools/Update-PolskiSwiat.ps1')
+        $remainingDirty = @(& git status --porcelain --untracked-files=all)
+        if ($LASTEXITCODE -ne 0 -or $remainingDirty.Count -gt 0) {
+            throw 'Could not safely clear the verified updater self-refresh residue; automatic update stopped before merge.'
+        }
+        Write-Log 'Verified updater self-refresh residue cleared; working tree is clean.'
     }
 
     $oldSha = (& git rev-parse HEAD).Trim()
