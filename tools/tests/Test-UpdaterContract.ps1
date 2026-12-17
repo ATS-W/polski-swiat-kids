@@ -17,6 +17,11 @@ function Get-FunctionSource([string]$Name) {
     return $node.Extent.Text
 }
 
+$previewDiscoverySource = Get-FunctionSource 'Get-PublicPreviewProcesses'
+Assert-Contract ($previewDiscoverySource.Contains('Get-CimInstance Win32_Process') -and $previewDiscoverySource.Contains('[regex]::Escape($viteEntryPoint)')) 'Vite Preview discovery uses the project-specific process command line.'
+Assert-Contract (-not $previewDiscoverySource.Contains('if ($listenerIds.Count -eq 0) { return @() }')) 'Vite Preview discovery does not rely exclusively on port-listener visibility.'
+Assert-Contract ($source.Contains('Vite Preview discovery: process matches') -and $source.Contains('No project Vite Preview process detected during preflight.')) 'Updater logs process and listener discovery results before dependency installation.'
+
 $stopMarker = $source.IndexOf('# Service discovery and shutdown are part of the transaction.')
 $firstStop = $source.IndexOf('Stop-LeoApi', $stopMarker)
 $transactionCatch = $source.IndexOf('} catch {', $firstStop)
