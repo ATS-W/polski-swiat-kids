@@ -76,9 +76,21 @@ try {
     Wait-Health | Out-Null
 
     Write-Host '3/6 Register disposable parent and write Polish/English progress.'
+    # First-owner registration is protected by a one-time bootstrap code created
+    # by the data service. Read it from the disposable runner's data directory;
+    # never bypass the production registration contract in this integration test.
+    $ownerSetupCodePath = Join-Path $StateDir 'data\\owner-setup-code.txt'
+    if (-not (Test-Path -LiteralPath $ownerSetupCodePath)) {
+        throw 'Data service did not create the one-time owner setup code.'
+    }
+    $ownerSetupCode = (Get-Content -LiteralPath $ownerSetupCodePath -Raw).Trim()
+    if ([string]::IsNullOrWhiteSpace($ownerSetupCode)) {
+        throw 'Data service created an empty owner setup code.'
+    }
     $registration = Invoke-DataApi '/api/auth/register' 'POST' @{
         username = 'ci_parent_e2e'
         password = 'ci-only-long-password-2026'
+        ownerSetupToken = $ownerSetupCode
     }
     $Token = $registration.token
     if ([string]::IsNullOrWhiteSpace($Token)) { throw 'Parent registration did not return a session token.' }
