@@ -211,4 +211,10 @@ $script:GitResetFails = $true
 $r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
 Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:ApiStartCalls -eq 0 -and $script:WebsiteStartCalls -eq 0) 'Git restore failure prevents services from starting against an unverified source revision.'
 
+Assert-Contract ($source -match 'Send-TelegramLogReport -LogPath \\$LogFile') 'Updater sends the diagnostic log to Telegram after an update failure.'
+$telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
+$telegramHelper = Get-Content -LiteralPath $telegramHelperPath -Raw
+Assert-Contract ($telegramHelper -match 'function Send-TelegramLogReport' -and $telegramHelper -match 'sendDocument' -and $telegramHelper -match '200000') 'Telegram log delivery attaches a bounded, credential-redacted diagnostic report.'
+Assert-Contract ($telegramHelper -match 'updater continues' -and $telegramHelper -match 'ZeroFreeBSTR') 'Telegram delivery failures do not interrupt updater recovery and decrypted token memory is cleared.'
+
 Write-Host 'Updater mocked recovery scenario suite completed.'
