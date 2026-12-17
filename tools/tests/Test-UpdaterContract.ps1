@@ -215,10 +215,10 @@ Assert-Contract ($source.Contains('Send-TelegramLogReport -LogPath $LogFile')) '
 $fetchPosition = $source.IndexOf("Invoke-Git @('fetch', '--prune', 'origin')")
 $statusPosition = $source.IndexOf("git status --porcelain --untracked-files=all")
 Assert-Contract ($fetchPosition -ge 0 -and $statusPosition -gt $fetchPosition) 'Updater fetches trusted origin/main before evaluating the working tree.'
-Assert-Contract ($source.Contains('$onlyUpdaterRefresh') -and $source.Contains('$updaterRefreshResidue')) 'Updater recognizes only the exact self-refreshed updater file as recoverable residue.'
-$restorePosition = $source.IndexOf("Invoke-Git @('restore', '--source=HEAD', '--worktree', '--', 'tools/Update-PolskiSwiat.ps1')")
+Assert-Contract ($source.Contains('$updaterRefreshResidue') -and $source.Contains('$telegramHelperRefreshResidue') -and $source.Contains('$refreshResidueValid')) 'Updater recognizes only exact trusted updater and Telegram helper refresh residue.'
+$restorePosition = $source.IndexOf("$restoreArgs = @('restore', '--source=HEAD', '--worktree', '--')")
 $mergePosition = $source.IndexOf("Invoke-Git @('merge', '--ff-only',")
-Assert-Contract ($restorePosition -gt 0 -and $mergePosition -gt $restorePosition) 'Trusted updater residue is restored before the fast-forward merge.'
+Assert-Contract ($restorePosition -gt 0 -and $mergePosition -gt $restorePosition) 'Trusted updater and Telegram helper residue is restored before the fast-forward merge.'
 Assert-Contract ($source.Contains('Telegram-Notifications.remote.ps1') -and $source.Contains('Loaded Telegram notification helper from fetched origin/main.')) 'Updater loads the latest trusted Telegram helper before changing source or services.'
 $helperLoadPosition = $source.IndexOf('Loaded Telegram notification helper from fetched origin/main.')
 $preflightPosition = $source.IndexOf('$apiWasRunning = (Get-LeoApiProcesses).Count -gt 0')
