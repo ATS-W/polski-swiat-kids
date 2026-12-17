@@ -8,6 +8,7 @@ import {
 
 const REMOTE_A = '123e4567-e89b-42d3-a456-426614174000';
 const REMOTE_B = '123e4567-e89b-42d3-a456-426614174001';
+const REMOTE_C = '123e4567-e89b-42d3-a456-426614174002';
 const LOCAL_A = 'child-local-0001';
 const LOCAL_B = 'child-local-0002';
 
@@ -71,7 +72,7 @@ test('allows the same local profile to be explicitly relinked', () => {
     [REMOTE_CHILD_MAP_KEY]: JSON.stringify({ [LOCAL_A]: REMOTE_A, [LOCAL_B]: REMOTE_B })
   });
   assert.deepEqual(
-    saveRemoteChildMapping(LOCAL_A, REMOTE_B, storage),
-    { [LOCAL_A]: REMOTE_B, [LOCAL_B]: REMOTE_B }
+    saveRemoteChildMapping(LOCAL_A, REMOTE_C, storage),
+    { [LOCAL_A]: REMOTE_C, [LOCAL_B]: REMOTE_B }
   );
 });
