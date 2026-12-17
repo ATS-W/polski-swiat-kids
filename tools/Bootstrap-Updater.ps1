@@ -16,13 +16,12 @@ function Write-BootstrapLog([string]$Message) {
     Add-Content -LiteralPath $script:BootstrapLog -Value $line -Encoding UTF8
 }
 
-function Get-GitBlobSha1([string]$Text) {
-    $contentBytes = [Text.Encoding]::UTF8.GetBytes($Text)
-    $headerText = ('blob {0}' -f $contentBytes.Length) + [char]0
+function Get-GitBlobSha1([byte[]]$ContentBytes) {
+    $headerText = ('blob {0}' -f $ContentBytes.Length) + [char]0
     $headerBytes = [Text.Encoding]::ASCII.GetBytes($headerText)
-    $payload = New-Object byte[] ($headerBytes.Length + $contentBytes.Length)
+    $payload = New-Object byte[] ($headerBytes.Length + $ContentBytes.Length)
     [Buffer]::BlockCopy($headerBytes, 0, $payload, 0, $headerBytes.Length)
-    [Buffer]::BlockCopy($contentBytes, 0, $payload, $headerBytes.Length, $contentBytes.Length)
+    [Buffer]::BlockCopy($ContentBytes, 0, $payload, $headerBytes.Length, $ContentBytes.Length)
     $sha1 = [Security.Cryptography.SHA1]::Create()
     try {
         return ([BitConverter]::ToString($sha1.ComputeHash($payload))).Replace('-', '').ToLowerInvariant()
@@ -69,17 +68,20 @@ try {
 
     Write-BootstrapLog "Starting verified updater bootstrap from commit $SourceCommit."
     $downloaded = @{}
+    $downloadTempFiles = @()
 
     foreach ($relativePath in $ExpectedFiles.Keys) {
         $url = "https://raw.githubusercontent.com/$Repo/$SourceCommit/$relativePath"
-        $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30
-        $content = [string]$response.Content
-        $actualSha = Get-GitBlobSha1 $content
+        $downloadPath = Join-Path $StateDir ("bootstrap-download-" + [guid]::NewGuid().ToString('N') + ".tmp")
+        $downloadTempFiles += $downloadPath
+        Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 -OutFile $downloadPath
+        $contentBytes = [IO.File]::ReadAllBytes($downloadPath)
+        $actualSha = Get-GitBlobSha1 $contentBytes
         $expectedSha = [string]$ExpectedFiles[$relativePath]
         if ($actualSha -ne $expectedSha) {
             throw "Integrity verification failed for $relativePath. No project files have been replaced."
         }
-        $downloaded[$relativePath] = $content
+        $downloaded[$relativePath] = $contentBytes
         Write-BootstrapLog "Verified trusted Git blob for $relativePath."
     }
 
@@ -108,11 +110,11 @@ try {
         foreach ($relativePath in $ExpectedFiles.Keys) {
             $target = Join-Path $ProjectRoot ($relativePath -replace '/', '\')
             $temporary = "$target.bootstrap.tmp"
-            [IO.File]::WriteAllText($temporary, [string]$downloaded[$relativePath], [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllBytes($temporary, [byte[]]$downloaded[$relativePath])
             Move-Item -LiteralPath $temporary -Destination $target -Force
 
-            $writtenText = [IO.File]::ReadAllText($target)
-            if ((Get-GitBlobSha1 $writtenText) -ne [string]$ExpectedFiles[$relativePath]) {
+            $writtenBytes = [IO.File]::ReadAllBytes($target)
+            if ((Get-GitBlobSha1 $writtenBytes) -ne [string]$ExpectedFiles[$relativePath]) {
                 throw "Post-write integrity verification failed for $relativePath."
             }
         }
@@ -149,5 +151,10 @@ try {
     try { Write-BootstrapLog "ERROR: $($_.Exception.Message)" } catch { }
     throw
 } finally {
+    foreach ($downloadPath in @($downloadTempFiles)) {
+        if ($downloadPath -and (Test-Path -LiteralPath $downloadPath)) {
+            Remove-Item -LiteralPath $downloadPath -Force -ErrorAction SilentlyContinue
+        }
+    }
     if ($lock) { $lock.Dispose() }
 }
