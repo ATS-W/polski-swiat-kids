@@ -54,7 +54,8 @@ function Invoke-Cf([string]$Method,[string]$Uri,[string]$Token,$Body=$null) {
 
 try {
     $secret = Get-ProxySecret
-    $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($secret))).ToLowerInvariant()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $fingerprint = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($secret)))).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
     $previous = if (Test-Path -LiteralPath $FingerprintPath) { (Get-Content -LiteralPath $FingerprintPath -Raw).Trim() } else { '' }
     if ($previous -eq $fingerprint) {
         Write-Log 'Cloudflare LOCAL_AI_SECRET fingerprint is current; no secret rotation required.'
