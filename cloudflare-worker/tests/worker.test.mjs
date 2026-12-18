@@ -170,3 +170,18 @@ test('connect health probe authenticates to the local API with the worker secret
     globalThis.fetch = originalFetch;
   }
 });
+
+test('gateway rejects a weakly configured child access code before authentication', async () => {
+  const weakEnv = { ...env, CHILD_ACCESS_CODE: '1234' };
+  const request = new Request('https://worker.example/api/connect', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'CF-Connecting-IP': '198.51.100.79',
+      'X-Child-Code': '1234'
+    }
+  });
+  const response = await worker.fetch(request, weakEnv);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /at least 16 characters/);
+});
