@@ -36,8 +36,8 @@ const equal = (a, b) => {
   return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
 };
 const usernameOf = value => {
-  const name = String(value || '').trim().toLowerCase();
-  return /^[a-z0-9][a-z0-9._-]{2,31}$/.test(name) ? name : '';
+  const name = String(value || '').trim().normalize('NFC').toLowerCase();
+  return /^(?=.*[\p{L}\p{N}])[\p{L}\p{N}\p{P}\p{S}]{3,32}$/u.test(name) ? name : '';
 };
 const childNameOf = value => {
   const name = String(value || '').trim().replace(/\s+/g, ' ');

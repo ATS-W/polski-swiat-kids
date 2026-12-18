@@ -56,9 +56,16 @@ test('first parent requires the local one-time setup code and creates an isolate
   assert.ok(setupCode.length >= 40);
   const registration = await call('/api/auth/register', {
     method: 'POST',
-    body: { username: 'parent_one', password: 'a-long-test-password-2026', ownerSetupToken: setupCode }
+    body: { username: 'parent+one!', password: 'a-long-test-password-2026!@#$%', ownerSetupToken: setupCode }
   });
   assert.equal(registration.status, 201);
+  assert.equal(registration.data.user.username, 'parent+one!');
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'PARENT+ONE!', password: 'a-long-test-password-2026!@#$%' }
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.username, 'parent+one!');
   await assert.rejects(() => readFile(join(root, 'owner-setup-code.txt'), 'utf8'));
   const token = registration.data.token;
   assert.ok(token);
