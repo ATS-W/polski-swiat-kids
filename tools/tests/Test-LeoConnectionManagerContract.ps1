@@ -16,7 +16,7 @@ foreach ($path in @($manager,$secretSync)) {
 $m = [IO.File]::ReadAllText($manager)
 $s = [IO.File]::ReadAllText($secretSync)
 Assert-Contract ($m.Contains('127.0.0.1:8788') -and $m.Contains('127.0.0.1:11434')) 'Manager keeps the AI API and Ollama on loopback.'
-Assert-Contract ($m.Contains('X-Worker-Secret') -and $m.Contains('Authenticated local AI health check passed')) 'Manager authenticates local health checks instead of calling the protected endpoint anonymously.'
+Assert-Contract ($m.Contains('X-Worker-Secret') -and $m.Contains('function Test-Api')) 'Manager authenticates local health checks instead of calling the protected endpoint anonymously.'
 Assert-Contract ($m.Contains('RandomNumberGenerator') -and $m.Contains("SetEnvironmentVariable($Name, $value, 'User')")) 'Missing local secrets are generated cryptographically and stored in the current Windows user environment.'
 Assert-Contract ($m.Contains('RedirectStandardError') -and $m.Contains('trycloudflare.com') -and $m.Contains('leo-tunnel-url.txt')) 'Manager captures and persists a healthy Quick Tunnel origin.'
 Assert-Contract ($m.Contains('Sync-LeoWorkerSecret.ps1') -and $m.Contains('Update-CloudflareWorkerOrigin.ps1')) 'Manager runs Worker secret synchronization before origin synchronization.'
