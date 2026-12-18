@@ -148,12 +148,24 @@ try {
     if ($uri.Scheme -ne 'https' -or $uri.Host -notmatch '^[a-z0-9-]+\.trycloudflare\.com$' -or $uri.AbsolutePath -ne '/') {
         throw 'Leo tunnel URL must be an HTTPS Quick Tunnel origin without a path, query, or fragment.'
     }
-    $health = Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 8
+    $config = Get-Config
+    $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
+    if ([string]::IsNullOrWhiteSpace($proxySecret)) {
+        $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Machine')
+    }
+    if ([string]::IsNullOrWhiteSpace($proxySecret)) {
+        $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Process')
+    }
+    if ([string]::IsNullOrWhiteSpace($proxySecret)) {
+        throw 'AI_PROXY_SECRET is not available in the Windows environment. No Cloudflare settings were changed.'
+    }
+
+    # /health is protected: the same shared secret must be supplied by the Worker.
+    $health = Invoke-RestMethod -Uri ($origin + '/health') -Headers @{ 'X-Worker-Secret' = $proxySecret } -TimeoutSec 8
     if (-not $health.ok -or -not $health.modelConfigured -or -not $health.ollamaAvailable -or -not $health.proxyAuthConfigured -or -not $health.dataProxyAuthConfigured) {
         throw 'Leo API health check did not confirm the model, Ollama, API proxy authentication, and data proxy authentication.'
     }
 
-    $config = Get-Config
     $scriptName = [Uri]::EscapeDataString($config.WorkerName)
     $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
     $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
