@@ -49,15 +49,13 @@ function leoTutorLessonContext(){
  return null;
 }
 function leoTutorLessonStage(){
- if(s.page==='lessons'&&s.lessonActive){
-  const course=COURSE.find(item=>item.id===Number(s.lessonId));
-  return course?.cefrStage||null;
- }
- if(s.englishUnitId&&s.englishUnitId!=='__review__'){
-  const unit=ENGLISH_COURSE.find(item=>item.id===s.englishUnitId);
-  return unit?.cefrStage||null;
- }
- return null;
+ const declared=s.page==='lessons'&&s.lessonActive
+  ?COURSE.find(item=>item.id===Number(s.lessonId))?.cefrStage||COURSE.find(item=>item.id===Number(s.lessonId))?.cefrLevel
+  :s.englishUnitId&&s.englishUnitId!=='__review__'
+   ?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId)?.cefrStage||ENGLISH_COURSE.find(item=>item.id===s.englishUnitId)?.cefrLevel
+   :null;
+ const stages={'pre-a1':'Pre-A1','a1':'A1','a2':'A2','b1':'B1','Pre-A1':'Pre-A1','A1':'A1','A2':'A2','B1':'B1'};
+ return stages[declared]||null;
 }
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
