@@ -116,10 +116,14 @@ function Start-Tunnel([string]$Secret) {
         if (Test-Api $Secret $saved) { Write-Log 'Saved Quick Tunnel origin is healthy; reusing it.'; return $saved }
     }
     $running = @(Get-CimInstance Win32_Process -Filter "Name = 'cloudflared.exe'" | Where-Object { $_.CommandLine -match 'tunnel.*--url.*127\.0\.0\.1:8788' })
-    if ($running.Count -gt 0) { throw 'An existing Leo tunnel process has no healthy saved URL. It was left running for safety; inspect its logs before retrying.' }
+    foreach ($process in $running) {
+        Write-Log ("Restarting the manager-owned Leo Quick Tunnel process {0}; its saved origin did not pass health." -f $process.ProcessId)
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
+    }
+    if ($running.Count -gt 0) { Start-Sleep -Seconds 2 }
     $cmd = Get-Command cloudflared.exe -ErrorAction Stop
     Remove-Item -LiteralPath $TunnelOut, $TunnelErr -Force -ErrorAction SilentlyContinue
-    Start-Process -FilePath $cmd.Source -ArgumentList @('tunnel', '--url', $ApiUrl) -RedirectStandardOutput $TunnelOut -RedirectStandardError $TunnelErr -WindowStyle Hidden | Out-Null
+    $tunnelProcess = Start-Process -FilePath $cmd.Source -ArgumentList @('tunnel', '--url', $ApiUrl) -RedirectStandardOutput $TunnelOut -RedirectStandardError $TunnelErr -WindowStyle Hidden -PassThru
     $until = (Get-Date).AddSeconds(60)
     while ((Get-Date) -lt $until) {
         $url = Get-TunnelUrl
@@ -132,7 +136,11 @@ function Start-Tunnel([string]$Secret) {
         }
         Start-Sleep -Seconds 2
     }
-    throw 'Quick Tunnel did not publish a healthy URL within 60 seconds. Check the tunnel stdout/stderr logs.'
+    if (-not (Get-TunnelUrl) -and -not $tunnelProcess.HasExited) {
+        Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue
+        Write-Log 'Stopped the tunnel process started by this run because it never published an origin; the next scheduled run can retry.'
+    }
+    throw 'Quick Tunnel did not pass authenticated health within 60 seconds. Check the tunnel stdout/stderr logs.'
 }
 
 if ($InstallTask) {
