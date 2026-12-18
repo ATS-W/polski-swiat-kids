@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDataService } from '../server.mjs';
@@ -174,6 +174,20 @@ test('database backup preserves progress in a separate integrity-checked SQLite 
     assert.deepEqual(JSON.parse(saved.data_json), { 'psk-xp': '42', 'psk-english-xp': '15' });
   } finally {
     copy.close();
+  }
+
+  // Restore drill: copy the closed snapshot to a new database path, open it,
+  // and verify both SQLite integrity and the expected application record.
+  const restoredFile = join(root, 'restore-drill.sqlite');
+  await copyFile(backup.file, restoredFile);
+  const restored = new DatabaseSync(restoredFile);
+  try {
+    assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    const recovered = restored.prepare('SELECT revision,data_json FROM progress WHERE child_id=?').get(childId);
+    assert.equal(recovered.revision, 7);
+    assert.deepEqual(JSON.parse(recovered.data_json), { 'psk-xp': '42', 'psk-english-xp': '15' });
+  } finally {
+    restored.close();
   }
 });
 

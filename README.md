@@ -9,15 +9,16 @@
 - English beginner course with adaptive progress tracking and a Leo tutor dashboard.
 - Parent dashboard for locally stored progress.
 - Responsive layout for phones, tablets and desktops.
-- Responsive layout for phones, tablets and desktops.
 - PWA manifest and service worker foundation.
 
 ## Development
 ```bash
-npm install
+npm ci
 npm run dev
 npm run build
 npm run preview
+npm test
+npm run test:data
 ```
 
 ## Current publishing setup
@@ -36,13 +37,13 @@ A public repository exposes all committed source and history. Vite variables pre
 
 Learning progress remains available locally in the browser and is synchronized to the Windows-hosted SQLite service after a parent signs in and links a child profile. Sync runs after progress changes, on reconnect, and when the app is opened; revision checks and deterministic merges protect concurrent changes. Offline changes remain local until the connection returns. The server is loopback-only and is reached through the authenticated Cloudflare/Worker gateway. The first parent account requires a one-time owner setup code generated locally in `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt`; the code is consumed during registration and is never published to the browser or repository. Later parent accounts require single-use invitations. The legacy Supabase schema is not the selected storage architecture. Avoid entering children's personal information.
 
-## Free local AI direction
+## Free local AI
 
-The selected direction is to run Leo's language model on a Windows computer using Ollama, with a small local tutoring API and a protected Cloudflare Tunnel for remote access. No paid model API or always-on cloud server is intended.
+**The local Ollama integration is implemented in the repository.** The Windows host runs the Leo Node.js API on `127.0.0.1:8788`, Ollama locally, and a separate SQLite data API on `127.0.0.1:8789`. The child tutor uses reviewed Polish/English knowledge retrieval (RAG) and a quality-control/retry path. The Cloudflare Worker is the authenticated remote gateway; the website remains a static GitHub Pages app.
 
-**This local Ollama integration is not implemented or active yet.** The computer is needed to inspect hardware, select a suitable model, install Ollama, and test the local API. The earlier `worker/` directory is an OpenAI-backed prototype scaffold; it is not part of the selected free local-AI setup and should not be deployed for this plan.
+Repository code and CI tests confirm the implementation, but they do not prove that the Windows services, tunnels, scheduled tasks or deployed Worker are currently running. Those runtime states must be checked on the host and in Cloudflare. The earlier `worker/` directory is a legacy prototype and is not the production deployment target.
 
-Read [the local AI architecture and implementation plan](docs/LOCAL_AI_ARCHITECTURE.md) before setup.
+Read [the current local AI architecture](docs/LOCAL_AI_ARCHITECTURE.md) and [the Cloudflare origin sync runbook](docs/cloudflare-origin-sync.md).
 
 ## Illustration credits
 
