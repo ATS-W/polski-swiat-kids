@@ -3,7 +3,7 @@ import { mountParentAccountPanel } from './parent-account.js';
 import { installProgressSync } from './progress-sync.js';
 import { chooseSpeechVoice, createLeoUtterance, splitSpeechSentences, speechVoiceDiagnostics } from './pronunciation.js';
 import { CHILD_PROFILES_KEY, ACTIVE_CHILD_PROFILE_KEY, createProfileStorage, deleteChildProfile, migrateLegacyProgress, normalizeChildName, readChildProfiles, renameChildProfile, resolveActiveProfileId, shouldReloadForProfileChange } from './child-profiles.js';
-import { resolvePolishLessonState } from './lesson-progress.js';
+import { normalizeCompletedLessonIds, resolvePolishLessonState } from './lesson-progress.js';
 import { getPolishCourseStages, getPolishCourseRows, getPolishCourseProgress, canStartPolishLesson, getNextPolishLessonId, isBeginnerFriendlyPolishCourse } from './polish-course-map.js';
 import { getPolishLessonCoachTarget, getEnglishLessonCoachTarget } from './leo-lesson-guidance.js';
 import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSentence } from './game-expansion.js';
@@ -25,38 +25,51 @@ const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
 function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
-function leoTutorLessonContext(){
+function leoTutorLessonOptions(){
  const options={};
+ const explanationLanguage=s.leoExplanationLanguage||'ru';
  if(s.page==='lessons'&&s.lessonActive){
   const course=COURSE.find(item=>item.id===s.lessonId);
   const task=course?.tasks[s.lessonStep];
   if(course){
    options.polishCourse=course;
-   options.polishTitle=course.topic
-    ?(s.leoExplanationLanguage==='ru'?course.topic.ru:course.topic.pl)
-    :courseName(course);
+   if(course.topic){
+    options.polishTitle=explanationLanguage==='ru'?course.topic.ru
+     :explanationLanguage==='pl'?course.topic.pl
+     :(course.topic.en||('Polish topic '+course.id));
+   }else{
+    const letter=A[course.letterIndex]?.[0]||'';
+    options.polishTitle=explanationLanguage==='ru'?'Польская буква '+letter
+     :explanationLanguage==='pl'?'Polska litera '+letter:'Polish letter '+letter;
+   }
   }
   if(task){
    options.polishTask=task;
-   if(s.leoExplanationLanguage==='ru')options.polishObjective=task.prompt;
-   else if(s.leoExplanationLanguage==='pl')options.polishObjective=task.pl||task.prompt;
+   if(explanationLanguage==='ru')options.polishObjective=task.prompt;
+   else if(explanationLanguage==='pl')options.polishObjective=task.pl||task.prompt;
+   else if(task.en)options.polishObjective=task.en;
   }
  }
  if(s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'){
   const unit=ENGLISH_COURSE.find(item=>item.id===s.englishUnitId);
   if(unit){
    options.englishUnit=unit;
-   if(s.leoExplanationLanguage==='ru'){
+   if(explanationLanguage==='ru'){
     options.englishTitle=unit.ru;
     options.englishObjective=unit.descRu;
-   }else if(s.leoExplanationLanguage==='pl'){
+   }else if(explanationLanguage==='pl'){
     options.englishTitle=unit.pl;
     options.englishObjective=unit.descPl;
+   }else{
+    options.englishTitle=unit.enTitle||('English: '+unit.id.replace(/-/g,' '));
+    if(unit.descEn)options.englishObjective=unit.descEn;
    }
   }
  }
- return getLeoTutorLessonContext(s,options);
+ return options;
 }
+function leoTutorLessonContext(){return getLeoTutorLessonContext(s,leoTutorLessonOptions());}
+function leoTutorLessonStage(){return getLeoTutorLessonStage(s,leoTutorLessonOptions());}
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
   apiBase:AI_TUTOR_API,
@@ -64,7 +77,7 @@ async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
   targetLanguage:leoTutorTargetLanguage(),
   explanationLanguage:s.leoExplanationLanguage||'ru',
   mode,
-  stage:getLeoTutorLessonStage(s),
+  stage:leoTutorLessonStage(),
   messages,
   lessonContext:leoTutorLessonContext(),
   timeoutMs
@@ -155,7 +168,7 @@ ENGLISH_COURSE.push(...[{"id":"home","ru":"Мой дом","pl":"Mój dom","descR
 ENGLISH_COURSE.unshift({id:'letters-a-e',ru:'Первые английские буквы',pl:'Pierwsze litery angielskie',descRu:'Начинаем с букв A–E и знакомых слов.',descPl:'Zaczynamy od liter A–E i znanych słów.',phrase:'A is for apple. B is for ball.',phraseRu:'A — apple, B — ball.',phrasePl:'A jak apple. B jak ball.',words:[['apple','яблоко','jabłko','🍎'],['ball','мяч','piłka','⚽'],['cat','кошка','kot','🐱'],['dog','собака','pies','🐶'],['egg','яйцо','jajko','🥚']]},{id:'letters-f-j',ru:'Следующие буквы F–J',pl:'Kolejne litery F–J',descRu:'Слушаем буквы и узнаём первые слова.',descPl:'Słuchamy liter i poznajemy pierwsze słowa.',phrase:'F is for fish. G is for grapes.',phraseRu:'F — fish, G — grapes.',phrasePl:'F jak fish. G jak grapes.',words:[['fish','рыба','ryba','🐟'],['grapes','виноград','winogrona','🍇'],['hat','шляпа','kapelusz','🎩'],['ice cream','мороженое','lody','🍦'],['juice','сок','sok','🧃']]});
 ENGLISH_COURSE.push(...ENGLISH_EXTENSION_UNITS);
 const ENGLISH_ALPHABET=[["A","apple","яблоко","jabłko","🍎"],["B","ball","мяч","piłka","⚽"],["C","cat","кошка","kot","🐱"],["D","dog","собака","pies","🐶"],["E","egg","яйцо","jajko","🥚"],["F","fish","рыба","ryba","🐟"],["G","grapes","виноград","winogrona","🍇"],["H","hat","шляпа","kapelusz","🎩"],["I","ice cream","мороженое","lody","🍦"],["J","juice","сок","sok","🧃"],["K","kite","воздушный змей","latawiec","🪁"],["L","lion","лев","lew","🦁"],["M","moon","луна","księżyc","🌙"],["N","nose","нос","nos","👃"],["O","orange","апельсин","pomarańcza","🍊"],["P","pizza","пицца","pizza","🍕"],["Q","queen","королева","królowa","👑"],["R","rabbit","кролик","królik","🐰"],["S","sun","солнце","słońce","☀️"],["T","tree","дерево","drzewo","🌳"],["U","umbrella","зонт","parasol","☂️"],["V","van","фургон","furgonetka","🚐"],["W","whale","кит","wieloryb","🐳"],["X","xylophone","ксилофон","ksylofon","🎼"],["Y","yo-yo","йо-йо","jojo","🪀"],["Z","zebra","зебра","zebra","🦓"]];
-const storedPolishCompleted=JSON.parse(profileStorage.getItem('psk-completed-lessons')||'[]');
+const storedPolishCompleted=normalizeCompletedLessonIds(JSON.parse(profileStorage.getItem('psk-completed-lessons')||'[]'),51);
 const storedPolishLessonState=resolvePolishLessonState({storedLessonId:profileStorage.getItem('psk-current-lesson'),storedStep:profileStorage.getItem('psk-lesson-step'),storedActive:profileStorage.getItem('psk-lesson-active'),completedLessonIds:storedPolishCompleted,lessonCount:51});
 const s={englishLetter:'A',englishAdventureStep:Number(profileStorage.getItem('psk-english-adventure-step')||0),englishAdventureFeedback:'',englishXp:Number(profileStorage.getItem('psk-english-xp')||0),englishStars:Number(profileStorage.getItem('psk-english-stars')||0),englishLearnedLetters:JSON.parse(profileStorage.getItem('psk-english-learned-letters')||'[]'),scheduleMode:'leo',freeLanguageSwitch:true,englishUnitId:null,englishCompleted:JSON.parse(profileStorage.getItem('psk-english-completed')||'[]'),englishStats:JSON.parse(profileStorage.getItem('psk-english-stats')||'{"words":{},"sessions":0,"lastStudy":""}'),polishStats:JSON.parse(profileStorage.getItem('psk-polish-stats')||'{"tasks":{}}'),englishDeck:[],englishIndex:0,englishChoices:[],englishAnswered:false,englishAudioPlayed:false,englishQuestionHadError:false,englishSessionCorrect:0,englishSessionMistakes:0,englishFeedback:'',videoLinks:JSON.parse(profileStorage.getItem('psk-videos')||'[]'),videoLanguage:profileStorage.getItem('psk-video-language')||'pl',lang:profileStorage.getItem('psk-lang')||'ru',leoExplanationLanguage:(['ru','pl','en'].includes(profileStorage.getItem('psk-leo-explanation-language'))?profileStorage.getItem('psk-leo-explanation-language'):'ru'),page:'home',videoCategory:'',letter:'A',lessonId:storedPolishLessonState.lessonId,lessonStep:storedPolishLessonState.lessonStep,lessonActive:storedPolishLessonState.lessonActive,lessonAudioPlayed:false,xp:Number(profileStorage.getItem('psk-xp')||0),completedLessons:storedPolishCompleted,streak:Number(profileStorage.getItem('psk-streak')||0),lastStudyDay:profileStorage.getItem('psk-last-study-day')||'',learned:JSON.parse(profileStorage.getItem('psk-learned')||'[]'),qi:0,feedback:'',wordQuiz:null,wordFeedback:'',quest:Number(profileStorage.getItem('psk-quest')||0),stars:Number(profileStorage.getItem('psk-stars')||0),courseStars:JSON.parse(profileStorage.getItem('psk-course-stars')||'{}'),reaction:'',reactionType:'happy',gameMode:'hub',memoryDeck:[],memoryOpen:[],memoryMatched:[],memoryMoves:0,memoryFeedback:'',missingRound:null,missingChoices:[],missingIndex:0,missingPhase:'show',missingFeedback:'',soundRound:null,soundDeck:[],soundIndex:0,soundCorrect:0,soundAnswered:false,soundFeedback:'',firstDeck:[],firstIndex:0,firstCorrect:0,buildDeck:[],buildIndex:0,buildSelected:[],buildSolved:false,buildFeedback:'',buildCorrect:0};s.completedLessons.forEach(id=>{if(!s.courseStars[id])s.courseStars[id]=3});
 const savePolishLessonState=()=>{profileStorage.setItem('psk-current-lesson',String(s.lessonId));profileStorage.setItem('psk-lesson-step',String(s.lessonStep));profileStorage.setItem('psk-lesson-active',s.lessonActive?'1':'0')};
@@ -236,13 +249,13 @@ let leoVoiceEnabled=profileStorage.getItem('psk-leo-voice')==='1';
 let leoLastBubble='';
 let leoRecognition=null;
 let leoVoiceDraftPending=false;
-function leoSpeak(text,languageOverride=''){if(!leoVoiceEnabled||!text||!('speechSynthesis'in window))return;speechSynthesis.cancel();const targetLang=languageOverride||speechLanguageFor(text);const speak=voices=>{const preferred=chooseSpeechVoice(voices,targetLang);if(!preferred)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');const chunks=splitSpeechSentences(String(text).slice(0,480));chunks.forEach((chunk,index)=>{const u=createLeoUtterance(chunk,targetLang,preferred,'sentence');u.onstart=()=>document.querySelector('.leo-companion')?.classList.add('leo-speaking');u.onend=u.onerror=()=>{if(index===chunks.length-1)document.querySelector('.leo-companion')?.classList.remove('leo-speaking')};speechSynthesis.speak(u)})};const voices=speechSynthesis.getVoices();if(voices.length){speak(voices);return}let done=false;const finish=()=>{if(done)return;done=true;speechSynthesis.removeEventListener('voiceschanged',onVoices);speak(speechSynthesis.getVoices())};const onVoices=()=>{if(speechSynthesis.getVoices().length)finish()};speechSynthesis.addEventListener('voiceschanged',onVoices);setTimeout(finish,1500)}
+function leoSpeak(text,languageOverride=''){if(!leoVoiceEnabled||!text||!('speechSynthesis'in window))return;speechSynthesis.cancel();const targetLang=languageOverride||speechLanguageFor(text,s.leoExplanationLanguage||s.lang);const speak=voices=>{const preferred=chooseSpeechVoice(voices,targetLang);if(!preferred)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');const chunks=splitSpeechSentences(String(text).slice(0,480));chunks.forEach((chunk,index)=>{const u=createLeoUtterance(chunk,targetLang,preferred,'sentence');u.onstart=()=>document.querySelector('.leo-companion')?.classList.add('leo-speaking');u.onend=u.onerror=()=>{if(index===chunks.length-1)document.querySelector('.leo-companion')?.classList.remove('leo-speaking')};speechSynthesis.speak(u)})};const voices=speechSynthesis.getVoices();if(voices.length){speak(voices);return}let done=false;const finish=()=>{if(done)return;done=true;speechSynthesis.removeEventListener('voiceschanged',onVoices);speak(speechSynthesis.getVoices())};const onVoices=()=>{if(speechSynthesis.getVoices().length)finish()};speechSynthesis.addEventListener('voiceschanged',onVoices);setTimeout(finish,1500)}
 function leoStartListening(){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){leoCoachNotice=s.lang==='ru'?'Голосовой ввод недоступен в этом браузере. Используй кнопки-подсказки Лео.':'Wprowadzanie głosowe nie jest dostępne w tej przeglądarce. Użyj przycisków podpowiedzi Leo.';render();return}if(leoRecognition){leoRecognition.abort();leoRecognition=null;return}const button=document.querySelector('[data-leo-mic]');const field=document.querySelector('#leo-coach-input');leoVoiceDraftPending=false;const recognition=new Recognition();leoRecognition=recognition;recognition.lang=s.page.startsWith('english')?'en-US':'pl-PL';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;if(button){button.textContent='⏹';button.setAttribute('aria-label',s.lang==='ru'?'Остановить запись':'Zatrzymaj słuchanie')}recognition.onresult=event=>{const transcript=event.results?.[0]?.[0]?.transcript||'';if(field&&transcript){field.value=transcript.slice(0,400);leoVoiceDraftPending=true}};recognition.onerror=event=>{if(event.error!=='aborted'){leoVoiceDraftPending=false;leoCoachNotice=s.lang==='ru'?'Не удалось распознать речь. Проверь разрешение на микрофон и попробуй ещё раз.':'Nie udało się rozpoznać mowy. Sprawdź dostęp do mikrofonu i spróbuj ponownie.';render()}};recognition.onend=()=>{leoRecognition=null;const mic=document.querySelector('[data-leo-mic]');if(mic){mic.textContent='🎙';mic.setAttribute('aria-label',s.lang==='ru'?'Говорить с Лео':'Mów do Leo')}if(leoVoiceDraftPending){leoVoiceDraftPending=false;document.querySelector('[data-leo-send]')?.click()}};try{recognition.start()}catch(error){leoRecognition=null;leoVoiceDraftPending=false;if(button)button.textContent='🎙';leoCoachNotice=s.lang==='ru'?'Не удалось включить микрофон.':'Nie udało się włączyć mikrofonu.';render()}}
-function playFeedback(ok){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.type='sine';o.frequency.setValueAtTime(ok?660:220,ctx.currentTime);if(ok)o.frequency.exponentialRampToValueAtTime(880,ctx.currentTime+.12);g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.07,ctx.currentTime+.015);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.2);o.start();o.stop(ctx.currentTime+.21);o.onended=()=>ctx.close()}}catch(e){}leoSpeak(ok?(s.lang==='ru'?'Молодец! Правильно!':'Brawo! Dobra odpowiedź!'):(s.lang==='ru'?'Ничего страшного. Попробуй ещё раз.':'Nic nie szkodzi. Spróbuj jeszcze raz.'))}
-function speechLanguageFor(text){const value=String(text||'');if(/[А-Яа-яЁё]/.test(value))return 'ru-RU';return s.lang==='ru'?'ru-RU':s.lang==='en'?'en-US':'pl-PL'}
+function playFeedback(ok){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.type='sine';o.frequency.setValueAtTime(ok?660:220,ctx.currentTime);if(ok)o.frequency.exponentialRampToValueAtTime(880,ctx.currentTime+.12);g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.07,ctx.currentTime+.015);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.2);o.start();o.stop(ctx.currentTime+.21);o.onended=()=>ctx.close()}}catch(e){}const message=ok?(s.lang==='ru'?'Молодец! Правильно!':'Brawo! Dobra odpowiedź!'):(s.lang==='ru'?'Ничего страшного. Попробуй ещё раз.':'Nic nie szkodzi. Spróbuj jeszcze raz.');leoSpeak(message,speechLanguageFor(message,s.lang))}
+function speechLanguageFor(text,preferredLanguage=s.lang){const value=String(text||'');if(/[А-Яа-яЁё]/.test(value))return 'ru-RU';return preferredLanguage==='en'?'en-US':preferredLanguage==='pl'?'pl-PL':'ru-RU'}
 function courseSpeechLanguage(){return s.page.startsWith('english')?'en-US':'pl-PL'}
 function say(x,mode='word'){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const targetLang=courseSpeechLanguage();const speak=voices=>{const voice=chooseSpeechVoice(voices,targetLang);if(!voice)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');const chunks=mode==='sentence'?splitSpeechSentences(x):[String(x)];chunks.filter(Boolean).forEach(chunk=>speechSynthesis.speak(createLeoUtterance(chunk,targetLang,voice,mode)))};const voices=speechSynthesis.getVoices();if(voices.length){speak(voices);return}let done=false;const finish=()=>{if(done)return;done=true;speechSynthesis.removeEventListener('voiceschanged',onVoices);speak(speechSynthesis.getVoices())};const onVoices=()=>{if(speechSynthesis.getVoices().length)finish()};speechSynthesis.addEventListener('voiceschanged',onVoices);setTimeout(finish,1500)}
-function saySequence(words){if(!('speechSynthesis'in window)||!words.length)return;speechSynthesis.cancel();const targetLang=speechLanguageFor(words[0]),voice=chooseSpeechVoice(speechSynthesis.getVoices(),targetLang);if(!voice)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');words.forEach(word=>speechSynthesis.speak(createLeoUtterance(word,targetLang,voice,'word')))}
+function saySequence(words){if(!('speechSynthesis'in window)||!words.length)return;speechSynthesis.cancel();const targetLang=speechLanguageFor(words[0],s.page.startsWith('english')?'en':'pl'),voice=chooseSpeechVoice(speechSynthesis.getVoices(),targetLang);if(!voice)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');words.forEach(word=>speechSynthesis.speak(createLeoUtterance(word,targetLang,voice,'word')))}
 function header(){const nav=[['polish','🇵🇱',s.lang==='ru'?'Польский':'Polski'],['english','🇬🇧',s.lang==='ru'?'Английский':'English'],['parents','👨‍👩‍👧',t().parents]];const polishPages=['polish','lessons','alphabet','words','games','adventures','videos'];const englishPages=['english','english-alphabet','english-games','english-videos'];const inPolish=polishPages.includes(s.page),inEnglish=englishPages.includes(s.page);return `<header class="topbar"><a class="brand" data-page="home"><span class="brand-mark">${leoImage('brand-dragon')}</span><span>Leo’s Language World<small>ŚWIAT JĘZYKÓW LEO</small></span></a><p class="top-subtitle">${t().subtitle}</p><div class="lang-switch"><button data-lang="ru" class="${s.lang==='ru'?'active':''}">RU</button><button data-lang="pl" class="${s.lang==='pl'?'active':''}">PL</button></div></header><nav class="nav">${nav.map(([id,ic,n])=>`<button data-page="${id}" class="nav-item ${(id==='polish'?inPolish:id==='english'?inEnglish:s.page===id)?'active':''}"><span>${ic}</span><b>${n}</b></button>`).join('')}</nav>${inPolish&&s.page!=='polish'?'<nav class="subnav">'+[['lessons','🗺️',t().lessons],['alphabet','🔤',t().alphabet],['words','📚',s.lang==='ru'?'Слова':'Słowa'],['games','🎲',t().games],['adventures','🏝️',t().adventures],['videos','▶️',s.lang==='ru'?'Видео с Лео':'Filmy z Leo']].map(([id,ic,n])=>`<button data-page="${id}" class="subnav-item ${s.page===id?'active':''}">${ic} ${n}</button>`).join('')+'</nav>':inEnglish?'<nav class="subnav">'+[['english','🗺️',s.lang==='ru'?'Учебный путь':'Learning path'],['english-adventures','🏝️',s.lang==='ru'?'Приключения':'Adventures'],['english-alphabet','🔤',s.lang==='ru'?'Алфавит':'Alphabet'],['english-games','🎲',t().games],['english-videos','▶️',s.lang==='ru'?'Видео с Лео':'Videos with Leo']].map(([id,ic,n])=>`<button data-page="${id}" class="subnav-item ${s.page===id?'active':''}">${ic} ${n}</button>`).join('')+'</nav>':''}`}
 function learningSchedule(){
  const days=[{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Главное направление: буквы, звуки и короткий урок.',reasonPl:'Główny kierunek: litery, dźwięki i krótka lekcja.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Закрепим польские буквы и слова.',reasonPl:'Utrwalimy polskie litery i słowa.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Небольшое дополнительное занятие по английскому.',reasonPl:'Krótkie dodatkowe ćwiczenie z angielskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Продолжим основной польский курс.',reasonPl:'Kontynuujemy główny kurs polskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Повторим знакомое и откроем новое.',reasonPl:'Powtórzymy znane rzeczy i poznamy coś nowego.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Играем со словами и слушаем английскую речь.',reasonPl:'Bawimy się słowami i słuchamy angielskiego.'},{key:'polish',minutes:8,ru:'Повторение',pl:'Powtórka',reasonRu:'Спокойно повторим то, что уже изучили.',reasonPl:'Spokojnie powtórzymy to, czego już się nauczyliśmy.'}];
@@ -264,12 +277,17 @@ function recommendedStudy(preferred){
  if(preferred==='polish'&&unlocked)return {kind:'polish',course:unlocked};
  if(unlocked)return {kind:'polish',course:unlocked};
  if(next)return {kind:'english',unit:next};
- return {kind:'polish-review',course:COURSE.find(x=>x.id===1)||COURSE[0]};
+ return {kind:'complete'};
 }
 const reminderDefaults={enabled:false,time:'17:00'};
 const reminderSettings=(()=>{try{return {...reminderDefaults,...JSON.parse(profileStorage.getItem('psk-reminder-settings')||'{}')}}catch(e){return {...reminderDefaults}}})();
 function startRecommendedStudy(preferred){
  const rec=recommendedStudy(preferred);
+ if(rec.kind==='complete'){
+  s.page='home';leoCoachOpen=true;
+  leoCoachNotice=s.leoExplanationLanguage==='en'?'You have completed every lesson! Choose a course whenever you want to review.':s.leoExplanationLanguage==='pl'?'Ukończyłeś wszystkie lekcje! Wybierz kurs, aby coś powtórzyć.':'Ты прошёл все уроки! Выбери курс, если захочешь что-нибудь повторить.';
+  render();return;
+ }
  if(rec.kind==='polish'||rec.kind==='polish-review'){
   s.page='lessons';s.lessonId=rec.course.id;s.lessonStep=0;s.lessonActive=true;s.lessonAudioPlayed=false;s.feedback='';savePolishLessonState();
   s.reaction=s.lang==='ru'?(rec.kind==='polish-review'?'Лео выбрал повторение. Давай спокойно потренируемся!':'Пора заниматься! Начнём с польского урока.'):(rec.kind==='polish-review'?'Czas na powtórkę. Poćwiczmy spokojnie!':'Czas na naukę! Zaczynamy lekcję polskiego.');
