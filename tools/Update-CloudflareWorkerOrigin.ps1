@@ -12,7 +12,6 @@ $UrlPath = Join-Path $StateDir 'leo-tunnel-url.txt'
 $LogPath = Join-Path $StateDir 'cloudflare-origin-sync.log'
 $TaskName = 'PolskiSwiatKids-CloudflareOriginSync'
 $StatusPath = Join-Path $StateDir 'cloudflare-origin-sync-status.json'
-$SecretFingerprintPath = Join-Path $StateDir 'local-ai-secret.sha256'
 $ApiRoot = 'https://api.cloudflare.com/client/v4'
 Add-Type -AssemblyName System.Net.Http
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
@@ -146,143 +145,16 @@ try {
     if (-not (Test-Path -LiteralPath $UrlPath)) { throw 'Leo tunnel URL file was not found.' }
     $origin = (Get-Content -LiteralPath $UrlPath -Raw).Trim().TrimEnd('/')
     $uri = [Uri]$origin
-    if ($uri.Scheme -ne 'https' -or $uri.Host -notmatch '^[a-z0-9-]+\.trycloudflare\.com    $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
-    if ([string]::IsNullOrWhiteSpace([string]$latest.id)) {
-        throw 'Cloudflare did not return the latest Worker version ID.'
-    }
-
-    $deploymentList = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
-    $activeDeployment = @($deploymentList.deployments | Select-Object -First 1)[0]
-    Assert-CloudflareDeploymentBaseline -LatestVersionId ([string]$latest.id) -Deployment $activeDeployment | Out-Null
-
-    $bindings = @($latest.bindings)
-    $originBindings = @($bindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
-    if ($originBindings.Count -gt 1) {
-        throw 'The latest Worker version contains duplicate LOCAL_AI_ORIGIN bindings. No Cloudflare settings were changed.'
-    }
-    if ($originBindings.Count -eq 1 -and $originBindings[0].type -ne 'plain_text') {
-        throw 'LOCAL_AI_ORIGIN is not a plain_text binding. No Cloudflare settings were changed.'
-    }
-    $existingOrigin = if ($originBindings.Count -eq 1) { [string]$originBindings[0].text } else { '' }
-    if ($existingOrigin -eq $origin) {
-        $previousStatus = Get-OriginSyncStatus
-        Write-Log 'Tunnel health passed; Cloudflare LOCAL_AI_ORIGIN is already current.'
-        if ($previousStatus -eq 'failed') {
-            Send-OriginSyncTelegram 'Leo tunnel and Cloudflare origin synchronization have recovered. Health checks passed and the Worker origin is current.'
-        }
-        Set-OriginSyncStatus -Status 'healthy'
-        Write-Host 'No Cloudflare change needed; LOCAL_AI_ORIGIN already matches the healthy Leo tunnel.' -ForegroundColor Green
-        exit 0
-    }
-
-    $expectedOther = Get-OtherBindingsFingerprint -Bindings $bindings
-    $patchBody = [ordered]@{
-        env = [ordered]@{
-            LOCAL_AI_ORIGIN = [ordered]@{
-                type = 'plain_text'
-                text = $origin
-            }
-        }
-    }
-    $updated = Invoke-CloudflareRequest -Method 'PATCH' -Uri ($workerVersionRoot + '/versions/latest?deploy=true') -Token $config.Token -JsonBody $patchBody
-    if ([string]::IsNullOrWhiteSpace([string]$updated.id) -or [string]$updated.id -eq [string]$latest.id) {
-        throw 'Cloudflare did not return a new Worker version after the origin update.'
-    }
-
-    $verifiedBindings = @($updated.bindings)
-    $verified = @($verifiedBindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
-    if ($verified.Count -ne 1 -or $verified[0].type -ne 'plain_text' -or $verified[0].text -ne $origin) {
-        throw 'Cloudflare accepted the request but LOCAL_AI_ORIGIN could not be verified in the returned version.'
-    }
-    $actualOther = Get-OtherBindingsFingerprint -Bindings $verifiedBindings
-    if ($expectedOther -ne $actualOther) {
-        throw 'Cloudflare returned unexpected changes to other Worker bindings; manual inspection is required.'
-    }
-
-    $deploymentVerified = $false
-    for ($attempt = 0; $attempt -lt 5; $attempt++) {
-        $afterDeployments = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
-        $afterActive = @($afterDeployments.deployments | Select-Object -First 1)[0]
-        $afterVersions = @($afterActive.versions)
-        if ($afterVersions.Count -eq 1 -and [double]$afterVersions[0].percentage -eq 100 -and
-            [string]$afterVersions[0].version_id -eq [string]$updated.id) {
-            $deploymentVerified = $true
-            break
-        }
-        Start-Sleep -Seconds 2
-    }
-    if (-not $deploymentVerified) {
-        throw 'The new Worker version was created, but the active 100% deployment could not be verified. Check Cloudflare deployment history manually.'
-    }
-
-    Write-Log 'Updated Cloudflare LOCAL_AI_ORIGIN after a successful Leo health check.'
-    Set-OriginSyncStatus -Status 'healthy'
-    Send-OriginSyncTelegram 'Leo Cloudflare tunnel origin was updated. The Worker version and 100% deployment were verified successfully.'
-    Write-Host 'Cloudflare LOCAL_AI_ORIGIN updated and verified.' -ForegroundColor Green
-} catch {
-    $previousStatus = Get-OriginSyncStatus
-    Write-Log ('ERROR: ' + $_.Exception.Message)
-    if ($previousStatus -ne 'failed') {
-        Send-OriginSyncTelegram 'Leo Cloudflare origin synchronization failed. Check cloudflare-origin-sync.log on the Windows computer. Repeated alerts are suppressed until recovery.'
-    }
-    Set-OriginSyncStatus -Status 'failed'
-    Write-Host ('Origin sync failed: ' + $_.Exception.Message) -ForegroundColor Red
-    exit 1
-}
- -or $uri.AbsolutePath -ne '/') {
+    if ($uri.Scheme -ne 'https' -or $uri.Host -notmatch '^[a-z0-9-]+\.trycloudflare\.com$' -or $uri.AbsolutePath -ne '/') {
         throw 'Leo tunnel URL must be an HTTPS Quick Tunnel origin without a path, query, or fragment.'
     }
-
-    $config = Get-Config
-    $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'User')
-    if ([string]::IsNullOrWhiteSpace($proxySecret)) {
-        $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Machine')
-    }
-    if ([string]::IsNullOrWhiteSpace($proxySecret)) {
-        $proxySecret = [Environment]::GetEnvironmentVariable('AI_PROXY_SECRET', 'Process')
-    }
-    if ([string]::IsNullOrWhiteSpace($proxySecret) -or $proxySecret.Length -lt 32) {
-        throw 'AI_PROXY_SECRET is missing or too short. No Cloudflare settings were changed.'
-    }
-
-    # The local health endpoint is intentionally protected by X-Worker-Secret.
-    # Never probe it without the same credential used by the Worker.
-    $health = Invoke-RestMethod -Uri ($origin + '/health') -Headers @{ 'X-Worker-Secret' = $proxySecret } -TimeoutSec 8
+    $health = Invoke-RestMethod -Uri ($origin + '/health') -TimeoutSec 8
     if (-not $health.ok -or -not $health.modelConfigured -or -not $health.ollamaAvailable -or -not $health.proxyAuthConfigured -or -not $health.dataProxyAuthConfigured) {
         throw 'Leo API health check did not confirm the model, Ollama, API proxy authentication, and data proxy authentication.'
     }
 
+    $config = Get-Config
     $scriptName = [Uri]::EscapeDataString($config.WorkerName)
-    $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
-    $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
-
-    # Cloudflare does not expose secret values for comparison. Keep only a local
-    # SHA-256 fingerprint so the secret is uploaded only when it changes.
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        $secretBytes = [Text.Encoding]::UTF8.GetBytes($proxySecret)
-        $fingerprint = [BitConverter]::ToString($sha.ComputeHash($secretBytes)).Replace('-', '').ToLowerInvariant()
-    } finally {
-        $sha.Dispose()
-    }
-    $lastFingerprint = if (Test-Path -LiteralPath $SecretFingerprintPath) {
-        (Get-Content -LiteralPath $SecretFingerprintPath -Raw).Trim()
-    } else { '' }
-
-    if ($lastFingerprint -ne $fingerprint) {
-        $secretUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/secrets"
-        $secretResult = Invoke-CloudflareRequest -Method 'PUT' -Uri $secretUri -Token $config.Token -JsonBody @{
-            name = 'LOCAL_AI_SECRET'
-            text = $proxySecret
-            type = 'secret_text'
-        }
-        if ($secretResult.name -ne 'LOCAL_AI_SECRET' -or $secretResult.type -ne 'secret_text') {
-            throw 'Cloudflare did not confirm the LOCAL_AI_SECRET binding. The local fingerprint was not updated.'
-        }
-        Set-Content -LiteralPath $SecretFingerprintPath -Value $fingerprint -Encoding ASCII
-        Write-Log 'Synchronized the protected local AI credential to the Cloudflare Worker secret binding.'
-    }
-
     $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
     $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
     $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
