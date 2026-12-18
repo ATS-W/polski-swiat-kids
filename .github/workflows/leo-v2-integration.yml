@@ -14,6 +14,7 @@ on:
       - ".github/workflows/leo-v2-integration.yml"
   push:
     branches:
+      - feature/leo-ai-contract-v2
       - feature/leo-tutor-ui-v2
       - feature/leo-tutor-policy-v2
     paths:
