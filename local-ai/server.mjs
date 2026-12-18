@@ -348,6 +348,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     let reply = await generate(baseSystem);
+    if (!reply && isV2Request) {
+      const structuredRetryInstruction = [
+        'STRUCTURED RESPONSE RETRY: The previous model output did not satisfy the required JSON response contract.',
+        'Return exactly one JSON object with schemaVersion set to 2, message containing the child-facing answer, and suggestedAction set to null.',
+        'Do not include Markdown fences, commentary, or additional keys.'
+      ].join(' ');
+      reply = await generate([baseSystem, structuredRetryInstruction].join('\n\n'));
+    }
+    if (!reply && isV2Request) {
+      reply = fallbackReply({
+        language: tutorRequest.targetLanguage,
+        responseLanguage: tutorRequest.explanationLanguage,
+        userMessage: messages[messages.length - 1].content
+      });
+    }
     if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
 
     let quality = validateCombined({
