@@ -41,9 +41,12 @@ test('all learning progress reads and writes use profile-scoped storage', () => 
   assert.match(main, /profileStorage\.setItem\('psk-english-xp'/);
 });
 
-test('Leo receives the active first name and greets the child by name', () => {
-  assert.match(main, /childName:activeChildProfile\(\)\?\.name\|\|''/);
+test('Leo greets locally using the active first name without sending it in the AI progress snapshot', () => {
   assert.ok(main.includes("childName?(ru?'Привет, ':'Cześć, ')+escHtml(childName)"));
+  const start = main.indexOf('function leoProgressSnapshot(){');
+  const end = main.indexOf('const englishMastered=', start);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(main.slice(start, end), /childName/);
 });
 
 test('child-facing Leo companion has no free-text field and keeps voice plus guided prompts', () => {
