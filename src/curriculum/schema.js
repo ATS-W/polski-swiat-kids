@@ -73,3 +73,49 @@ export function validateCurriculum(lessons) {
   }
   return { valid: errors.length === 0, errors };
 }
+
+
+/**
+ * Release gate for lesson content. Structural validity is not proof that a
+ * lesson is ready for children: draft metadata must never be published as a
+ * playable lesson.
+ */
+export function validatePublishableCurriculum(lessons) {
+  const structural = validateCurriculum(lessons);
+  const errors = [...structural.errors];
+  if (!Array.isArray(lessons)) return { valid: false, errors };
+
+  for (const lesson of lessons) {
+    const id = lesson?.id || '<unknown>';
+    if (lesson?.publicationStatus !== 'ready') {
+      errors.push(id + ': publicationStatus must be ready');
+    }
+    if (!Array.isArray(lesson?.vocabulary) || lesson.vocabulary.length === 0) {
+      errors.push(id + ': publishable lessons require authored vocabulary');
+    }
+    if (lesson?.cefrLevel !== 'pre-a1' && (!Array.isArray(lesson?.grammar) || lesson.grammar.length === 0)) {
+      errors.push(id + ': A1 and above require an authored grammar sequence');
+    }
+    if (!Array.isArray(lesson?.activities) || lesson.activities.length === 0) {
+      errors.push(id + ': publishable lessons require authored activities');
+    } else {
+      lesson.activities.forEach((activity, index) => {
+        if (activity?.contentStatus !== 'ready' ||
+            !nonEmptyString(activity?.prompt) ||
+            !isObject(activity?.stimulus) ||
+            !Object.hasOwn(activity, 'answerKey') ||
+            !isObject(activity?.feedback)) {
+          errors.push(id + ': activities[' + index + '] is not fully authored');
+        }
+      });
+    }
+    if (!isObject(lesson?.assessment) || lesson.assessment.status !== 'ready' ||
+        !Array.isArray(lesson.assessment.items) || lesson.assessment.items.length === 0) {
+      errors.push(id + ': assessment is not authored and reviewed');
+    }
+    if (!isObject(lesson?.completionCriteria) || lesson.completionCriteria.status !== 'ready') {
+      errors.push(id + ': completion criteria are not calibrated');
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
