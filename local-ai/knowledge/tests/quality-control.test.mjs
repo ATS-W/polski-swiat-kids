@@ -119,7 +119,7 @@ test('rejects mixed Polish and English markers in English explanation', () => {
     language: 'English',
     responseLanguage: 'en',
     userMessage: 'Help me.',
-    reply: 'The word cat jest małe. Choose a picture.'
+    reply: 'The word cat jest małe oraz wybierz a picture.'
   });
   assert.equal(result.ok, false);
   assert.ok(result.failures.some(item => item.code === 'language-mix'));
