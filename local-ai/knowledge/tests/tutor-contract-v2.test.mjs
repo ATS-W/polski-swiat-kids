@@ -5,7 +5,7 @@ import {
   toLegacyTutorResponse,
   validateTutorRequestV2,
   validateTutorResponseV2
-} from '../contract-v2.mjs';
+} from '../../tutor/contract-v2.mjs';
 
 function validRequest(overrides = {}) {
   return {
