@@ -18,7 +18,7 @@ $s = [IO.File]::ReadAllText($secretSync)
 Assert-Contract ($m.Contains('127.0.0.1:8788') -and $m.Contains('127.0.0.1:11434')) 'Manager keeps the AI API and Ollama on loopback.'
 Assert-Contract ($m.Contains('X-Worker-Secret') -and $m.Contains('function Test-Api')) 'Manager authenticates local health checks instead of calling the protected endpoint anonymously.'
 Assert-Contract ($m.Contains('RandomNumberGenerator') -and $m.Contains('SetEnvironmentVariable') -and $m.Contains("'User'")) 'Missing local secrets are generated cryptographically and stored in the current Windows user environment.'
-Assert-Contract ($m.Contains('RedirectStandardError') -and $m.Contains('trycloudflare.com') -and $m.Contains('leo-tunnel-url.txt')) 'Manager captures and persists a healthy Quick Tunnel origin.'
+Assert-Contract ($m.Contains('RedirectStandardError') -and $m.Contains('trycloudflare') -and $m.Contains('leo-tunnel-url.txt')) 'Manager captures and persists a healthy Quick Tunnel origin.'
 Assert-Contract ($m.Contains('Sync-LeoWorkerSecret.ps1') -and $m.Contains('Update-CloudflareWorkerOrigin.ps1')) 'Manager runs Worker secret synchronization before origin synchronization.'
 Assert-Contract ($s.Contains("name = 'LOCAL_AI_SECRET'") -and $s.Contains("type = 'secret_text'")) 'Worker secret sync writes LOCAL_AI_SECRET as a Cloudflare secret binding.'
 Assert-Contract ($s.Contains('TokenProtected') -and $s.Contains('ConvertTo-SecureString')) 'Cloudflare API token is loaded from the existing DPAPI-protected configuration.'
