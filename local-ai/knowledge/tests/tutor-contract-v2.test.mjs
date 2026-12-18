@@ -4,7 +4,8 @@ import {
   adaptLegacyTutorRequest,
   toLegacyTutorResponse,
   validateTutorRequestV2,
-  validateTutorResponseV2
+  validateTutorResponseV2,
+  parseTutorModelResponseV2
 } from '../../tutor/contract-v2.mjs';
 
 function validRequest(overrides = {}) {
@@ -114,4 +115,27 @@ test('legacy UI adapter returns only the existing reply field', () => {
     message: 'Cześć!',
     suggestedAction: null
   }), { reply: 'Cześć!' });
+});
+
+
+test('parses and validates a structured model response instead of accepting arbitrary plain text', () => {
+  const request = validRequest();
+  const parsed = parseTutorModelResponseV2(JSON.stringify({
+    schemaVersion: 2,
+    message: 'Послушай слово и выбери картинку.',
+    suggestedAction: null
+  }), request);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.value.message, 'Послушай слово и выбери картинку.');
+});
+
+test('rejects malformed JSON and model-generated unrequested actions', () => {
+  const request = validRequest();
+  assert.equal(parseTutorModelResponseV2('Just a plain text answer', request).ok, false);
+  const action = parseTutorModelResponseV2(JSON.stringify({
+    schemaVersion: 2,
+    message: 'Откроем следующий урок.',
+    suggestedAction: { type: 'open_lesson', lessonId: 'pl-2' }
+  }), request);
+  assert.equal(action.ok, false);
 });
