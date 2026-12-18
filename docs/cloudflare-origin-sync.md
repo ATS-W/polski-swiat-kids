@@ -23,6 +23,12 @@ If any precondition or verification fails, the updater stops and logs a redacted
 
 Run once manually with `-Once` to test. Logs contain status messages only, never the API token.
 
+## Scheduled task identity and Telegram events
+
+The scheduled task must run as the same interactive Windows user who configured the Cloudflare token. The token is protected with Windows DPAPI, which is user-bound; running the task as a different account or as SYSTEM can make decryption fail. The installer explicitly records the current user as the task principal and uses an interactive logon.
+
+If the optional Telegram notification helper is configured for that same user, the synchronizer sends a notification when the Worker origin is changed, when synchronization first fails, and when service recovers. Repeated failures are deduplicated so the two-minute task does not flood the chat. Notification text is generic and does not include the origin, account ID, API token or secrets.
+
 Cloudflare references:
 - [Patch Latest Worker Version](https://developers.cloudflare.com/api/workers/versions/latest/methods/edit/) — JSON Merge Patch creates a new version; `deploy=true` deploys it to 100%.
 - [List Worker Deployments](https://developers.cloudflare.com/api/workers/deployments/methods/list/) — the first deployment is the latest active deployment.

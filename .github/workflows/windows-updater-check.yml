@@ -50,7 +50,9 @@ jobs:
       - name: Run updater transaction contract tests
         shell: pwsh
         run: ./tools/tests/Test-UpdaterContract.ps1
-
+      - name: Run Cloudflare origin sync contract tests
+        shell: pwsh
+        run: ./tools/tests/Test-CloudflareOriginSyncContract.ps1
       - name: Set up Node.js for SQLite integration
         uses: actions/setup-node@v4
         with:

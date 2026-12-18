@@ -11,12 +11,39 @@ $ConfigPath = Join-Path $StateDir 'cloudflare-origin-sync.json'
 $UrlPath = Join-Path $StateDir 'leo-tunnel-url.txt'
 $LogPath = Join-Path $StateDir 'cloudflare-origin-sync.log'
 $TaskName = 'PolskiSwiatKids-CloudflareOriginSync'
+$StatusPath = Join-Path $StateDir 'cloudflare-origin-sync-status.json'
 $ApiRoot = 'https://api.cloudflare.com/client/v4'
 Add-Type -AssemblyName System.Net.Http
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogPath -Encoding UTF8 -Value ('{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message)
+}
+
+. (Join-Path $PSScriptRoot 'Telegram-Notifications.ps1')
+
+function Get-OriginSyncStatus {
+    if (-not (Test-Path -LiteralPath $StatusPath)) { return 'unknown' }
+    try {
+        $state = Get-Content -LiteralPath $StatusPath -Raw | ConvertFrom-Json
+        if ($state.Status -in @('healthy', 'failed')) { return [string]$state.Status }
+    } catch { }
+    return 'unknown'
+}
+
+function Set-OriginSyncStatus([ValidateSet('healthy', 'failed')][string]$Status) {
+    [ordered]@{
+        Status = $Status
+        UpdatedAt = (Get-Date).ToUniversalTime().ToString('o')
+    } | ConvertTo-Json | Set-Content -LiteralPath $StatusPath -Encoding UTF8
+}
+
+function Send-OriginSyncTelegram([string]$Message) {
+    try {
+        [void](Send-TelegramNotification $Message)
+    } catch {
+        Write-Log 'Telegram origin-sync notification failed; synchronization continues.'
+    }
 }
 
 function Get-Config {
@@ -45,6 +72,7 @@ function Invoke-CloudflareRequest([string]$Method, [string]$Uri, [string]$Token,
             $content = [System.Net.Http.StringContent]::new($json, [Text.Encoding]::UTF8, 'application/json')
             $request.Content = $content
         }
+        $client.Timeout = [TimeSpan]::FromSeconds(15)
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $raw = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         if (-not $response.IsSuccessStatusCode) { throw "Cloudflare API returned HTTP $([int]$response.StatusCode)." }
@@ -53,6 +81,7 @@ function Invoke-CloudflareRequest([string]$Method, [string]$Uri, [string]$Token,
         return $payload.result
     } finally {
         if ($content) { $content.Dispose() }
+        if ($response) { $response.Dispose() }
         $request.Dispose()
         $client.Dispose()
     }
@@ -101,7 +130,8 @@ if ($InstallTask) {
     $logon = New-ScheduledTaskTrigger -AtLogOn
     $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration (New-TimeSpan -Days 3650)
     $settings = New-ScheduledTaskSettingsSet -Hidden -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($logon, $repeat) -Settings $settings -Description 'Synchronizes the healthy Leo Quick Tunnel origin to the Cloudflare Worker.' -Force | Out-Null
+    $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($logon, $repeat) -Settings $settings -Principal $principal -Description 'Synchronizes the healthy Leo Quick Tunnel origin to the Cloudflare Worker as the DPAPI-configuring user.' -Force | Out-Null
     Write-Host "Installed separate hidden task $TaskName. Existing Watchdog and AutoUpdate tasks are not modified." -ForegroundColor Green
     exit 0
 }
@@ -146,7 +176,12 @@ try {
     }
     $existingOrigin = if ($originBindings.Count -eq 1) { [string]$originBindings[0].text } else { '' }
     if ($existingOrigin -eq $origin) {
+        $previousStatus = Get-OriginSyncStatus
         Write-Log 'Tunnel health passed; Cloudflare LOCAL_AI_ORIGIN is already current.'
+        if ($previousStatus -eq 'failed') {
+            Send-OriginSyncTelegram 'Leo tunnel and Cloudflare origin synchronization have recovered. Health checks passed and the Worker origin is current.'
+        }
+        Set-OriginSyncStatus -Status 'healthy'
         Write-Host 'No Cloudflare change needed; LOCAL_AI_ORIGIN already matches the healthy Leo tunnel.' -ForegroundColor Green
         exit 0
     }
@@ -192,9 +227,16 @@ try {
     }
 
     Write-Log 'Updated Cloudflare LOCAL_AI_ORIGIN after a successful Leo health check.'
+    Set-OriginSyncStatus -Status 'healthy'
+    Send-OriginSyncTelegram 'Leo Cloudflare tunnel origin was updated. The Worker version and 100% deployment were verified successfully.'
     Write-Host 'Cloudflare LOCAL_AI_ORIGIN updated and verified.' -ForegroundColor Green
 } catch {
+    $previousStatus = Get-OriginSyncStatus
     Write-Log ('ERROR: ' + $_.Exception.Message)
+    if ($previousStatus -ne 'failed') {
+        Send-OriginSyncTelegram 'Leo Cloudflare origin synchronization failed. Check cloudflare-origin-sync.log on the Windows computer. Repeated alerts are suppressed until recovery.'
+    }
+    Set-OriginSyncStatus -Status 'failed'
     Write-Host ('Origin sync failed: ' + $_.Exception.Message) -ForegroundColor Red
     exit 1
 }
