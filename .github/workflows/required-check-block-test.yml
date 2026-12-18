@@ -1,0 +1,19 @@
+name: Required check blocking test
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Intentional failure for protection test
+        run: |
+          echo "Intentional failure: verifying required status check enforcement."
+          exit 1
