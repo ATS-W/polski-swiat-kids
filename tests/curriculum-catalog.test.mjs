@@ -32,8 +32,12 @@ test('Polish and English lesson IDs and progress namespaces stay isolated', () =
 });
 
 
-test('foundation lesson skeletons are explicitly draft and cannot pass the publication gate', () => {
-  assert.ok(ALL_FOUNDATION_CURRICULA.every(lesson => lesson.publicationStatus === 'draft'));
+test('only fully authored communication lessons pass the publication gate', () => {
+  const ready = ALL_FOUNDATION_CURRICULA.filter(lesson => lesson.publicationStatus === 'ready');
+  const draft = ALL_FOUNDATION_CURRICULA.filter(lesson => lesson.publicationStatus === 'draft');
+  assert.equal(ready.length, 8);
+  assert.equal(draft.length, 80);
+  assert.equal(validatePublishableCurriculum(ready).valid, true);
   const result = validatePublishableCurriculum(ALL_FOUNDATION_CURRICULA);
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes('publicationStatus must be ready')));
