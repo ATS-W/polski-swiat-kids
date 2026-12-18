@@ -3,6 +3,7 @@ const MAX_BODY_BYTES = 10_000;
 const MAX_DATA_BODY_BYTES = 256 * 1024;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 12;
+const AUTH_FAILURE_LIMIT = 5;
 const DATA_RATE_LIMIT = 120;
 const buckets = new Map();
 
@@ -112,7 +113,10 @@ export default {
       return Response.json({ error: 'AI gateway is not configured' }, { status: 503, headers });
     }
     if (!equalSecret(request.headers.get('X-Child-Code'), env.CHILD_ACCESS_CODE)) {
-      return Response.json({ error: 'Код доступа не подходит. Попроси родителя проверить его.' }, { status: 401, headers });
+      if (!allowed(ip, AUTH_FAILURE_LIMIT, 'child-auth')) {
+        return Response.json({ error: 'Слишком много неудачных попыток. Попробуй позже.' }, { status: 429, headers: noStore(headers) });
+      }
+      return Response.json({ error: 'Код доступа не подходит. Попроси родителя проверить его.' }, { status: 401, headers: noStore(headers) });
     }
     if (!allowed(ip)) {
       return Response.json({ error: 'Лео предлагает сделать небольшую паузу.' }, { status: 429, headers });
@@ -122,6 +126,7 @@ export default {
       try {
         const healthResponse = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/health', {
           method: 'GET',
+          headers: { 'X-Worker-Secret': env.LOCAL_AI_SECRET },
           signal: AbortSignal.timeout(7000)
         });
         const health = await healthResponse.json().catch(() => ({}));
