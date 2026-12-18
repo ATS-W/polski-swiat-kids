@@ -12,12 +12,23 @@ on:
       - "package-lock.json"
       - "vite.config.js"
       - ".github/workflows/leo-v2-integration.yml"
+  push:
+    branches:
+      - feature/leo-tutor-ui-v2
+      - feature/leo-tutor-policy-v2
+    paths:
+      - "src/**"
+      - "local-ai/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/leo-v2-integration.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: leo-v2-integration-${{ github.event.pull_request.number }}
+  group: leo-v2-integration-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout pull request merge result
+      - name: Checkout branch or pull request merge result
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -35,5 +46,11 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Run complete test suite and production build
-        run: npm run check
+      - name: Run full application validation
+        run: |
+          node --test ./local-ai/knowledge/tests/*.test.mjs
+          node --test ./cloudflare-worker/tests/*.test.mjs
+          node --test ./tests/*.test.mjs
+          node --test ./src/*.test.js
+          npm run test:data
+          npm run build
