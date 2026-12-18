@@ -37,7 +37,7 @@ const equal = (a, b) => {
 };
 const usernameOf = value => {
   const name = String(value || '').trim().normalize('NFC').toLowerCase();
-  return /^(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{N}\\p{P}\\p{S}]{3,32}$/u.test(name) ? name : '';
+  return /^(?=.*[\p{L}\p{N}])[\p{L}\p{N}\p{P}\p{S}]{3,32}$/u.test(name) ? name : '';
 };
 const childNameOf = value => {
   const name = String(value || '').trim().replace(/\s+/g, ' ');
