@@ -11,6 +11,7 @@ import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expa
 import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
 import { requestTutorV2 } from './tutor-api-v2.js';
+import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
@@ -23,39 +24,25 @@ window.addEventListener('storage',event=>{
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
-function leoTutorTargetLanguage(){return s.page.startsWith('english')?'English':'Polish';}
+function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
 function leoTutorLessonContext(){
- if(s.page==='lessons'&&s.lessonActive){
-  const course=COURSE.find(item=>item.id===Number(s.lessonId));
-  const task=course?.tasks?.[s.lessonStep];
-  if(!course)return null;
-  return {
-   lessonId:'polish-'+String(course.id),
-   title:courseName(course),
-   activityType:task?.kind||'lesson',
-   objective:task?(s.lang==='ru'?task.prompt:task.pl):''
-  };
- }
- if(s.englishUnitId&&s.englishUnitId!=='__review__'){
-  const unit=ENGLISH_COURSE.find(item=>item.id===s.englishUnitId);
-  if(!unit)return null;
-  return {
-   lessonId:'english-'+String(unit.id),
-   title:s.lang==='ru'?unit.ru:unit.pl,
-   activityType:'picture-choice',
-   objective:s.lang==='ru'?unit.descRu:unit.descPl
-  };
- }
- return null;
+ const polishCourse=s.page==='lessons'&&s.lessonActive?COURSE.find(item=>item.id===Number(s.lessonId)):null;
+ const polishTask=polishCourse?.tasks?.[s.lessonStep]||null;
+ const englishUnit=s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId):null;
+ return getLeoTutorLessonContext(s,{
+  polishCourse,
+  polishTask,
+  polishTitle:polishCourse?courseName(polishCourse):'',
+  polishObjective:polishTask?(s.lang==='ru'?polishTask.prompt:polishTask.pl):'',
+  englishUnit,
+  englishTitle:englishUnit?(s.lang==='ru'?englishUnit.ru:englishUnit.pl):'',
+  englishObjective:englishUnit?(s.lang==='ru'?englishUnit.descRu:englishUnit.descPl):''
+ });
 }
 function leoTutorLessonStage(){
- const declared=s.page==='lessons'&&s.lessonActive
-  ?COURSE.find(item=>item.id===Number(s.lessonId))?.cefrStage||COURSE.find(item=>item.id===Number(s.lessonId))?.cefrLevel
-  :s.englishUnitId&&s.englishUnitId!=='__review__'
-   ?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId)?.cefrStage||ENGLISH_COURSE.find(item=>item.id===s.englishUnitId)?.cefrLevel
-   :null;
- const stages={'pre-a1':'Pre-A1','a1':'A1','a2':'A2','b1':'B1','Pre-A1':'Pre-A1','A1':'A1','A2':'A2','B1':'B1'};
- return stages[declared]||null;
+ const polishCourse=s.page==='lessons'&&s.lessonActive?COURSE.find(item=>item.id===Number(s.lessonId)):null;
+ const englishUnit=s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId):null;
+ return getLeoTutorLessonStage(s,{polishCourse,englishUnit});
 }
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
