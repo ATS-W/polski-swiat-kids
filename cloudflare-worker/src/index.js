@@ -109,8 +109,8 @@ export default {
       }
     }
 
-    if (!env.CHILD_ACCESS_CODE) {
-      return Response.json({ error: 'AI gateway is not configured' }, { status: 503, headers });
+    if (typeof env.CHILD_ACCESS_CODE !== 'string' || env.CHILD_ACCESS_CODE.length < 16) {
+      return Response.json({ error: 'Child access code must be configured as a random value of at least 16 characters.' }, { status: 503, headers: noStore(headers) });
     }
     if (!equalSecret(request.headers.get('X-Child-Code'), env.CHILD_ACCESS_CODE)) {
       if (!allowed(ip, AUTH_FAILURE_LIMIT, 'child-auth')) {
