@@ -51,6 +51,12 @@ function Test-Api([string]$Secret, [string]$Url = $ApiUrl) {
         return ($h.ok -eq $true -and $h.modelConfigured -eq $true -and $h.ollamaAvailable -eq $true -and $h.proxyAuthConfigured -eq $true -and $h.dataProxyAuthConfigured -eq $true)
     } catch { return $false }
 }
+function Test-DataApi {
+    try {
+        $h = Invoke-RestMethod -Uri 'http://127.0.0.1:8789/health' -TimeoutSec 4
+        return ($h.ok -eq $true -and $h.database -eq 'sqlite' -and $h.proxyAuthConfigured -eq $true)
+    } catch { return $false }
+}
 function Start-Ollama {
     if (Test-Ollama) { Write-Log 'Ollama already responds.'; return }
     $cmd = Get-Command ollama.exe -ErrorAction Stop
@@ -146,7 +152,7 @@ try {
     $dataStarter = Join-Path $PSScriptRoot 'Start-DataServer.ps1'
     if (-not (Test-Path -LiteralPath $dataStarter)) { throw 'Start-DataServer.ps1 was not found.' }
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dataStarter
-    if ($LASTEXITCODE -ne 0) { throw 'SQLite data API startup or health check failed.' }
+    if ($LASTEXITCODE -ne 0 -or -not (Test-DataApi)) { throw 'SQLite data API startup or health check failed. The manager will retry on its next scheduled run.' }
     Start-Api -Secret $proxySecret -DataSecret $dataSecret
     $origin = Start-Tunnel -Secret $proxySecret
     $secretSync = Join-Path $PSScriptRoot 'Sync-LeoWorkerSecret.ps1'
