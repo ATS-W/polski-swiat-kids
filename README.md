@@ -12,6 +12,10 @@
 - Responsive layout for phones, tablets and desktops.
 - PWA manifest and service worker foundation.
 
+## Curriculum roadmap
+
+The planned CEFR curriculum from Pre-A1 through B1, including Polish/English lesson maps, legacy-content mapping, assessment rules and implementation acceptance criteria, is documented in [CEFR Curriculum Implementation Plan](docs/CEFR_CURRICULUM_IMPLEMENTATION_PLAN.md). The current implementation is a starter course and must not be presented as a completed CEFR pathway until the roadmap acceptance criteria are met.
+
 ## Development
 ```bash
 npm install
