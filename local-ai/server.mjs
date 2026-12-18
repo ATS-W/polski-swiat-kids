@@ -5,6 +5,7 @@ import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/qu
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
 import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
+import { buildTutorPolicyV2 } from './tutor/policy-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -304,7 +305,7 @@ const server = http.createServer(async (req, res) => {
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
     const responseLanguage = tutorRequest.explanationLanguage;
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\n\n');
+    const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';\n    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
