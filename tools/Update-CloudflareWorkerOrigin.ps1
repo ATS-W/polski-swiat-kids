@@ -168,6 +168,18 @@ try {
     }
 
     $scriptName = [Uri]::EscapeDataString($config.WorkerName)
+    $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
+    $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
+    $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
+    if ([string]::IsNullOrWhiteSpace([string]$latest.id)) {
+        throw 'Cloudflare did not return the latest Worker version ID.'
+    }
+
+    # Refuse to mutate secrets if the active deployment is already in an
+    # uncertain or split-traffic state.
+    $deploymentList = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
+    $activeDeployment = @($deploymentList.deployments | Select-Object -First 1)[0]
+    Assert-CloudflareDeploymentBaseline -LatestVersionId ([string]$latest.id) -Deployment $activeDeployment | Out-Null
 
     # Cloudflare never returns secret values. Store only a local SHA-256
     # fingerprint so the Worker secret is deployed only when the local value changes.
@@ -192,20 +204,57 @@ try {
         if ($secretResult.name -ne 'LOCAL_AI_SECRET' -or $secretResult.type -ne 'secret_text') {
             throw 'Cloudflare did not confirm the LOCAL_AI_SECRET binding. The local fingerprint was not updated.'
         }
+
+        $secretVersion = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
+        if ([string]::IsNullOrWhiteSpace([string]$secretVersion.id) -or [string]$secretVersion.id -eq [string]$latest.id) {
+            throw 'Cloudflare did not create a distinct Worker version for LOCAL_AI_SECRET.'
+        }
+
+        $afterSecretDeployments = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
+        $afterSecretActive = @($afterSecretDeployments.deployments | Select-Object -First 1)[0]
+        $afterSecretVersions = @($afterSecretActive.versions)
+        $secretVersionIsActive = $afterSecretVersions.Count -eq 1 -and
+            [double]$afterSecretVersions[0].percentage -eq 100 -and
+            [string]$afterSecretVersions[0].version_id -eq [string]$secretVersion.id
+
+        if (-not $secretVersionIsActive) {
+            $stillExpected = $afterSecretVersions.Count -eq 1 -and
+                [double]$afterSecretVersions[0].percentage -eq 100 -and
+                [string]$afterSecretVersions[0].version_id -eq [string]$latest.id
+            if (-not $stillExpected) {
+                throw 'Worker deployment changed unexpectedly while synchronizing LOCAL_AI_SECRET. No deployment was forced.'
+            }
+
+            $deploymentBody = @{
+                strategy = 'percentage'
+                versions = @(@{
+                    percentage = 100
+                    version_id = [string]$secretVersion.id
+                })
+            }
+            [void](Invoke-CloudflareRequest -Method 'POST' -Uri $deploymentsUri -Token $config.Token -JsonBody $deploymentBody)
+
+            $secretDeploymentVerified = $false
+            for ($attempt = 0; $attempt -lt 5; $attempt++) {
+                $verifyDeployments = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
+                $verifyActive = @($verifyDeployments.deployments | Select-Object -First 1)[0]
+                $verifyVersions = @($verifyActive.versions)
+                if ($verifyVersions.Count -eq 1 -and [double]$verifyVersions[0].percentage -eq 100 -and
+                    [string]$verifyVersions[0].version_id -eq [string]$secretVersion.id) {
+                    $secretDeploymentVerified = $true
+                    break
+                }
+                Start-Sleep -Seconds 2
+            }
+            if (-not $secretDeploymentVerified) {
+                throw 'LOCAL_AI_SECRET was uploaded, but its 100% Worker deployment could not be verified.'
+            }
+        }
+
+        $latest = $secretVersion
         Set-Content -LiteralPath $SecretFingerprintPath -Value $secretFingerprint -Encoding ASCII
-        Write-Log 'Synchronized the local AI credential to the Cloudflare Worker secret binding.'
+        Write-Log 'Synchronized and verified the local AI credential in the active Cloudflare Worker version.'
     }
-
-    $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
-    $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
-    $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
-    if ([string]::IsNullOrWhiteSpace([string]$latest.id)) {
-        throw 'Cloudflare did not return the latest Worker version ID.'
-    }
-
-    $deploymentList = Invoke-CloudflareRequest -Method 'GET' -Uri $deploymentsUri -Token $config.Token
-    $activeDeployment = @($deploymentList.deployments | Select-Object -First 1)[0]
-    Assert-CloudflareDeploymentBaseline -LatestVersionId ([string]$latest.id) -Deployment $activeDeployment | Out-Null
 
     $bindings = @($latest.bindings)
     $originBindings = @($bindings | Where-Object { $_.name -eq 'LOCAL_AI_ORIGIN' })
