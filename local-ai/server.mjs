@@ -294,7 +294,7 @@ const server = http.createServer(async (req, res) => {
       'CEFR STAGE: ' + (tutorRequest.stage || 'not supplied; do not infer a formal level'),
       'CURRENT LESSON CONTEXT: ' + lessonContext,
       'ALLOWED UI ACTION SUGGESTIONS: ' + (tutorRequest.allowedActions.join(', ') || 'none')
-    ].join('\\n');
+    ].join('\n');
     const references = await searchLanguageKnowledge({
       language: tutorRequest.targetLanguage,
       query: messages[messages.length - 1].content
@@ -302,7 +302,7 @@ const server = http.createServer(async (req, res) => {
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
     const responseLanguage = tutorRequest.explanationLanguage;
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\\n\\n');
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\n\n');
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
