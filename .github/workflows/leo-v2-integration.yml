@@ -1,0 +1,59 @@
+name: Leo V2 stacked integration checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/leo-ai-contract-v2
+      - feature/leo-tutor-ui-v2
+    paths:
+      - "src/**"
+      - "local-ai/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/leo-v2-integration.yml"
+  push:
+    branches:
+      - main
+      - feature/leo-ai-contract-v2
+      - feature/leo-tutor-ui-v2
+      - feature/leo-tutor-policy-v2
+    paths:
+      - "src/**"
+      - "local-ai/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/leo-v2-integration.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leo-v2-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Full application tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout branch or pull request merge result
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run full application validation
+        run: |
+          node --test ./local-ai/knowledge/tests/*.test.mjs
+          node --test ./cloudflare-worker/tests/*.test.mjs
+          node --test ./tests/*.test.mjs
+          node --test ./src/*.test.js
+          npm run test:data
+          npm run build

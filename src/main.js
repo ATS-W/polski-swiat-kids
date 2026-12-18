@@ -10,6 +10,8 @@ import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSe
 import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expansion.js';
 import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
+import { requestTutorV2 } from './tutor-api-v2.js';
+import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
@@ -22,6 +24,57 @@ window.addEventListener('storage',event=>{
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
+function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
+function leoTutorLessonContext(){
+ const options={};
+ if(s.page==='lessons'&&s.lessonActive){
+  const course=COURSE.find(item=>item.id===s.lessonId);
+  const task=course?.tasks[s.lessonStep];
+  if(course){
+   options.polishCourse=course;
+   options.polishTitle=course.topic
+    ?(s.leoExplanationLanguage==='ru'?course.topic.ru:course.topic.pl)
+    :courseName(course);
+  }
+  if(task){
+   options.polishTask=task;
+   if(s.leoExplanationLanguage==='ru')options.polishObjective=task.prompt;
+   else if(s.leoExplanationLanguage==='pl')options.polishObjective=task.pl||task.prompt;
+  }
+ }
+ if(s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'){
+  const unit=ENGLISH_COURSE.find(item=>item.id===s.englishUnitId);
+  if(unit){
+   options.englishUnit=unit;
+   if(s.leoExplanationLanguage==='ru'){
+    options.englishTitle=unit.ru;
+    options.englishObjective=unit.descRu;
+   }else if(s.leoExplanationLanguage==='pl'){
+    options.englishTitle=unit.pl;
+    options.englishObjective=unit.descPl;
+   }
+  }
+ }
+ return getLeoTutorLessonContext(s,options);
+}
+function leoTutorLessonStage(){
+ const polishCourse=s.page==='lessons'&&s.lessonActive?COURSE.find(item=>item.id===Number(s.lessonId)):null;
+ const englishUnit=s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId):null;
+ return getLeoTutorLessonStage(s,{polishCourse,englishUnit});
+}
+async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
+ return requestTutorV2({
+  apiBase:AI_TUTOR_API,
+  accessCode:leoAccessCode(),
+  targetLanguage:leoTutorTargetLanguage(),
+  explanationLanguage:s.leoExplanationLanguage||'ru',
+  mode,
+  stage:leoTutorLessonStage(),
+  messages,
+  lessonContext:leoTutorLessonContext(),
+  timeoutMs
+ });
+}
 let leoConnectionState='not-configured';
 let leoConnectionBusy=false;
 let leoConnectionDetail='';
@@ -517,12 +570,7 @@ async function leoProactiveCoach(message){
  if(leoCoachBusy||!AI_TUTOR_API)return;
  leoCoachBusy=true;leoCoachOpen=true;
  try{
-  const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;
-  const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:[{role:'user',content:message}],progress:leoProgressSnapshot()}),signal:AbortSignal.timeout(185000)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Object.assign(new Error(data.error||'Tutor unavailable'),{status:response.status});
-  if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('Empty tutor reply');
-  leoCoachNotice=data.reply.trim();
+  leoCoachNotice=await requestLeoTutor([{role:'user',content:message}],'hint',185000);
  }catch(error){
   leoCoachNotice=leoConnectionMessage(error);
  }finally{leoCoachBusy=false;render();}
@@ -696,12 +744,8 @@ app.addEventListener('click',async e=>{
  leoCoachBusy=true;leoCoachOpen=true;render();
  try{
   if(!AI_TUTOR_API)throw new Error('AI endpoint is not configured');
-  const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;
-  const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:leoCoachMessages,progress:leoProgressSnapshot()}),signal:AbortSignal.timeout(185000)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Object.assign(new Error(data.error||'AI unavailable'),{status:response.status});
-  const reply=String(data.reply||'').trim();
-  if(!reply)throw new Error('Empty tutor reply');
+  const mode=(s.page==='lessons'||s.page.startsWith('english'))?'lesson_coach':'dialogue';
+  const reply=await requestLeoTutor(leoCoachMessages,mode,185000);
   leoCoachMessages.push({role:'assistant',content:reply});leoCoachMessages=leoCoachMessages.slice(-8);leoCoachNotice=reply;
  }catch(error){
   leoCoachNotice=leoConnectionMessage(error);leoCoachMessages=leoCoachMessages.slice(0,-1);
@@ -710,7 +754,7 @@ app.addEventListener('click',async e=>{
   if(/что делать|что дальше|покажи|куда нажать|помоги|help|what next|where.*click|show me|co dalej|pomóż|pokaż|gdzie klik|zgadzam|kontynuuj|продолжай|согласен|дальше/i.test(message)){setTimeout(()=>leoShowGuide(true),80);}
  }
 });
-app.addEventListener('click',async e=>{const btn=e.target.closest('[data-ai-send]');if(!btn||aiChatBusy)return;const field=document.querySelector('#ai-chat-input');const message=(field?.value||'').trim();if(!message)return;if(message.length>400){aiChatError='Сообщение слишком длинное. Напиши короче.';render();return;}aiChatMessages.push({role:'user',content:message});aiChatMessages=aiChatMessages.slice(-8);aiChatBusy=true;aiChatError='';render();try{const targetLanguage=s.page.startsWith('english')?'English':'Polish';const progress={...leoProgressSnapshot(),language:targetLanguage,targetLanguage,interfaceLanguage:s.lang,explanationLanguage:s.leoExplanationLanguage||'ru'};let reply='';if(AI_TUTOR_API){try{const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:aiChatMessages,progress}),signal:AbortSignal.timeout(20000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Локальный ИИ временно недоступен.');if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('Лео пока не смог ответить.');reply=data.reply.trim();}catch(err){aiChatError=s.lang==='ru'?'Локальный ИИ сейчас недоступен. Лео продолжит занятие по учебной программе.':'Lokalne AI jest teraz niedostępne. Leo będzie kontynuować naukę według programu.';reply=leoFallbackReply(message);}}else{reply=leoFallbackReply(message);}aiChatMessages.push({role:'assistant',content:reply});aiChatMessages=aiChatMessages.slice(-8);}catch(err){aiChatError=err.message||'Ошибка соединения. Попробуй позже.';}finally{aiChatBusy=false;render();}});
+app.addEventListener('click',async e=>{const btn=e.target.closest('[data-ai-send]');if(!btn||aiChatBusy)return;const field=document.querySelector('#ai-chat-input');const message=(field?.value||'').trim();if(!message)return;if(message.length>400){aiChatError='Сообщение слишком длинное. Напиши короче.';render();return;}aiChatMessages.push({role:'user',content:message});aiChatMessages=aiChatMessages.slice(-8);aiChatBusy=true;aiChatError='';render();try{let reply='';if(AI_TUTOR_API){try{reply=await requestLeoTutor(aiChatMessages,'dialogue',20000);}catch(err){aiChatError=s.lang==='ru'?'Локальный ИИ сейчас недоступен. Лео продолжит занятие по учебной программе.':'Lokalne AI jest teraz niedostępne. Leo będzie kontynuować naukę według programu.';reply=leoFallbackReply(message);}}else{reply=leoFallbackReply(message);}aiChatMessages.push({role:'assistant',content:reply});aiChatMessages=aiChatMessages.slice(-8);}catch(err){aiChatError=err.message||'Ошибка соединения. Попробуй позже.';}finally{aiChatBusy=false;render();}});
 
 render();
 void autoConnectLeo();

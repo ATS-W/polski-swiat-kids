@@ -84,3 +84,53 @@ test('rejects Cyrillic text in Polish and English explanations', () => {
     assert.ok(result.failures.some(item => item.code === 'wrong-explanation-script'));
   }
 });
+
+test('rejects short English fragments inside Polish explanations', () => {
+  const result = validateReply({
+    language: 'Polish',
+    responseLanguage: 'pl',
+    userMessage: 'Pomóż mi.',
+    reply: 'Cześć! This is a cat. Wybierz obrazek.'
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.failures.some(item => item.code === 'language-mix'));
+});
+
+test('accepts all four course and explanation language combinations', () => {
+  const cases = [
+    { language: 'Polish', responseLanguage: 'ru', reply: 'Слово „kot” означает «кот». Давай послушаем это польское слово.' },
+    { language: 'English', responseLanguage: 'ru', reply: 'Слово „cat” означает «кошка». Давай повторим английское слово.' },
+    { language: 'Polish', responseLanguage: 'en', reply: 'The Polish word kot means cat. Let us repeat it.' },
+    { language: 'English', responseLanguage: 'pl', reply: 'Angielskie słowo cat oznacza kota. Posłuchaj i powtórz.' }
+  ];
+  for (const item of cases) {
+    const result = validateReply({
+      language: item.language,
+      responseLanguage: item.responseLanguage,
+      userMessage: 'Help me with this word.',
+      reply: item.reply
+    });
+    assert.equal(result.ok, true, item.language + ' course with ' + item.responseLanguage + ' explanation: ' + JSON.stringify(result.failures));
+  }
+});
+
+test('rejects mixed Polish and English markers in English explanation', () => {
+  const result = validateReply({
+    language: 'English',
+    responseLanguage: 'en',
+    userMessage: 'Help me.',
+    reply: 'The word cat jest małe oraz wybierz a picture.'
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.failures.some(item => item.code === 'language-mix'));
+});
+
+test('accepts concise English explanation without mistaking the word to for Polish', () => {
+  const result = validateReply({
+    language: 'English',
+    responseLanguage: 'en',
+    userMessage: 'What next?',
+    reply: 'The next step is to listen and choose a picture.'
+  });
+  assert.equal(result.ok, true);
+});
