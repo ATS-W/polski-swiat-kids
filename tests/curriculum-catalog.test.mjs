@@ -4,6 +4,7 @@ import {
   ALL_FOUNDATION_CURRICULA, POLISH_PRE_A1, POLISH_A1,
   ENGLISH_PRE_A1, ENGLISH_A1, validateFoundationCurricula
 } from '../src/curriculum/catalog.js';
+import { validatePublishableCurriculum } from '../src/curriculum/schema.js';
 
 test('foundation curriculum contains 20 Pre-A1 and 24 A1 lessons per language', () => {
   assert.deepEqual([POLISH_PRE_A1.length, POLISH_A1.length, ENGLISH_PRE_A1.length, ENGLISH_A1.length], [20, 24, 20, 24]);
@@ -28,4 +29,14 @@ test('Polish and English lesson IDs and progress namespaces stay isolated', () =
   assert.ok(POLISH_A1.every(lesson => lesson.id.startsWith('pl-')));
   assert.ok(ENGLISH_PRE_A1.every(lesson => lesson.id.startsWith('en-')));
   assert.ok(ENGLISH_A1.every(lesson => lesson.id.startsWith('en-')));
+});
+
+
+test('foundation lesson skeletons are explicitly draft and cannot pass the publication gate', () => {
+  assert.ok(ALL_FOUNDATION_CURRICULA.every(lesson => lesson.publicationStatus === 'draft'));
+  const result = validatePublishableCurriculum(ALL_FOUNDATION_CURRICULA);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes('publicationStatus must be ready')));
+  assert.ok(result.errors.some(error => error.includes('authored vocabulary')));
+  assert.ok(result.errors.some(error => error.includes('not authored and reviewed')));
 });
