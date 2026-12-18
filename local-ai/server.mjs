@@ -7,6 +7,7 @@ import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quali
 import { createDataProxy } from './data-proxy.mjs';
 import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, parseTutorModelResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
 import { buildTutorPolicyV2 } from './tutor/policy-v2.mjs';
+import { buildCuratedLetterResponse } from './tutor/curated-letter-responses-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -269,6 +270,15 @@ const server = http.createServer(async (req, res) => {
 
     const tutorRequest = adapted.contract;
     const messages = tutorRequest.messages;
+
+    // Use reviewed content for the beginner Polish Ą lesson instead of
+    // allowing a small local model to improvise its definition or translation.
+    if (isV2Request) {
+      const curatedResponse = buildCuratedLetterResponse(tutorRequest);
+      if (curatedResponse) {
+        return send(res, 200, curatedResponse, corsHeaders(origin));
+      }
+    }
     const progress = adapted.legacyProgress;
     const context = buildLegacyProgressContext(progress);
     const lessonContext = tutorRequest.lessonContext
