@@ -20,8 +20,8 @@ test('Parents section contains a dedicated Leo connection code control', () => {
   assert.match(app, /leoConnectionSettingsPanel\(\)/);
 });
 
-test('Leo connection code accepts a four-character family PIN', () => {
-  assert.match(app, /id="leo-connection-code" type="password" minlength="4" maxlength="128"/);
+test('Leo connection code requires a 16-character family access code', () => {
+  assert.match(app, /id="leo-connection-code" type="password" minlength="16" maxlength="128"/);
   assert.match(app, /if\(code\.length<4\|\|code\.length>128\)/);
   assert.match(app, /Код должен содержать от 4 до 128 символов\./);
 });
