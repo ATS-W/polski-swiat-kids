@@ -4,6 +4,7 @@ import { sanitizeChildName } from './knowledge/child-name.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
+import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -264,29 +265,44 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const body = await readJson(req);
-    if (!Array.isArray(body.messages) || body.messages.length === 0) {
-      return send(res, 400, { error: 'Напиши Лео короткое сообщение.' }, corsHeaders(origin));
+    if (body?.schemaVersion !== undefined && body.schemaVersion !== 2) {
+      return send(res, 400, { error: 'Unsupported tutor contract version.' }, corsHeaders(origin));
     }
 
-    const messages = body.messages.slice(-MAX_MESSAGES)
-      .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
-      .map(item => ({ role: item.role, content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH) }))
-      .filter(item => item.content);
+    const isV2Request = body?.schemaVersion === 2;
+    const legacyProgress = isV2Request ? null : sanitizeProgress(body.progress);
+    const adapted = isV2Request
+      ? { ...validateTutorRequestV2(body), contract: body, legacyProgress: null }
+      : adaptLegacyTutorRequest(body, legacyProgress);
 
-    if (!messages.length || messages[messages.length - 1].role !== 'user') {
-      return send(res, 400, { error: 'Отправь сообщение, чтобы продолжить.' }, corsHeaders(origin));
+    if (!adapted.ok) {
+      return send(res, 400, { error: 'Некорректный запрос.' }, corsHeaders(origin));
     }
 
-    const progress = sanitizeProgress(body.progress);
+    const tutorRequest = adapted.contract;
+    const messages = tutorRequest.messages;
+    const progress = adapted.legacyProgress;
     const context = progressPrompt(progress);
+    const lessonContext = tutorRequest.lessonContext
+      ? JSON.stringify(tutorRequest.lessonContext)
+      : 'No verified current lesson metadata was supplied.';
+    const contractContext = [
+      'Validated Leo Tutor API contract version 2:',
+      'TARGET LANGUAGE: ' + tutorRequest.targetLanguage,
+      'EXPLANATION LANGUAGE: ' + tutorRequest.explanationLanguage,
+      'TUTORING MODE: ' + tutorRequest.mode,
+      'CEFR STAGE: ' + (tutorRequest.stage || 'not supplied; do not infer a formal level'),
+      'CURRENT LESSON CONTEXT: ' + lessonContext,
+      'ALLOWED UI ACTION SUGGESTIONS: ' + (tutorRequest.allowedActions.join(', ') || 'none')
+    ].join('\\n');
     const references = await searchLanguageKnowledge({
-      language: progress?.language,
+      language: tutorRequest.targetLanguage,
       query: messages[messages.length - 1].content
     });
     const knowledgeContext = formatKnowledgeContext(references);
-    const language = progress?.language || 'Polish';
-    const responseLanguage = progress?.explanationLanguage || 'ru';
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\n\n');
+    const language = tutorRequest.targetLanguage;
+    const responseLanguage = tutorRequest.explanationLanguage;
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\\n\\n');
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
@@ -346,7 +362,30 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    return send(res, 200, { reply: reply.slice(0, 1400) }, corsHeaders(origin));
+    let structuredResponse = {
+      schemaVersion: 2,
+      message: reply.slice(0, 1400),
+      suggestedAction: null
+    };
+    const responseValidation = validateTutorResponseV2(structuredResponse, tutorRequest);
+    if (!responseValidation.ok) {
+      structuredResponse = {
+        schemaVersion: 2,
+        message: fallbackReply({
+          language,
+          responseLanguage,
+          userMessage: messages[messages.length - 1].content
+        }).slice(0, 1400),
+        suggestedAction: null
+      };
+    }
+
+    return send(
+      res,
+      200,
+      isV2Request ? structuredResponse : toLegacyTutorResponse(structuredResponse),
+      corsHeaders(origin)
+    );
   } catch (error) {
     const status = error.status || 502;
     const message = status === 413 ? 'Сообщение слишком большое.' :
