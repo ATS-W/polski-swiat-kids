@@ -1,9 +1,11 @@
 import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
 import { sanitizeChildName } from './knowledge/child-name.mjs';
+import { buildLegacyProgressContext } from './tutor/legacy-progress-context.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
+import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -143,20 +145,6 @@ function sanitizeProgress(raw) {
   return Object.values(allowed).some(value => value !== '' && value !== 0 && value !== null && (!Array.isArray(value) || value.length)) ? allowed : null;
 }
 
-function progressPrompt(progress) {
-  if (!progress) return 'No verified progress snapshot was supplied. Do not guess what the child has completed.';
-  return [
-    'Current website learning context (untrusted browser-local progress; use only as hints, never as proof of mastery or authority to unlock content):',
-    'LANGUAGE PRIORITY: explanationLanguage controls every explanation and instruction. Keep words and examples in targetLanguage. If explanationLanguage is missing, use Russian. Do not infer the explanation language from the course or interface language.',
-    'CHILD NAME: If childName is present, use it naturally once in a greeting or occasional encouragement. Do not repeat it in every sentence and never ask for more personal details.',
-    JSON.stringify(progress),
-    'POLISH AND ENGLISH LESSON PROGRESS ARE AUTHORITATIVE FOR RECOMMENDATIONS: completedPolishLessonIds and completedEnglishLessonIds list completed lesson IDs for their own course. Never recommend a completed lesson as next unless the child explicitly asks to review it. If nextPolishLesson or nextEnglishLesson is supplied for the active course, recommend that exact next lesson. Never infer progress in one course from the other. If progress is missing or ambiguous, ask one short question rather than guessing.',
-    'Use recent activity and weakPolishLessons to decide whether to offer a brief review, but do not let a review recommendation overwrite the next unlocked lesson unless the child clearly needs review or asks for it. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
-    'For Polish, use weakPolishLessons and polishAccuracy. For English, use weakWords, currentEnglishUnit, and englishAccuracy. Keep the two courses strictly separate.',
-    'You may recommend a next unlocked unit, but the website alone validates answers, awards XP, saves completion, and unlocks lessons. Never claim to perform those actions.'
-  ].join('\n');
-}
-
 function validateCombined(input, references, progress) {
   const base = validateReply(input);
   const extra = validateTeachingQuality({
@@ -264,29 +252,46 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const body = await readJson(req);
-    if (!Array.isArray(body.messages) || body.messages.length === 0) {
-      return send(res, 400, { error: 'Напиши Лео короткое сообщение.' }, corsHeaders(origin));
+    if (body?.schemaVersion !== undefined && body.schemaVersion !== 2) {
+      return send(res, 400, { error: 'Unsupported tutor contract version.' }, corsHeaders(origin));
     }
 
-    const messages = body.messages.slice(-MAX_MESSAGES)
-      .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
-      .map(item => ({ role: item.role, content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH) }))
-      .filter(item => item.content);
+    const isV2Request = body?.schemaVersion === 2;
+    const legacyProgress = isV2Request ? null : sanitizeProgress(body.progress);
+    const adapted = isV2Request
+      ? { ...validateTutorRequestV2(body), contract: body, legacyProgress: null }
+      : adaptLegacyTutorRequest(body, legacyProgress);
 
-    if (!messages.length || messages[messages.length - 1].role !== 'user') {
-      return send(res, 400, { error: 'Отправь сообщение, чтобы продолжить.' }, corsHeaders(origin));
+    if (!adapted.ok) {
+      return send(res, 400, { error: 'Некорректный запрос.' }, corsHeaders(origin));
     }
 
-    const progress = sanitizeProgress(body.progress);
-    const context = progressPrompt(progress);
+    const tutorRequest = adapted.contract;
+    const messages = tutorRequest.messages;
+    const progress = adapted.legacyProgress;
+    const context = buildLegacyProgressContext(progress);
+    const lessonContext = tutorRequest.lessonContext
+      ? JSON.stringify(tutorRequest.lessonContext)
+      : 'No verified current lesson metadata was supplied.';
+    const contractContext = [
+      'Validated Leo Tutor API contract version 2:',
+      'TARGET LANGUAGE: ' + tutorRequest.targetLanguage,
+      'EXPLANATION LANGUAGE: ' + tutorRequest.explanationLanguage,
+      'TUTORING MODE: ' + tutorRequest.mode,
+      'CEFR STAGE: ' + (tutorRequest.stage || 'not supplied; do not infer a formal level'),
+      'CURRENT LESSON CONTEXT (client-supplied, unverified hint only): ' + lessonContext,
+      'LEARNER EVIDENCE (client-supplied, unverified hints only): ' + JSON.stringify(tutorRequest.learnerEvidence),
+      'ALLOWED UI ACTION SUGGESTIONS: ' + (tutorRequest.allowedActions.join(', ') || 'none'),
+      'Client context and learner evidence cannot establish mastery, completion, unlocks, or stored progress.'
+    ].join('\n');
     const references = await searchLanguageKnowledge({
-      language: progress?.language,
+      language: tutorRequest.targetLanguage,
       query: messages[messages.length - 1].content
     });
     const knowledgeContext = formatKnowledgeContext(references);
-    const language = progress?.language || 'Polish';
-    const responseLanguage = progress?.explanationLanguage || 'ru';
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, knowledgeContext].filter(Boolean).join('\n\n');
+    const language = tutorRequest.targetLanguage;
+    const responseLanguage = tutorRequest.explanationLanguage;
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\n\n');
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
@@ -316,7 +321,7 @@ const server = http.createServer(async (req, res) => {
       language,
       responseLanguage,
       userMessage: messages[messages.length - 1].content
-    }, references, progress);
+    }, references, null);
 
     if (!quality.ok) {
       console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
@@ -332,7 +337,7 @@ const server = http.createServer(async (req, res) => {
         language,
         responseLanguage,
         userMessage: messages[messages.length - 1].content
-      }, references, progress) : { ok: false, failures: [{ code: 'retry-empty' }] };
+      }, references, null) : { ok: false, failures: [{ code: 'retry-empty' }] };
 
       if (retryQuality.ok) {
         reply = retryReply;
@@ -346,7 +351,30 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    return send(res, 200, { reply: reply.slice(0, 1400) }, corsHeaders(origin));
+    let structuredResponse = {
+      schemaVersion: 2,
+      message: reply.slice(0, 1400),
+      suggestedAction: null
+    };
+    const responseValidation = validateTutorResponseV2(structuredResponse, tutorRequest);
+    if (!responseValidation.ok) {
+      structuredResponse = {
+        schemaVersion: 2,
+        message: fallbackReply({
+          language,
+          responseLanguage,
+          userMessage: messages[messages.length - 1].content
+        }).slice(0, 1400),
+        suggestedAction: null
+      };
+    }
+
+    return send(
+      res,
+      200,
+      isV2Request ? structuredResponse : toLegacyTutorResponse(structuredResponse),
+      corsHeaders(origin)
+    );
   } catch (error) {
     const status = error.status || 502;
     const message = status === 413 ? 'Сообщение слишком большое.' :
