@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
+import { getLeoSpeechLanguage, getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 
 test('keeps an active Polish lesson only on the Polish lesson page', () => {
   const state = { page: 'lessons', lessonActive: true, lessonId: 7, englishUnitId: 'colors' };
@@ -86,4 +86,10 @@ test('returns the active course CEFR stage when the matching course data is supp
     {page:'english',englishUnitId:'colors'},
     {englishUnit:{cefrLevel:'A1'}}
   ),'A1');
+});
+
+test('uses the explanation language for Leo speech while respecting Russian text',()=>{
+  assert.equal(getLeoSpeechLanguage('Hello! Let us learn.', 'en'),'en-US');
+  assert.equal(getLeoSpeechLanguage('Cześć! Uczmy się.', 'pl'),'pl-PL');
+  assert.equal(getLeoSpeechLanguage('Привет! Учимся.', 'en'),'ru-RU');
 });
