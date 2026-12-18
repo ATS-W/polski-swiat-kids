@@ -7,12 +7,22 @@ test('builds a v2 request with independent target and explanation languages', ()
     targetLanguage: 'English',
     explanationLanguage: 'ru',
     mode: 'lesson_coach',
+    stage: 'Pre-A1',
     messages: [{ role: 'user', content: 'Help me with this lesson' }],
-    lessonContext: { lessonId: 'english-unit-1', activityType: 'lesson' }
+    lessonContext: {
+      lessonId: 'english-unit-1',
+      title: 'Greetings',
+      activityType: 'picture-choice',
+      objective: 'Recognise and respond to basic greetings.'
+    }
   });
   assert.equal(request.schemaVersion, 2);
   assert.equal(request.targetLanguage, 'English');
   assert.equal(request.explanationLanguage, 'ru');
+  assert.equal(request.stage, 'Pre-A1');
+  assert.equal(request.lessonContext.title, 'Greetings');
+  assert.equal(request.lessonContext.activityType, 'picture-choice');
+  assert.equal(request.lessonContext.objective, 'Recognise and respond to basic greetings.');
   assert.deepEqual(request.learnerEvidence, []);
   assert.deepEqual(request.allowedActions, []);
   assert.equal(request.lessonContext.lessonId, 'english-unit-1');
