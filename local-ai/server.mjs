@@ -4,7 +4,7 @@ import { sanitizeChildName } from './knowledge/child-name.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
-import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
+import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, parseTutorModelResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
 import { buildTutorPolicyV2 } from './tutor/policy-v2.mjs';
 
 const HOST = '127.0.0.1';
@@ -308,6 +308,17 @@ const server = http.createServer(async (req, res) => {
     const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';
     const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
 
+    const tutorResponseFormatV2 = {
+      type: 'object',
+      properties: {
+        schemaVersion: { type: 'integer', const: 2 },
+        message: { type: 'string' },
+        suggestedAction: { type: 'null' }
+      },
+      required: ['schemaVersion', 'message', 'suggestedAction'],
+      additionalProperties: false
+    };
+
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
         method: 'POST',
@@ -316,16 +327,24 @@ const server = http.createServer(async (req, res) => {
         body: JSON.stringify({
           model: OLLAMA_MODEL,
           stream: false,
+          ...(isV2Request ? { format: tutorResponseFormatV2 } : {}),
           messages: [
             { role: 'system', content: systemContent },
             ...messages
           ],
-          options: { temperature: 0.15, num_predict: 150, num_ctx: 3072 }
+          options: { temperature: 0.15, num_predict: 220, num_ctx: 3072 }
         })
       });
       if (!response.ok) return '';
       const result = await response.json();
-      return typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+      const content = typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+      if (!isV2Request) return content;
+      const parsed = parseTutorModelResponseV2(content, tutorRequest);
+      if (!parsed.ok) {
+        console.warn('[Leo contract] Rejected malformed structured model response:', parsed.errors.join(', '));
+        return '';
+      }
+      return parsed.value.message.trim();
     }
 
     let reply = await generate(baseSystem);
