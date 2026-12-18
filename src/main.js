@@ -10,6 +10,7 @@ import { createOddOneOutRound, createSentenceRound, createRhymeRound, evaluateSe
 import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expansion.js';
 import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
+import { requestTutorV2 } from './tutor-api-v2.js';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
@@ -22,6 +23,25 @@ window.addEventListener('storage',event=>{
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
+function leoTutorTargetLanguage(){return s.page.startsWith('english')?'English':'Polish';}
+function leoTutorLessonContext(){
+ if(s.page==='lessons'&&s.lessonActive)return {lessonId:'polish-'+String(s.lessonId),activityType:'lesson'};
+ if(s.englishUnitId&&s.englishUnitId!=='__review__')return {lessonId:'english-'+String(s.englishUnitId),activityType:'lesson'};
+ return null;
+}
+async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
+ return requestTutorV2({
+  apiBase:AI_TUTOR_API,
+  accessCode:leoAccessCode(),
+  targetLanguage:leoTutorTargetLanguage(),
+  explanationLanguage:s.leoExplanationLanguage||'ru',
+  mode,
+  stage:null,
+  messages,
+  lessonContext:leoTutorLessonContext(),
+  timeoutMs
+ });
+}
 let leoConnectionState='not-configured';
 let leoConnectionBusy=false;
 let leoConnectionDetail='';
@@ -97,8 +117,7 @@ const ENGLISH_COURSE=[
 {id:'family',ru:'Моя семья',pl:'Moja rodzina',descRu:'Назови близких людей.',descPl:'Nazywaj bliskie osoby.',phrase:'This is my mum.',phraseRu:'Это моя мама.',phrasePl:'To jest moja mama.',words:[['mum','мама','mama','👩'],['dad','папа','tata','👨'],['sister','сестра','siostra','👧'],['brother','брат','brat','👦'],['baby','малыш','dziecko','👶']]},
 {id:'toys',ru:'Игрушки',pl:'Zabawki',descRu:'Выучи названия любимых игрушек.',descPl:'Poznaj nazwy ulubionych zabawek.',phrase:'I have a ball.',phraseRu:'У меня есть мяч.',phrasePl:'Mam piłkę.',words:[['ball','мяч','piłka','⚽'],['doll','кукла','lalka','🪆'],['car','машинка','samochód','🚗'],['teddy bear','плюшевый мишка','miś pluszowy','🧸'],['kite','воздушный змей','latawiec','🪁']]},
 {id:'food',ru:'Еда',pl:'Jedzenie',descRu:'Выучи простые названия еды.',descPl:'Poznaj proste nazwy jedzenia.',phrase:'I like apples.',phraseRu:'Мне нравятся яблоки.',phrasePl:'Lubię jabłka.',words:[['apple','яблоко','jabłko','🍎'],['banana','банан','banan','🍌'],['bread','хлеб','chleb','🍞'],['milk','молоко','mleko','🥛'],['water','вода','woda','💧']]},
-{id:'body',ru:'Моё тело',pl:'Moje ciało',descRu:'Назови части тела.',descPl:'Nazywaj części ciała.',phrase:'Touch your nose.',phraseRu:'Дотронься до носа.',phrasePl:'Dotknij nosa.',words:[['head','голова','głowa','🙂'],['eyes','глаза','oczy','👀'],['nose','нос','nos','👃'],['mouth','рот','usta','👄'],['hands','руки','ręce','🙌']]},
-{id:'clothes',ru:'Одежда',pl:'Ubrania',descRu:'Познакомься с названиями одежды.',descPl:'Poznaj nazwy ubrań.',phrase:'My hat is blue.',phraseRu:'Моя шапка синяя.',phrasePl:'Moja czapka jest niebieska.',words:[['hat','шапка','czapka','🧢'],['shirt','рубашка','koszula','👕'],['shoes','обувь','buty','👟'],['socks','носки','skarpetki','🧦'],['coat','пальто','płaszcz','🧥']]},
+{id:'body',ru:'Моё тело',pl:'Moje ciało',descRu:'Назови части тела.',descPl:'Nazywaj części ciała.',phrase:'Touch your nose.',phraseRu:'Дотронься до носа.',phrasePl:'Dotknij nosa.',words:[['head','голова','głowa','🙂'],['eyes','глаза','oczy','👀'],['nose','нос','nos','👃'],['mouth','рот','usta','👄'],['hands','руки','ręce','🙌']]},{id:'clothes',ru:'Одежда',pl:'Ubrania',descRu:'Познакомься с названиями одежды.',descPl:'Poznaj nazwy ubrań.',phrase:'My hat is blue.',phraseRu:'Моя шапка синяя.',phrasePl:'Moja czapka jest niebieska.',words:[['hat','шапка','czapka','🧢'],['shirt','рубашка','koszula','👕'],['shoes','обувь','buty','👟'],['socks','носки','skarpetki','🧦'],['coat','пальто','płaszcz','🧥']]},
 {id:'school',ru:'В школе',pl:'W szkole',descRu:'Выучи названия школьных предметов.',descPl:'Poznaj nazwy szkolnych przedmiotów.',phrase:'This is my book.',phraseRu:'Это моя книга.',phrasePl:'To jest moja książka.',words:[['book','книга','książka','📘'],['pen','ручка','długopis','🖊️'],['pencil','карандаш','ołówek','✏️'],['bag','рюкзак','plecak','🎒'],['desk','парта','biurko','🪑']]},
 {id:'weather',ru:'Погода',pl:'Pogoda',descRu:'Расскажи, какая сегодня погода.',descPl:'Opowiedz, jaka jest dziś pogoda.',phrase:'It is sunny.',phraseRu:'Солнечно.',phrasePl:'Jest słonecznie.',words:[['sunny','солнечно','słonecznie','☀️'],['rainy','дождливо','deszczowo','🌧️'],['cloudy','облачно','pochmurno','☁️'],['windy','ветрено','wietrznie','🌬️'],['snowy','снежно','śnieżnie','❄️']]},
 {id:'actions',ru:'Действия',pl:'Czynności',descRu:'Понимай простые команды.',descPl:'Rozumiej proste polecenia.',phrase:'Jump and clap!',phraseRu:'Прыгай и хлопай!',phrasePl:'Skacz i klaszcz!',words:[['run','бежать','biegać','🏃'],['jump','прыгать','skakać','🤸'],['clap','хлопать','klaskać','👏'],['sit','сидеть','siedzieć','🪑'],['dance','танцевать','tańczyć','💃']]}
@@ -197,8 +216,7 @@ function say(x,mode='word'){if(!('speechSynthesis'in window))return;speechSynthe
 function saySequence(words){if(!('speechSynthesis'in window)||!words.length)return;speechSynthesis.cancel();const targetLang=speechLanguageFor(words[0]),voice=chooseSpeechVoice(speechSynthesis.getVoices(),targetLang);if(!voice)console.warn('Leo: no dedicated voice for '+targetLang+'; using the browser speech fallback.');words.forEach(word=>speechSynthesis.speak(createLeoUtterance(word,targetLang,voice,'word')))}
 function header(){const nav=[['polish','🇵🇱',s.lang==='ru'?'Польский':'Polski'],['english','🇬🇧',s.lang==='ru'?'Английский':'English'],['parents','👨‍👩‍👧',t().parents]];const polishPages=['polish','lessons','alphabet','words','games','adventures','videos'];const englishPages=['english','english-alphabet','english-games','english-videos'];const inPolish=polishPages.includes(s.page),inEnglish=englishPages.includes(s.page);return `<header class="topbar"><a class="brand" data-page="home"><span class="brand-mark">${leoImage('brand-dragon')}</span><span>Leo’s Language World<small>ŚWIAT JĘZYKÓW LEO</small></span></a><p class="top-subtitle">${t().subtitle}</p><div class="lang-switch"><button data-lang="ru" class="${s.lang==='ru'?'active':''}">RU</button><button data-lang="pl" class="${s.lang==='pl'?'active':''}">PL</button></div></header><nav class="nav">${nav.map(([id,ic,n])=>`<button data-page="${id}" class="nav-item ${(id==='polish'?inPolish:id==='english'?inEnglish:s.page===id)?'active':''}"><span>${ic}</span><b>${n}</b></button>`).join('')}</nav>${inPolish&&s.page!=='polish'?'<nav class="subnav">'+[['lessons','🗺️',t().lessons],['alphabet','🔤',t().alphabet],['words','📚',s.lang==='ru'?'Слова':'Słowa'],['games','🎲',t().games],['adventures','🏝️',t().adventures],['videos','▶️',s.lang==='ru'?'Видео с Лео':'Filmy z Leo']].map(([id,ic,n])=>`<button data-page="${id}" class="subnav-item ${s.page===id?'active':''}">${ic} ${n}</button>`).join('')+'</nav>':inEnglish?'<nav class="subnav">'+[['english','🗺️',s.lang==='ru'?'Учебный путь':'Learning path'],['english-adventures','🏝️',s.lang==='ru'?'Приключения':'Adventures'],['english-alphabet','🔤',s.lang==='ru'?'Алфавит':'Alphabet'],['english-games','🎲',t().games],['english-videos','▶️',s.lang==='ru'?'Видео с Лео':'Videos with Leo']].map(([id,ic,n])=>`<button data-page="${id}" class="subnav-item ${s.page===id?'active':''}">${ic} ${n}</button>`).join('')+'</nav>':''}`}
 function learningSchedule(){
- const days=[{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Главное направление: буквы, звуки и короткий урок.',reasonPl:'Główny kierunek: litery, dźwięki i krótka lekcja.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Закрепим польские буквы и слова.',reasonPl:'Utrwalimy polskie litery i słowa.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Небольшое дополнительное занятие по английскому.',reasonPl:'Krótkie dodatkowe ćwiczenie z angielskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Продолжим основной польский курс.',reasonPl:'Kontynuujemy główny kurs polskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Повторим знакомое и откроем новое.',reasonPl:'Powtórzymy znane rzeczy i poznamy coś nowego.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Играем со словами и слушаем английскую речь.',reasonPl:'Bawimy się słowami i słuchamy angielskiego.'},{key:'polish',minutes:8,ru:'Повторение',pl:'Powtórka',reasonRu:'Спокойно повторим то, что уже изучили.',reasonPl:'Spokojnie powtórzymy to, czego już się nauczyliśmy.'}];
- const d=days[new Date().getDay()],ru=s.lang==='ru';
+ const days=[{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Главное направление: буквы, звуки и короткий урок.',reasonPl:'Główny kierunek: litery, dźwięki i krótka lekcja.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Закрепим польские буквы и слова.',reasonPl:'Utrwalimy polskie litery i słowa.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Небольшое дополнительное занятие по английскому.',reasonPl:'Krótkie dodatkowe ćwiczenie z angielskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Продолжим основной польский курс.',reasonPl:'Kontynuujemy główny kurs polskiego.'},{key:'polish',minutes:10,ru:'Польский',pl:'Polski',reasonRu:'Повторим знакомое и откроем новое.',reasonPl:'Powtórzymy znane rzeczy i poznamy coś nowego.'},{key:'english',minutes:8,ru:'Английский',pl:'Angielski',reasonRu:'Играем со словами и слушаем английскую речь.',reasonPl:'Bawimy się słowami i słuchamy angielskiego.'},{key:'polish',minutes:8,ru:'Повторение',pl:'Powtórka',reasonRu:'Спокойно повторим то, что уже изучили.',reasonPl:'Spokojnie powtórzymy to, czego już się nauczyliśmy.'}]; const d=days[new Date().getDay()],ru=s.lang==='ru';
  const weak=polishWeakLessons()[0],engWeak=englishWeakWords();
  const polishErrors=weak?weak.errors:0,englishErrors=engWeak.reduce((n,w)=>n+englishWordStat(w[0]).errors,0);
  let selected=d;
@@ -297,8 +315,7 @@ if(s.gameMode==='build'){
  if(s.gameMode==='memory'){
 const finished=s.memoryMatched.length===12;
 return '<section class="page-heading"><span class="eyebrow">🧠 MEMORY</span><h1>'+(ru?'Найди пару':'Znajdź parę')+'</h1><p>'+(ru?'Открой карточки и найди картинку к каждому польскому слову.':'Odkrywaj karty i dopasuj obrazek do każdego polskiego słowa.')+'</p></section>'+back+'<section class="mini-game-panel"><div class="mini-game-stats"><span>🃏 '+(ru?'Ходы':'Ruchy')+': '+s.memoryMoves+'</span><span>⭐ '+s.memoryMatched.length/2+'/6</span></div><div class="memory-grid">'+s.memoryDeck.map((card,i)=>{const visible=s.memoryOpen.includes(i)||s.memoryMatched.includes(i);return '<button class="memory-card '+(visible?'revealed ':'')+(s.memoryMatched.includes(i)?'matched':'')+'" data-memory-card="'+i+'" '+(s.memoryMatched.includes(i)?'disabled':'')+'>'+(visible?(card.kind==='picture'?picture(card.pic):'<b>'+card.word+'</b>'):'<span class="memory-question">?</span>')+'</button>'}).join('')+'</div><p class="feedback" aria-live="polite">'+(finished?(ru?'Все пары найдены! Отличная память!':'Wszystkie pary znalezione! Świetna pamięć!'):s.memoryFeedback)+'</p>'+(finished?'<button class="primary" data-game-start="memory">'+(ru?'Играть ещё':'Zagraj ponownie')+' ↻</button>':'<button class="secondary" data-memory-reset>'+(ru?'Перемешать карточки':'Wymieszaj karty')+' ↻</button>')+'</section>';
-}
-if(s.gameMode==='missing'){
+}if(s.gameMode==='missing'){
 const items=s.missingRound||[];const remaining=items.filter((w,i)=>i!==s.missingIndex);
 const missingCard=(w,extra='')=>'<div class="missing-card '+extra+'">'+picture(w.pic)+'<b>'+w.word+'</b><button type="button" class="missing-sound" data-missing-say="'+w.key+'" aria-label="'+(ru?'Послушать слово':'Posłuchaj słowa')+'">🔊</button></div>';
 return '<section class="page-heading"><span class="eyebrow">👀 '+(ru?'ТРЕНИРУЕМ ПАМЯТЬ':'ĆWICZYMY PAMIĘĆ')+'</span><h1>'+(ru?'Что пропало?':'Czego brakuje?')+'</h1><p>'+(ru?'Запомни пять картинок. Одна исчезнет — выбери её среди вариантов!':'Zapamiętaj pięć obrazków. Jeden zniknie — wybierz go spośród odpowiedzi.')+'</p></section>'+back+'<section class="mini-game-panel"><div class="missing-grid">'+(s.missingPhase==='show'?items.map(w=>missingCard(w)).join(''):remaining.map(w=>missingCard(w,'missing-stay')).join(''))+'</div>'+(s.missingPhase==='show'?'':'<h3 class="missing-prompt">'+(ru?'Какая картинка исчезла?':'Którego obrazka brakuje?')+'</h3><div class="missing-answers">'+s.missingChoices.map((w,i)=>'<div class="missing-answer-wrap"><button class="missing-card missing-choice" data-missing-choice="'+i+'" '+(s.missingPhase==='result'?'disabled':'')+'>'+picture(w.pic)+'<b>'+w.word+'</b></button><button type="button" class="missing-sound" data-missing-say="'+w.key+'" aria-label="'+(ru?'Послушать слово':'Posłuchaj słowa')+'">🔊</button></div>').join('')+'</div>')+'<p class="feedback" aria-live="polite">'+(s.missingFeedback||(s.missingPhase==='show'?(ru?'Смотри внимательно и запоминай!':'Patrz uważnie i zapamiętaj!'):(ru?'Выбери исчезнувшую картинку.':'Wybierz brakujący obrazek.')))+'</p>'+(s.missingPhase==='show'?'<button class="primary" data-missing-hide>'+(ru?'Запомнил!':'Zapamiętałem!')+' →</button>':(s.missingPhase==='result'?'<button class="primary" data-game-start="missing">'+(ru?'Следующий раунд':'Następna runda')+' →</button>':''))+'</section>';
@@ -397,8 +414,7 @@ function videosPage(){const ru=s.lang==='ru',lang=s.videoLanguage||'pl',all=[...
  };
  if(/(привет|hello|hi|cześć|czesc)/i.test(q))return tr[language].hello;
  if(/(спасибо|thank you|dziekuje|dziękuję)/i.test(q))return tr[language].thanks;
- if(/(цвет|color|kolor|красн|red|blue|син)/i.test(q))return tr[language].colors;
- if(/(кот|кошка|cat|pies|собак|dog|животн|animal)/i.test(q))return tr[language].animals;
+ if(/(цвет|color|kolor|красн|red|blue|син)/i.test(q))return tr[language].colors; if(/(кот|кошка|cat|pies|собак|dog|животн|animal)/i.test(q))return tr[language].animals;
  if(/(повтор|трудн|ошиб|repeat|practice|powtór|powtor)/i.test(q))return tr[language].practice;
  if(/(помог|help|не понимаю|не знаю|nie rozumiem)/i.test(q))return tr[language].help;
  return tr[language].default;
@@ -497,8 +513,7 @@ function leoCoachCopy(){
  };
  if(s.page==='english'&&s.englishUnitId){
   const target=s.englishIndex===-1?{selector:'[data-english-practice]',stage:'practice'}:getEnglishLessonCoachTarget({audioPlayed:s.englishAudioPlayed,answered:s.englishAnswered});
-  const selector=target.selector;
-  return {text:tr('Послушай английское слово и выбери подходящую картинку. Если трудно — я подскажу.','Posłuchaj angielskiego słowa i wybierz odpowiedni obrazek. Jeśli to trudne — podpowiem.','Listen to the English word and choose the matching picture. I can help if it is hard.'),selector,hint:tr(s.englishIndex===-1?'Нажми, чтобы начать упражнение.':s.englishAnswered?'Нажми, чтобы перейти дальше.':!s.englishAudioPlayed?'Сначала послушай слово.':'Выбери подходящую картинку.',s.englishIndex===-1?'Kliknij, aby rozpocząć ćwiczenie.':s.englishAnswered?'Kliknij, aby przejść dalej.':!s.englishAudioPlayed?'Najpierw posłuchaj słowa.':'Wybierz odpowiedni obrazek.',s.englishIndex===-1?'Tap to start the exercise.':s.englishAnswered?'Tap to continue.':!s.englishAudioPlayed?'Listen to the word first.':'Choose the matching picture.'),page:'english'};
+  const selector=target.selector;  return {text:tr('Послушай английское слово и выбери подходящую картинку. Если трудно — я подскажу.','Posłuchaj angielskiego słowa i wybierz odpowiedni obrazek. Jeśli to trudne — podpowiem.','Listen to the English word and choose the matching picture. I can help if it is hard.'),selector,hint:tr(s.englishIndex===-1?'Нажми, чтобы начать упражнение.':s.englishAnswered?'Нажми, чтобы перейти дальше.':!s.englishAudioPlayed?'Сначала послушай слово.':'Выбери подходящую картинку.',s.englishIndex===-1?'Kliknij, aby rozpocząć ćwiczenie.':s.englishAnswered?'Kliknij, aby przejść dalej.':!s.englishAudioPlayed?'Najpierw posłuchaj słowa.':'Wybierz odpowiedni obrazek.',s.englishIndex===-1?'Tap to start the exercise.':s.englishAnswered?'Tap to continue.':!s.englishAudioPlayed?'Listen to the word first.':'Choose the matching picture.'),page:'english'};
  }
  if(s.page==='english'&&!s.englishUnitId&&englishWeakWords().length){
   return {text:tr('Некоторые английские слова стоит повторить. Давай потренируемся.','Niektóre angielskie słowa warto powtórzyć. Poćwiczmy.','Some English words need more practice. Let’s review them.'),selector:'[data-english-review]',hint:tr('Нажми «Повторить сложные слова».','Kliknij „Powtórz trudne słowa”.','Tap “Review difficult words”.'),page:'english'};
@@ -517,12 +532,7 @@ async function leoProactiveCoach(message){
  if(leoCoachBusy||!AI_TUTOR_API)return;
  leoCoachBusy=true;leoCoachOpen=true;
  try{
-  const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;
-  const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:[{role:'user',content:message}],progress:leoProgressSnapshot()}),signal:AbortSignal.timeout(185000)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Object.assign(new Error(data.error||'Tutor unavailable'),{status:response.status});
-  if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('Empty tutor reply');
-  leoCoachNotice=data.reply.trim();
+  leoCoachNotice=await requestLeoTutor([{role:'user',content:message}],'hint',185000);
  }catch(error){
   leoCoachNotice=leoConnectionMessage(error);
  }finally{leoCoachBusy=false;render();}
@@ -597,8 +607,7 @@ app.addEventListener('submit',async e=>{
    if(pin!==confirmPin){showError(ru?'PIN-коды не совпадают.':'Kody PIN nie są zgodne.');return;}
    const salt=crypto.getRandomValues(new Uint8Array(16));
    const hash=await parentPinHash(pin,salt);
-   saved={salt:Array.from(salt,b=>b.toString(16).padStart(2,'0')).join(''),hash};
-   profileStorage.setItem(PARENT_PIN_KEY,JSON.stringify(saved));
+   saved={salt:Array.from(salt,b=>b.toString(16).padStart(2,'0')).join(''),hash};   profileStorage.setItem(PARENT_PIN_KEY,JSON.stringify(saved));
   }
   const id='child-'+(window.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
   const profile={id,name,createdAt:new Date().toISOString()};
@@ -696,12 +705,8 @@ app.addEventListener('click',async e=>{
  leoCoachBusy=true;leoCoachOpen=true;render();
  try{
   if(!AI_TUTOR_API)throw new Error('AI endpoint is not configured');
-  const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;
-  const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:leoCoachMessages,progress:leoProgressSnapshot()}),signal:AbortSignal.timeout(185000)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Object.assign(new Error(data.error||'AI unavailable'),{status:response.status});
-  const reply=String(data.reply||'').trim();
-  if(!reply)throw new Error('Empty tutor reply');
+  const mode=(s.page==='lessons'||s.page.startsWith('english'))?'lesson_coach':'dialogue';
+  const reply=await requestLeoTutor(leoCoachMessages,mode,185000);
   leoCoachMessages.push({role:'assistant',content:reply});leoCoachMessages=leoCoachMessages.slice(-8);leoCoachNotice=reply;
  }catch(error){
   leoCoachNotice=leoConnectionMessage(error);leoCoachMessages=leoCoachMessages.slice(0,-1);
@@ -710,7 +715,7 @@ app.addEventListener('click',async e=>{
   if(/что делать|что дальше|покажи|куда нажать|помоги|help|what next|where.*click|show me|co dalej|pomóż|pokaż|gdzie klik|zgadzam|kontynuuj|продолжай|согласен|дальше/i.test(message)){setTimeout(()=>leoShowGuide(true),80);}
  }
 });
-app.addEventListener('click',async e=>{const btn=e.target.closest('[data-ai-send]');if(!btn||aiChatBusy)return;const field=document.querySelector('#ai-chat-input');const message=(field?.value||'').trim();if(!message)return;if(message.length>400){aiChatError='Сообщение слишком длинное. Напиши короче.';render();return;}aiChatMessages.push({role:'user',content:message});aiChatMessages=aiChatMessages.slice(-8);aiChatBusy=true;aiChatError='';render();try{const targetLanguage=s.page.startsWith('english')?'English':'Polish';const progress={...leoProgressSnapshot(),language:targetLanguage,targetLanguage,interfaceLanguage:s.lang,explanationLanguage:s.leoExplanationLanguage||'ru'};let reply='';if(AI_TUTOR_API){try{const apiBase=AI_TUTOR_API.endsWith('/')?AI_TUTOR_API.slice(0,-1):AI_TUTOR_API;const response=await fetch(apiBase+'/api/tutor',{method:'POST',headers:{'Content-Type':'application/json','X-Child-Code':leoAccessCode()},body:JSON.stringify({messages:aiChatMessages,progress}),signal:AbortSignal.timeout(20000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Локальный ИИ временно недоступен.');if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('Лео пока не смог ответить.');reply=data.reply.trim();}catch(err){aiChatError=s.lang==='ru'?'Локальный ИИ сейчас недоступен. Лео продолжит занятие по учебной программе.':'Lokalne AI jest teraz niedostępne. Leo będzie kontynuować naukę według programu.';reply=leoFallbackReply(message);}}else{reply=leoFallbackReply(message);}aiChatMessages.push({role:'assistant',content:reply});aiChatMessages=aiChatMessages.slice(-8);}catch(err){aiChatError=err.message||'Ошибка соединения. Попробуй позже.';}finally{aiChatBusy=false;render();}});
+app.addEventListener('click',async e=>{const btn=e.target.closest('[data-ai-send]');if(!btn||aiChatBusy)return;const field=document.querySelector('#ai-chat-input');const message=(field?.value||'').trim();if(!message)return;if(message.length>400){aiChatError='Сообщение слишком длинное. Напиши короче.';render();return;}aiChatMessages.push({role:'user',content:message});aiChatMessages=aiChatMessages.slice(-8);aiChatBusy=true;aiChatError='';render();try{let reply='';if(AI_TUTOR_API){try{reply=await requestLeoTutor(aiChatMessages,'dialogue',20000);}catch(err){aiChatError=s.lang==='ru'?'Локальный ИИ сейчас недоступен. Лео продолжит занятие по учебной программе.':'Lokalne AI jest teraz niedostępne. Leo będzie kontynuować naukę według programu.';reply=leoFallbackReply(message);}}else{reply=leoFallbackReply(message);}aiChatMessages.push({role:'assistant',content:reply});aiChatMessages=aiChatMessages.slice(-8);}catch(err){aiChatError=err.message||'Ошибка соединения. Попробуй позже.';}finally{aiChatBusy=false;render();}});
 
 render();
 void autoConnectLeo();
