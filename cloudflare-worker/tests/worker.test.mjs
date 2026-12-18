@@ -5,7 +5,8 @@ import worker from '../src/index.js';
 const origin = 'https://ats-w.github.io';
 const env = {
   LOCAL_AI_ORIGIN: 'https://local-ai.example',
-  LOCAL_AI_SECRET: 'worker-shared-secret'
+  LOCAL_AI_SECRET: 'worker-shared-secret',
+  CHILD_ACCESS_CODE: 'parent-configured-test-code'
 };
 
 test('parent data login is proxied without the child access code', async () => {
@@ -125,4 +126,62 @@ test('data API gateway rejects oversized payloads before contacting the local se
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('failed child access attempts are rate-limited independently', async () => {
+  const ip = '198.51.100.77';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 401);
+  }
+  const blocked = await worker.fetch(new Request('https://worker.example/api/connect', {
+    method: 'POST',
+    headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
+  }), env);
+  assert.equal(blocked.status, 429);
+});
+
+test('connect health probe authenticates to the local API with the worker secret', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, init) => {
+    captured = { url: String(url), init };
+    return Response.json({ ok: true, modelConfigured: true, ollamaAvailable: true });
+  };
+  try {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.78',
+        'X-Child-Code': env.CHILD_ACCESS_CODE
+      }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { connected: true });
+    assert.equal(captured.url, 'https://local-ai.example/health');
+    assert.equal(captured.init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('gateway rejects a weakly configured child access code before authentication', async () => {
+  const weakEnv = { ...env, CHILD_ACCESS_CODE: '1234' };
+  const request = new Request('https://worker.example/api/connect', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'CF-Connecting-IP': '198.51.100.79',
+      'X-Child-Code': '1234'
+    }
+  });
+  const response = await worker.fetch(request, weakEnv);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /at least 16 characters/);
 });
