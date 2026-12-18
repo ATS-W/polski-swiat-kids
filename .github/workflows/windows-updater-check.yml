@@ -2,19 +2,14 @@ name: Windows updater script checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
     paths:
       - 'INSTALL_AUTO_UPDATE.ps1'
       - 'INSTALL_DATA_SERVER.ps1'
       - 'REMOVE_AUTO_UPDATE.ps1'
       - 'tools/*.ps1'
       - 'tools/**/*.ps1'
-      - '.github/workflows/windows-updater-check.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'INSTALL_AUTO_UPDATE.ps1'
-      - 'REMOVE_AUTO_UPDATE.ps1'
-      - 'tools/**.ps1'
       - '.github/workflows/windows-updater-check.yml'
 jobs:
   powershell-parse:
