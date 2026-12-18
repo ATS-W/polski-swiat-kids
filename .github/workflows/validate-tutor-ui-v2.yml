@@ -1,0 +1,36 @@
+name: Validate Leo tutor UI v2
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [feature/leo-ai-contract-v2]
+
+jobs:
+  validate:
+    name: validate tutor UI v2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run local AI knowledge and tutor client tests
+        run: node --test ./local-ai/knowledge/tests/*.test.mjs
+      - name: Run Cloudflare Worker tests
+        run: node --test ./cloudflare-worker/tests/*.test.mjs
+      - name: Run application tests
+        run: node --test ./tests/*.test.mjs
+      - name: Run source-module tests
+        run: node --test ./src/*.test.js
+      - name: Test Windows data API
+        run: npm run test:data
+      - name: Build production app
+        run: npm run build
