@@ -7,7 +7,7 @@ test('policy defines behavior for every supported tutoring mode', () => {
   for (const mode of TUTOR_POLICY_V2_MODES) {
     const policy = buildTutorPolicyV2({ targetLanguage: 'Polish', explanationLanguage: 'ru', mode, stage: 'Pre-A1' });
     assert.match(policy, new RegExp('TUTORING MODE: ' + mode));
-    assert.match(policy, /Every child-facing explanation.*Russian/s);
+    assert.match(policy, /explanation language is Russian.*Every child-facing explanation/s);
   }
 });
 test('target and explanation languages stay independent for all supported pairs', () => {
