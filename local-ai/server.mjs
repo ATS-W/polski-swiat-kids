@@ -5,7 +5,8 @@ import { buildLegacyProgressContext } from './tutor/legacy-progress-context.mjs'
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
-import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
+import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, parseTutorModelResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
+import { buildTutorPolicyV2 } from './tutor/policy-v2.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8788);
@@ -291,7 +292,19 @@ const server = http.createServer(async (req, res) => {
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
     const responseLanguage = tutorRequest.explanationLanguage;
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext].filter(Boolean).join('\n\n');
+    const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
+
+    const tutorResponseFormatV2 = {
+      type: 'object',
+      properties: {
+        schemaVersion: { type: 'integer', const: 2 },
+        message: { type: 'string' },
+        suggestedAction: { type: 'null' }
+      },
+      required: ['schemaVersion', 'message', 'suggestedAction'],
+      additionalProperties: false
+    };
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
@@ -301,19 +314,42 @@ const server = http.createServer(async (req, res) => {
         body: JSON.stringify({
           model: OLLAMA_MODEL,
           stream: false,
+          ...(isV2Request ? { format: tutorResponseFormatV2 } : {}),
           messages: [
             { role: 'system', content: systemContent },
             ...messages
           ],
-          options: { temperature: 0.15, num_predict: 150, num_ctx: 3072 }
+          options: { temperature: 0.15, num_predict: 220, num_ctx: 3072 }
         })
       });
       if (!response.ok) return '';
       const result = await response.json();
-      return typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+      const content = typeof result.message?.content === 'string' ? result.message.content.trim() : '';
+      if (!isV2Request) return content;
+      const parsed = parseTutorModelResponseV2(content, tutorRequest);
+      if (!parsed.ok) {
+        console.warn('[Leo contract] Rejected malformed structured model response:', parsed.errors.join(', '));
+        return '';
+      }
+      return parsed.value.message.trim();
     }
 
     let reply = await generate(baseSystem);
+    if (!reply && isV2Request) {
+      const structuredRetryInstruction = [
+        'STRUCTURED RESPONSE RETRY: The previous model output did not satisfy the required JSON response contract.',
+        'Return exactly one JSON object with schemaVersion set to 2, message containing the child-facing answer, and suggestedAction set to null.',
+        'Do not include Markdown fences, commentary, or additional keys.'
+      ].join(' ');
+      reply = await generate([baseSystem, structuredRetryInstruction].join('\n\n'));
+    }
+    if (!reply && isV2Request) {
+      reply = fallbackReply({
+        language: tutorRequest.targetLanguage,
+        responseLanguage: tutorRequest.explanationLanguage,
+        userMessage: messages[messages.length - 1].content
+      });
+    }
     if (!reply) return send(res, 502, { error: 'Лео пока не смог составить ответ.' }, corsHeaders(origin));
 
     let quality = validateCombined({

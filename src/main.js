@@ -57,6 +57,11 @@ function leoTutorLessonContext(){
  }
  return getLeoTutorLessonContext(s,options);
 }
+function leoTutorLessonStage(){
+ const polishCourse=s.page==='lessons'&&s.lessonActive?COURSE.find(item=>item.id===Number(s.lessonId)):null;
+ const englishUnit=s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'?ENGLISH_COURSE.find(item=>item.id===s.englishUnitId):null;
+ return getLeoTutorLessonStage(s,{polishCourse,englishUnit});
+}
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
   apiBase:AI_TUTOR_API,
@@ -64,7 +69,7 @@ async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
   targetLanguage:leoTutorTargetLanguage(),
   explanationLanguage:s.leoExplanationLanguage||'ru',
   mode,
-  stage:getLeoTutorLessonStage(s),
+  stage:leoTutorLessonStage(),
   messages,
   lessonContext:leoTutorLessonContext(),
   timeoutMs
