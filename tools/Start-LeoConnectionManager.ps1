@@ -123,10 +123,12 @@ function Start-Tunnel([string]$Secret) {
     $until = (Get-Date).AddSeconds(60)
     while ((Get-Date) -lt $until) {
         $url = Get-TunnelUrl
-        if ($url -and (Test-Api $Secret $url)) {
+        if ($url) {
             Set-Content -LiteralPath $UrlPath -Value $url -Encoding ASCII
-            Write-Log 'New Quick Tunnel URL captured and authenticated health passed.'
-            return $url
+            if (Test-Api $Secret $url) {
+                Write-Log 'New Quick Tunnel URL captured and authenticated health passed.'
+                return $url
+            }
         }
         Start-Sleep -Seconds 2
     }
