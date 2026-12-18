@@ -25,7 +25,38 @@ const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
 function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
-function leoTutorLessonContext(){return getLeoTutorLessonContext(s);}
+function leoTutorLessonContext(){
+ const options={};
+ if(s.page==='lessons'&&s.lessonActive){
+  const course=COURSE.find(item=>item.id===s.lessonId);
+  const task=course?.tasks[s.lessonStep];
+  if(course){
+   options.polishCourse=course;
+   options.polishTitle=course.topic
+    ?(s.leoExplanationLanguage==='ru'?course.topic.ru:course.topic.pl)
+    :courseName(course);
+  }
+  if(task){
+   options.polishTask=task;
+   if(s.leoExplanationLanguage==='ru')options.polishObjective=task.prompt;
+   else if(s.leoExplanationLanguage==='pl')options.polishObjective=task.pl||task.prompt;
+  }
+ }
+ if(s.page==='english'&&s.englishUnitId&&s.englishUnitId!=='__review__'){
+  const unit=ENGLISH_COURSE.find(item=>item.id===s.englishUnitId);
+  if(unit){
+   options.englishUnit=unit;
+   if(s.leoExplanationLanguage==='ru'){
+    options.englishTitle=unit.ru;
+    options.englishObjective=unit.descRu;
+   }else if(s.leoExplanationLanguage==='pl'){
+    options.englishTitle=unit.pl;
+    options.englishObjective=unit.descPl;
+   }
+  }
+ }
+ return getLeoTutorLessonContext(s,options);
+}
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
   apiBase:AI_TUTOR_API,
