@@ -13,12 +13,12 @@ try {
   Write-Host "API health: PASS" -ForegroundColor Green
 } catch { throw "Cannot use test API at $BaseUrl. Start the isolated Leo test server first. $($_.Exception.Message)" }
 $cases = @(
-  @{ Name="Polish → Russian"; Target="Polish"; Explain="ru"; Prompt="Объясни по-русски, что означает польское слово kot. Дай один короткий пример по-польски."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
-  @{ Name="Polish → Polish"; Target="Polish"; Explain="pl"; Prompt="Wyjaśnij prostymi słowami, co znaczy polskie słowo kot. Podaj jeden krótki przykład."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
-  @{ Name="Polish → English"; Target="Polish"; Explain="en"; Prompt="Explain in simple English what the Polish word kot means. Give one short Polish example."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
-  @{ Name="English → Russian"; Target="English"; Explain="ru"; Prompt="Объясни по-русски значение английского слова cat. Дай один короткий пример на английском."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." },
-  @{ Name="English → Polish"; Target="English"; Explain="pl"; Prompt="Wyjaśnij po polsku, co znaczy angielskie słowo cat. Podaj jeden krótki przykład po angielsku."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." },
-  @{ Name="English → English"; Target="English"; Explain="en"; Prompt="Explain the English word cat in very simple English. Give one short example sentence."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." }
+  @{ Name="Polish course / Russian explanation"; Target="Polish"; Explain="ru"; Prompt="Explain in simple Russian what the Polish word kot means. Give one short Polish example."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
+  @{ Name="Polish course / Polish explanation"; Target="Polish"; Explain="pl"; Prompt="Wyjasnij prostymi slowami, co znaczy polskie slowo kot. Podaj jeden krotki przyklad."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
+  @{ Name="Polish course / English explanation"; Target="Polish"; Explain="en"; Prompt="Explain in simple English what the Polish word kot means. Give one short Polish example."; Lesson="Polish beginner vocabulary"; Activity="word meaning"; Objective="Understand one common Polish noun." },
+  @{ Name="English course / Russian explanation"; Target="English"; Explain="ru"; Prompt="Explain in simple Russian what the English word cat means. Give one short English example."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." },
+  @{ Name="English course / Polish explanation"; Target="English"; Explain="pl"; Prompt="Wyjasnij po polsku, co znaczy angielskie slowo cat. Podaj jeden krotki przyklad po angielsku."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." },
+  @{ Name="English course / English explanation"; Target="English"; Explain="en"; Prompt="Explain the English word cat in very simple English. Give one short example sentence."; Lesson="English beginner vocabulary"; Activity="word meaning"; Objective="Understand one common English noun." }
 )
 foreach ($case in $cases) {
   $lessonId = if ($case.Target -eq "Polish") { "pl-pre-a1-vocabulary-01" } else { "en-pre-a1-vocabulary-01" }
@@ -30,7 +30,7 @@ foreach ($case in $cases) {
     if ($response.schemaVersion -ne 2) {$checks.Add("schema")}
     if ([string]::IsNullOrWhiteSpace($message)) {$checks.Add("empty reply")}
     if ($null -ne $response.suggestedAction) {$checks.Add("unexpected action")}
-    $hasCyrillic=$message -match "[А-Яа-яЁё]"
+    $hasCyrillic=$message -match "\p{IsCyrillic}"
     if ($case.Explain -eq "ru" -and -not $hasCyrillic) {$checks.Add("expected Russian text")}
     if ($case.Explain -ne "ru" -and $hasCyrillic) {$checks.Add("Cyrillic language leak")}
     $results.Add([pscustomobject]@{Test=$case.Name;Status=$(if($checks.Count -eq 0){"PASS"}else{"FAIL"});Seconds=[math]::Round($sw.Elapsed.TotalSeconds,1);Checks=($checks -join ", ");Reply=$message})
