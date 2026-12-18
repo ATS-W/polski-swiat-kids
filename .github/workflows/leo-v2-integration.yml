@@ -3,6 +3,7 @@ name: Leo V2 stacked integration checks
 on:
   pull_request:
     branches:
+      - main
       - feature/leo-ai-contract-v2
       - feature/leo-tutor-ui-v2
     paths:
@@ -14,6 +15,7 @@ on:
       - ".github/workflows/leo-v2-integration.yml"
   push:
     branches:
+      - main
       - feature/leo-ai-contract-v2
       - feature/leo-tutor-ui-v2
       - feature/leo-tutor-policy-v2

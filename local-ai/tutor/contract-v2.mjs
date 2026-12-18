@@ -137,6 +137,24 @@ export function validateTutorResponseV2(value, request) {
   return { ok: errors.length === 0, errors };
 }
 
+export function parseTutorModelResponseV2(raw, request) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return { ok: false, errors: ['model response is empty'], value: null };
+  }
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { ok: false, errors: ['model response is not valid JSON'], value: null };
+  }
+  const validation = validateTutorResponseV2(value, request);
+  return {
+    ok: validation.ok,
+    errors: validation.errors,
+    value: validation.ok ? value : null
+  };
+}
+
 export function toLegacyTutorResponse(response) {
   return { reply: response.message };
 }
