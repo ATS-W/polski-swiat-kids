@@ -12,12 +12,23 @@ on:
       - "package-lock.json"
       - "vite.config.js"
       - ".github/workflows/leo-v2-integration.yml"
+  push:
+    branches:
+      - feature/leo-tutor-ui-v2
+      - feature/leo-tutor-policy-v2
+    paths:
+      - "src/**"
+      - "local-ai/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/leo-v2-integration.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: leo-v2-integration-${{ github.event.pull_request.number }}
+  group: leo-v2-integration-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
