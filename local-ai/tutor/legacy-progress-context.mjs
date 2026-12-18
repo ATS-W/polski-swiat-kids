@@ -31,5 +31,5 @@ export function buildLegacyProgressContext(progress) {
     'The website/server, not this snapshot or the tutor, controls completion, XP, saving, and lesson unlocking.',
     'Keep Polish and English hints separate; never infer progress in one course from the other.',
     JSON.stringify(hints)
-  ].join('\\n');
+  ].join('\n');
 }

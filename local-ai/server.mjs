@@ -337,7 +337,7 @@ const server = http.createServer(async (req, res) => {
         language,
         responseLanguage,
         userMessage: messages[messages.length - 1].content
-      }, references, progress) : { ok: false, failures: [{ code: 'retry-empty' }] };
+      }, references, null) : { ok: false, failures: [{ code: 'retry-empty' }] };
 
       if (retryQuality.ok) {
         reply = retryReply;
