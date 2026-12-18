@@ -46,3 +46,33 @@ test('returns the CEFR stage only for the active course page', () => {
     { polishCourse: { cefrLevel: 'A1' } }
   ), 'A1');
 });
+
+
+test('includes the active Polish lesson title and objective supplied by the UI', () => {
+  const state = { page: 'lessons', lessonActive: true, lessonId: 4, lessonStep: 1 };
+  assert.deepEqual(getLeoTutorLessonContext(state, {
+    polishCourse: { id: 4, cefrStage: 'A1' },
+    polishTask: { kind: 'pictureQuiz' },
+    polishTitle: 'Kolory',
+    polishObjective: 'Posłuchaj słowa i wybierz obrazek.'
+  }), {
+    lessonId: 'polish-4',
+    activityType: 'pictureQuiz',
+    title: 'Kolory',
+    objective: 'Posłuchaj słowa i wybierz obrazek.'
+  });
+});
+
+test('includes the active English unit title and objective without using retained review state', () => {
+  const state = { page: 'english', englishUnitId: 'colors' };
+  assert.deepEqual(getLeoTutorLessonContext(state, {
+    englishUnit: { cefrStage: 'Pre-A1' },
+    englishTitle: 'Цвета',
+    englishObjective: 'Научись узнавать основные цвета.'
+  }), {
+    lessonId: 'english-colors',
+    activityType: 'picture-choice',
+    title: 'Цвета',
+    objective: 'Научись узнавать основные цвета.'
+  });
+});
