@@ -170,6 +170,11 @@ try {
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $secretSync -Once
     if ($LASTEXITCODE -ne 0) { throw 'Cloudflare LOCAL_AI_SECRET synchronization failed.' }
 
+    $childCodeSync = Join-Path $PSScriptRoot 'Sync-LeoChildAccessCode.ps1'
+    if (-not (Test-Path -LiteralPath $childCodeSync)) { throw 'Sync-LeoChildAccessCode.ps1 was not found.' }
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $childCodeSync -Once
+    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare CHILD_ACCESS_CODE synchronization failed.' }
+
     $sync = Join-Path $PSScriptRoot 'Update-CloudflareWorkerOrigin.ps1'
     if (-not (Test-Path -LiteralPath $sync)) { throw 'Update-CloudflareWorkerOrigin.ps1 was not found.' }
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sync -Once
