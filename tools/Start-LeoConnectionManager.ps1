@@ -48,7 +48,7 @@ function Test-Ollama {
 function Test-Api([string]$Secret, [string]$Url = $ApiUrl) {
     try {
         $h = Invoke-RestMethod -Uri ($Url + '/health') -Headers @{ 'X-Worker-Secret' = $Secret } -TimeoutSec 6
-        return ($h.ok -eq $true -and $h.modelConfigured -eq $true -and $h.ollamaAvailable -eq $true -and $h.proxyAuthConfigured -eq $true)
+        return ($h.ok -eq $true -and $h.modelConfigured -eq $true -and $h.ollamaAvailable -eq $true -and $h.proxyAuthConfigured -eq $true -and $h.dataProxyAuthConfigured -eq $true)
     } catch { return $false }
 }
 function Start-Ollama {
@@ -79,13 +79,15 @@ function Start-Api([string]$Secret, [string]$DataSecret) {
     $env:PSK_DATA_PROXY_SECRET = $DataSecret
     $env:OLLAMA_MODEL = $Model
     $env:ALLOWED_ORIGINS = 'https://ats-w.github.io,http://localhost:5173,http://localhost:4173'
-    $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -match 'local-ai[\\/]+server\.mjs' })
-    if ($processes.Count -eq 0) {
-        Start-Process -FilePath (Get-Command node.exe -ErrorAction Stop).Source -ArgumentList ('"' + $server + '"') -WorkingDirectory $Root -WindowStyle Hidden | Out-Null
-        Write-Log 'Started local AI API process.'
-    } else {
-        Write-Log 'Existing local AI API process found; waiting for authenticated health.'
+    $serverPattern = [regex]::Escape($server)
+    $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine -match $serverPattern })
+    foreach ($process in $processes) {
+        Write-Log ("Restarting the project local AI API process {0} because authenticated health did not pass." -f $process.ProcessId)
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop
     }
+    if ($processes.Count -gt 0) { Start-Sleep -Seconds 2 }
+    Start-Process -FilePath (Get-Command node.exe -ErrorAction Stop).Source -ArgumentList ('"' + $server + '"') -WorkingDirectory $Root -WindowStyle Hidden | Out-Null
+    Write-Log 'Started local AI API process with the current Windows proxy credentials.'
     $until = (Get-Date).AddSeconds(35)
     while ((Get-Date) -lt $until) {
         if (Test-Api $Secret) { Write-Log 'Local AI API is healthy.'; return }
@@ -141,6 +143,10 @@ try {
     $dataSecret = Ensure-Secret 'PSK_DATA_PROXY_SECRET'
     Start-Ollama
     Ensure-Model
+    $dataStarter = Join-Path $PSScriptRoot 'Start-DataServer.ps1'
+    if (-not (Test-Path -LiteralPath $dataStarter)) { throw 'Start-DataServer.ps1 was not found.' }
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $dataStarter
+    if ($LASTEXITCODE -ne 0) { throw 'SQLite data API startup or health check failed.' }
     Start-Api -Secret $proxySecret -DataSecret $dataSecret
     $origin = Start-Tunnel -Secret $proxySecret
     $secretSync = Join-Path $PSScriptRoot 'Sync-LeoWorkerSecret.ps1'
