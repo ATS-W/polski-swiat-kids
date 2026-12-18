@@ -169,7 +169,7 @@ function leoProgressSnapshot(){
  const nextEnglishUnitForProgress=englishNextUnit();
  const nextEnglishIndex=nextEnglishUnitForProgress?ENGLISH_COURSE.findIndex(unit=>unit.id===nextEnglishUnitForProgress.id)+1:0;
  return {
-  childName:activeChildProfile()?.name||'',language:s.page.startsWith('english')?'English':'Polish',targetLanguage:s.page.startsWith('english')?'English':'Polish',interfaceLanguage:s.lang,explanationLanguage:s.leoExplanationLanguage||'ru',page:s.page,
+  language:s.page.startsWith('english')?'English':'Polish',targetLanguage:s.page.startsWith('english')?'English':'Polish',interfaceLanguage:s.lang,explanationLanguage:s.leoExplanationLanguage||'ru',page:s.page,
   polishLetters:s.learned.length,polishLessons:completedPolishLessonIds.length,completedPolishLessonIds,polishLessonTotal:COURSE.length,
   polishAccuracy:polishAttempts?Math.round(polishCorrect/polishAttempts*100):null,
   weakPolishLessons:weakPolish,nextPolishLesson:nextPolishCourse?{id:nextPolishCourse.id,name:courseName(nextPolishCourse)}:null,currentPolishLesson:currentPolish?{id:currentPolish.id,name:courseName(currentPolish),step:s.lessonStep,total:currentPolish.tasks.length,active:s.lessonActive}:null,
