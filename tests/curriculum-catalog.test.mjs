@@ -40,3 +40,21 @@ test('foundation lesson skeletons are explicitly draft and cannot pass the publi
   assert.ok(result.errors.some(error => error.includes('authored vocabulary')));
   assert.ok(result.errors.some(error => error.includes('not authored and reviewed')));
 });
+
+
+test('first communication modules are fully authored and pass the release gate', () => {
+  const authored = [...POLISH_PRE_A1.slice(0, 4), ...ENGLISH_PRE_A1.slice(0, 4)];
+  const result = validatePublishableCurriculum(authored);
+  assert.equal(result.valid, true, result.errors.join('\n'));
+  assert.ok(authored.every(lesson => lesson.publicationStatus === 'ready'));
+  assert.ok(authored.every(lesson => lesson.activities.every(activity => activity.requiresKeyboard === false)));
+});
+
+test('unfinished alphabet and topic modules remain blocked from publication', () => {
+  const remaining = [
+    ...POLISH_PRE_A1.slice(4), ...POLISH_A1,
+    ...ENGLISH_PRE_A1.slice(4), ...ENGLISH_A1
+  ];
+  assert.ok(remaining.every(lesson => lesson.publicationStatus === 'draft'));
+  assert.equal(validatePublishableCurriculum(remaining).valid, false);
+});
