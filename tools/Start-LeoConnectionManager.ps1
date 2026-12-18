@@ -143,10 +143,15 @@ try {
     Ensure-Model
     Start-Api -Secret $proxySecret -DataSecret $dataSecret
     $origin = Start-Tunnel -Secret $proxySecret
+    $secretSync = Join-Path $PSScriptRoot 'Sync-LeoWorkerSecret.ps1'
+    if (-not (Test-Path -LiteralPath $secretSync)) { throw 'Sync-LeoWorkerSecret.ps1 was not found.' }
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $secretSync -Once
+    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare LOCAL_AI_SECRET synchronization failed.' }
+
     $sync = Join-Path $PSScriptRoot 'Update-CloudflareWorkerOrigin.ps1'
     if (-not (Test-Path -LiteralPath $sync)) { throw 'Update-CloudflareWorkerOrigin.ps1 was not found.' }
-    & $sync -Once
-    if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'Cloudflare origin synchronization failed.' }
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sync -Once
+    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare origin synchronization failed.' }
     Write-Log 'Connection manager completed successfully.'
     Write-Host 'Leo local API and tunnel are healthy.' -ForegroundColor Green
     Write-Host ('Tunnel origin: ' + $origin)
