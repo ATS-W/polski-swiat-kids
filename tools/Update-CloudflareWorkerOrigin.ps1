@@ -12,6 +12,7 @@ $UrlPath = Join-Path $StateDir 'leo-tunnel-url.txt'
 $LogPath = Join-Path $StateDir 'cloudflare-origin-sync.log'
 $TaskName = 'PolskiSwiatKids-CloudflareOriginSync'
 $StatusPath = Join-Path $StateDir 'cloudflare-origin-sync-status.json'
+$SecretFingerprintPath = Join-Path $StateDir 'local-ai-secret.sha256'
 $ApiRoot = 'https://api.cloudflare.com/client/v4'
 Add-Type -AssemblyName System.Net.Http
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
@@ -167,6 +168,34 @@ try {
     }
 
     $scriptName = [Uri]::EscapeDataString($config.WorkerName)
+
+    # Cloudflare never returns secret values. Store only a local SHA-256
+    # fingerprint so the Worker secret is deployed only when the local value changes.
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $secretBytes = [Text.Encoding]::UTF8.GetBytes($proxySecret)
+        $secretFingerprint = [BitConverter]::ToString($sha.ComputeHash($secretBytes)).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+    $previousFingerprint = if (Test-Path -LiteralPath $SecretFingerprintPath) {
+        (Get-Content -LiteralPath $SecretFingerprintPath -Raw).Trim()
+    } else { '' }
+
+    if ($previousFingerprint -ne $secretFingerprint) {
+        $secretUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/secrets"
+        $secretResult = Invoke-CloudflareRequest -Method 'PUT' -Uri $secretUri -Token $config.Token -JsonBody @{
+            name = 'LOCAL_AI_SECRET'
+            text = $proxySecret
+            type = 'secret_text'
+        }
+        if ($secretResult.name -ne 'LOCAL_AI_SECRET' -or $secretResult.type -ne 'secret_text') {
+            throw 'Cloudflare did not confirm the LOCAL_AI_SECRET binding. The local fingerprint was not updated.'
+        }
+        Set-Content -LiteralPath $SecretFingerprintPath -Value $secretFingerprint -Encoding ASCII
+        Write-Log 'Synchronized the local AI credential to the Cloudflare Worker secret binding.'
+    }
+
     $workerVersionRoot = "$ApiRoot/accounts/$($config.AccountId)/workers/workers/$scriptName"
     $deploymentsUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$scriptName/deployments?per_page=1"
     $latest = Invoke-CloudflareRequest -Method 'GET' -Uri ($workerVersionRoot + '/versions/latest') -Token $config.Token
