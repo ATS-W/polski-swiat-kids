@@ -305,7 +305,8 @@ const server = http.createServer(async (req, res) => {
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
     const responseLanguage = tutorRequest.explanationLanguage;
-    const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';\n    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
+    const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
 
     async function generate(systemContent) {
       const response = await fetch(OLLAMA_URL + '/api/chat', {
