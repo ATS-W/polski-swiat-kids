@@ -9,6 +9,7 @@ const makeLessons = (language, level, moduleId, rows, startOrder = 1) => rows.ma
     ? ['listen-and-select', 'picture-choice', 'match-pairs']
     : ['listen-and-select', 'picture-choice', 'sentence-build', 'supported-writing'];
   return {
+    publicationStatus: 'draft',
     id: language + '-' + (preA1 ? 'pa' : level) + '-' + slug,
     language,
     cefrLevel: level,
