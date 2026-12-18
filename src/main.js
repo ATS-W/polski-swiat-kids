@@ -11,7 +11,7 @@ import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expa
 import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
 import { requestTutorV2 } from './tutor-api-v2.js';
-import { getLeoTutorLessonContext, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
+import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
@@ -33,7 +33,7 @@ async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
   targetLanguage:leoTutorTargetLanguage(),
   explanationLanguage:s.leoExplanationLanguage||'ru',
   mode,
-  stage:null,
+  stage:getLeoTutorLessonStage(s),
   messages,
   lessonContext:leoTutorLessonContext(),
   timeoutMs

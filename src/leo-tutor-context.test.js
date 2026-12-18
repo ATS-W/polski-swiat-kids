@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLeoTutorLessonContext, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
+import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 
 test('keeps an active Polish lesson only on the Polish lesson page', () => {
   const state = { page: 'lessons', lessonActive: true, lessonId: 7, englishUnitId: 'colors' };
@@ -29,4 +29,20 @@ test('selects the target language from the current page rather than retained les
   assert.equal(getLeoTutorTargetLanguage('english-games'), 'English');
   assert.equal(getLeoTutorTargetLanguage('lessons'), 'Polish');
   assert.equal(getLeoTutorTargetLanguage('home'), 'Polish');
+});
+
+test('does not retain an English CEFR stage after leaving the English course page', () => {
+  const state = { page: 'lessons', lessonActive: false, englishUnitId: 'colors' };
+  assert.equal(getLeoTutorLessonStage(state, { englishUnit: { cefrStage: 'A1' } }), null);
+});
+
+test('returns the CEFR stage only for the active course page', () => {
+  assert.equal(getLeoTutorLessonStage(
+    { page: 'english', englishUnitId: 'colors' },
+    { englishUnit: { cefrStage: 'Pre-A1' } }
+  ), 'Pre-A1');
+  assert.equal(getLeoTutorLessonStage(
+    { page: 'lessons', lessonActive: true, lessonId: 2 },
+    { polishCourse: { cefrLevel: 'A1' } }
+  ), 'A1');
 });
