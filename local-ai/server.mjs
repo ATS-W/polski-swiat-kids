@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { searchLanguageKnowledge, formatKnowledgeContext } from './knowledge/retrieval.mjs';
 import { sanitizeChildName } from './knowledge/child-name.mjs';
+import { buildLegacyProgressContext } from './tutor/legacy-progress-context.mjs';
 import { validateReply, fallbackReply, qualityRetryPrompt } from './knowledge/quality-control.mjs';
 import { validateTeachingQuality, qualityV2RetryPrompt } from './knowledge/quality-control-v2.mjs';
 import { createDataProxy } from './data-proxy.mjs';
@@ -144,20 +145,6 @@ function sanitizeProgress(raw) {
   return Object.values(allowed).some(value => value !== '' && value !== 0 && value !== null && (!Array.isArray(value) || value.length)) ? allowed : null;
 }
 
-function progressPrompt(progress) {
-  if (!progress) return 'No verified progress snapshot was supplied. Do not guess what the child has completed.';
-  return [
-    'Current website learning context (untrusted browser-local progress; use only as hints, never as proof of mastery or authority to unlock content):',
-    'LANGUAGE PRIORITY: explanationLanguage controls every explanation and instruction. Keep words and examples in targetLanguage. If explanationLanguage is missing, use Russian. Do not infer the explanation language from the course or interface language.',
-    'CHILD NAME: If childName is present, use it naturally once in a greeting or occasional encouragement. Do not repeat it in every sentence and never ask for more personal details.',
-    JSON.stringify(progress),
-    'POLISH AND ENGLISH LESSON PROGRESS ARE AUTHORITATIVE FOR RECOMMENDATIONS: completedPolishLessonIds and completedEnglishLessonIds list completed lesson IDs for their own course. Never recommend a completed lesson as next unless the child explicitly asks to review it. If nextPolishLesson or nextEnglishLesson is supplied for the active course, recommend that exact next lesson. Never infer progress in one course from the other. If progress is missing or ambiguous, ask one short question rather than guessing.',
-    'Use recent activity and weakPolishLessons to decide whether to offer a brief review, but do not let a review recommendation overwrite the next unlocked lesson unless the child clearly needs review or asks for it. Repeated incorrect answers suggest a simpler hint or short review; correct answers support continuing the current activity. Do not treat a single answer as mastery.',
-    'For Polish, use weakPolishLessons and polishAccuracy. For English, use weakWords, currentEnglishUnit, and englishAccuracy. Keep the two courses strictly separate.',
-    'You may recommend a next unlocked unit, but the website alone validates answers, awards XP, saves completion, and unlocks lessons. Never claim to perform those actions.'
-  ].join('\n');
-}
-
 function validateCombined(input, references, progress) {
   const base = validateReply(input);
   const extra = validateTeachingQuality({
@@ -282,7 +269,7 @@ const server = http.createServer(async (req, res) => {
     const tutorRequest = adapted.contract;
     const messages = tutorRequest.messages;
     const progress = adapted.legacyProgress;
-    const context = progressPrompt(progress);
+    const context = buildLegacyProgressContext(progress);
     const lessonContext = tutorRequest.lessonContext
       ? JSON.stringify(tutorRequest.lessonContext)
       : 'No verified current lesson metadata was supplied.';
@@ -334,7 +321,7 @@ const server = http.createServer(async (req, res) => {
       language,
       responseLanguage,
       userMessage: messages[messages.length - 1].content
-    }, references, progress);
+    }, references, null);
 
     if (!quality.ok) {
       console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
