@@ -11,6 +11,7 @@ import { createPolishThemeCourses, ENGLISH_EXTENSION_UNITS } from './lesson-expa
 import { isEnglishWordMastered, selectEnglishReviewWords } from './english-review.js';
 import leoDragon from './leo.svg';
 import { requestTutorV2 } from './tutor-api-v2.js';
+import { getLeoTutorLessonContext, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 const leoImage=(cls='')=>'<img class="leo-dragon '+cls+'" src="'+leoDragon+'" alt="Leo the friendly dragon" decoding="async">';
 const childProfileStorage=window.localStorage;
 let activeChildProfileId=resolveActiveProfileId(childProfileStorage);
@@ -23,12 +24,8 @@ window.addEventListener('storage',event=>{
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
-function leoTutorTargetLanguage(){return s.page.startsWith('english')?'English':'Polish';}
-function leoTutorLessonContext(){
- if(s.page==='lessons'&&s.lessonActive)return {lessonId:'polish-'+String(s.lessonId),activityType:'lesson'};
- if(s.englishUnitId&&s.englishUnitId!=='__review__')return {lessonId:'english-'+String(s.englishUnitId),activityType:'lesson'};
- return null;
-}
+function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
+function leoTutorLessonContext(){return getLeoTutorLessonContext(s);}
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
  return requestTutorV2({
   apiBase:AI_TUTOR_API,
