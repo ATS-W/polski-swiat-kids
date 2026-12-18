@@ -1,7 +1,131 @@
 import { validateCurriculum } from './schema.js';
 
+const AUTHORED_PRE_A1 = {
+  'pl:01-greetings': {
+    vocabulary: [
+      { word: 'cześć', meaning: 'привет', imageKey: '👋' },
+      { word: 'dzień dobry', meaning: 'добрый день', imageKey: '☀️' },
+      { word: 'do widzenia', meaning: 'до свидания', imageKey: '👋' },
+      { word: 'pa', meaning: 'пока', imageKey: '👋' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Posłuchaj i wybierz: cześć.', promptTranslations: { ru: 'Послушай и выбери: «cześć».', pl: 'Posłuchaj i wybierz: „cześć”.' }, stimulus: { audioText: 'cześć', visual: '👋' }, answerKey: 'cześć', feedback: { ru: 'Отлично! Это приветствие.', pl: 'Świetnie! To powitanie.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Wybierz powitanie.', promptTranslations: { ru: 'Выбери приветствие.', pl: 'Wybierz powitanie.' }, stimulus: { audioText: 'dzień dobry', visual: '☀️' }, answerKey: 'dzień dobry', feedback: { ru: 'Верно! Так говорят при встрече.', pl: 'Dobrze! Tak witamy się na spotkaniu.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Połącz słowa z obrazkami.', promptTranslations: { ru: 'Соедини слова с картинками.', pl: 'Połącz słowa z obrazkami.' }, stimulus: { pairs: [{ word: 'cześć', visual: '👋' }, { word: 'dzień dobry', visual: '☀️' }, { word: 'do widzenia', visual: '🚶' }] }, answerKey: [['cześć', '👋'], ['dzień dobry', '☀️'], ['do widzenia', '🚶']], feedback: { ru: 'Хорошо! Ты узнал слова приветствия.', pl: 'Dobrze! Rozpoznajesz powitania.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Wybierz: cześć.', answerKey: 'cześć' }, { prompt: 'Wybierz: do widzenia.', answerKey: 'do widzenia' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'pl:02-classroom': {
+    vocabulary: [
+      { word: 'słuchaj', meaning: 'слушай', imageKey: '👂' },
+      { word: 'popatrz', meaning: 'посмотри', imageKey: '👀' },
+      { word: 'wybierz', meaning: 'выбери', imageKey: '☝️' },
+      { word: 'powtórz', meaning: 'повтори', imageKey: '🔁' },
+      { word: 'jeszcze raz', meaning: 'ещё раз', imageKey: '🔁' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Posłuchaj polecenia: słuchaj.', promptTranslations: { ru: 'Послушай команду: «słuchaj».', pl: 'Posłuchaj polecenia: „słuchaj”.' }, stimulus: { audioText: 'słuchaj', visual: '👂' }, answerKey: 'słuchaj', feedback: { ru: 'Правильно! «Słuchaj» — слушай.', pl: 'Dobrze! „Słuchaj” oznacza słuchanie.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Wybierz obrazek: popatrz.', promptTranslations: { ru: 'Выбери картинку: «popatrz».', pl: 'Wybierz obrazek: „popatrz”.' }, stimulus: { audioText: 'popatrz', visual: '👀' }, answerKey: '👀', feedback: { ru: 'Верно! «Popatrz» — посмотри.', pl: 'Dobrze! „Popatrz” oznacza patrzenie.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Połącz polecenia z obrazkami.', promptTranslations: { ru: 'Соедини команды с картинками.', pl: 'Połącz polecenia z obrazkami.' }, stimulus: { pairs: [{ word: 'słuchaj', visual: '👂' }, { word: 'popatrz', visual: '👀' }, { word: 'powtórz', visual: '🔁' }] }, answerKey: [['słuchaj', '👂'], ['popatrz', '👀'], ['powtórz', '🔁']], feedback: { ru: 'Отлично! Ты понимаешь команды.', pl: 'Świetnie! Rozumiesz polecenia.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Wybierz: słuchaj.', answerKey: 'słuchaj' }, { prompt: 'Wybierz: popatrz.', answerKey: '👀' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'pl:03-yes-no': {
+    vocabulary: [
+      { word: 'tak', meaning: 'да', imageKey: '✅' },
+      { word: 'nie', meaning: 'нет', imageKey: '❌' },
+      { word: 'proszę', meaning: 'пожалуйста', imageKey: '🙏' },
+      { word: 'dziękuję', meaning: 'спасибо', imageKey: '💛' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Posłuchaj i wybierz: tak.', promptTranslations: { ru: 'Послушай и выбери: «tak».', pl: 'Posłuchaj i wybierz: „tak”.' }, stimulus: { audioText: 'tak', visual: '✅' }, answerKey: 'tak', feedback: { ru: 'Да! «Tak» означает «да».', pl: 'Tak! „Tak” oznacza zgodę.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Wybierz odpowiedź: nie.', promptTranslations: { ru: 'Выбери ответ: «nie».', pl: 'Wybierz odpowiedź: „nie”.' }, stimulus: { audioText: 'nie', visual: '❌' }, answerKey: '❌', feedback: { ru: 'Верно! «Nie» означает «нет».', pl: 'Dobrze! „Nie” oznacza zaprzeczenie.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Połącz słowa z symbolami.', promptTranslations: { ru: 'Соедини слова с символами.', pl: 'Połącz słowa z symbolami.' }, stimulus: { pairs: [{ word: 'tak', visual: '✅' }, { word: 'nie', visual: '❌' }, { word: 'proszę', visual: '🙏' }, { word: 'dziękuję', visual: '💛' }] }, answerKey: [['tak', '✅'], ['nie', '❌'], ['proszę', '🙏'], ['dziękuję', '💛']], feedback: { ru: 'Хорошо! Ты узнал важные слова.', pl: 'Dobrze! Znasz ważne słowa.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Wybierz: tak.', answerKey: 'tak' }, { prompt: 'Wybierz: dziękuję.', answerKey: '💛' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'pl:04-name': {
+    vocabulary: [
+      { word: 'Jak masz na imię?', meaning: 'Как тебя зовут?', imageKey: '💬' },
+      { word: 'Mam na imię…', meaning: 'Меня зовут…', imageKey: '🙂' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Posłuchaj pytania: Jak masz na imię?', promptTranslations: { ru: 'Послушай вопрос: «Jak masz na imię?»', pl: 'Posłuchaj pytania: „Jak masz na imię?”' }, stimulus: { audioText: 'Jak masz na imię?', visual: '💬' }, answerKey: 'Jak masz na imię?', feedback: { ru: 'Отлично! Это вопрос об имени.', pl: 'Świetnie! To pytanie o imię.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Wybierz odpowiedź: Mam na imię…', promptTranslations: { ru: 'Выбери ответ: «Mam na imię…».', pl: 'Wybierz odpowiedź: „Mam na imię…”' }, stimulus: { audioText: 'Mam na imię…', visual: '🙂' }, answerKey: 'Mam na imię…', feedback: { ru: 'Верно! Так можно начать ответ.', pl: 'Dobrze! Tak możesz zacząć odpowiedź.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Połącz pytanie i odpowiedź.', promptTranslations: { ru: 'Соедини вопрос и ответ.', pl: 'Połącz pytanie i odpowiedź.' }, stimulus: { pairs: [{ word: 'Jak masz na imię?', visual: '💬' }, { word: 'Mam na imię…', visual: '🙂' }] }, answerKey: [['Jak masz na imię?', '💬'], ['Mam na imię…', '🙂']], feedback: { ru: 'Хорошо! Ты понимаешь простой диалог.', pl: 'Dobrze! Rozumiesz prosty dialog.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Wybierz pytanie o imię.', answerKey: 'Jak masz na imię?' }, { prompt: 'Wybierz początek odpowiedzi.', answerKey: 'Mam na imię…' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'en:01-greetings': {
+    vocabulary: [
+      { word: 'hello', meaning: 'привет', imageKey: '👋' },
+      { word: 'hi', meaning: 'привет', imageKey: '👋' },
+      { word: 'goodbye', meaning: 'до свидания', imageKey: '👋' },
+      { word: 'bye', meaning: 'пока', imageKey: '👋' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Listen and choose: hello.', promptTranslations: { ru: 'Послушай и выбери: «hello».', pl: 'Posłuchaj i wybierz: „hello”.' }, stimulus: { audioText: 'hello', visual: '👋' }, answerKey: 'hello', feedback: { ru: 'Отлично! Hello — привет.', pl: 'Świetnie! Hello — cześć.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Choose the greeting.', promptTranslations: { ru: 'Выбери приветствие.', pl: 'Wybierz powitanie.' }, stimulus: { audioText: 'goodbye', visual: '🚶' }, answerKey: 'goodbye', feedback: { ru: 'Верно! Goodbye говорят при прощании.', pl: 'Dobrze! Goodbye mówimy na pożegnanie.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Match the words and pictures.', promptTranslations: { ru: 'Соедини слова с картинками.', pl: 'Połącz słowa z obrazkami.' }, stimulus: { pairs: [{ word: 'hello', visual: '👋' }, { word: 'goodbye', visual: '🚶' }] }, answerKey: [['hello', '👋'], ['goodbye', '🚶']], feedback: { ru: 'Хорошо! Ты различаешь приветствие и прощание.', pl: 'Dobrze! Rozróżniasz powitanie i pożegnanie.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Choose: hello.', answerKey: 'hello' }, { prompt: 'Choose: goodbye.', answerKey: 'goodbye' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'en:02-classroom': {
+    vocabulary: [
+      { word: 'listen', meaning: 'слушай', imageKey: '👂' },
+      { word: 'look', meaning: 'посмотри', imageKey: '👀' },
+      { word: 'choose', meaning: 'выбери', imageKey: '☝️' },
+      { word: 'point', meaning: 'покажи', imageKey: '👉' },
+      { word: 'match', meaning: 'соедини', imageKey: '🔗' },
+      { word: 'repeat', meaning: 'повтори', imageKey: '🔁' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Listen: listen.', promptTranslations: { ru: 'Послушай команду: «listen».', pl: 'Posłuchaj polecenia: „listen”.' }, stimulus: { audioText: 'listen', visual: '👂' }, answerKey: 'listen', feedback: { ru: 'Верно! Listen — слушай.', pl: 'Dobrze! Listen — słuchaj.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Choose the picture for look.', promptTranslations: { ru: 'Выбери картинку для команды «look».', pl: 'Wybierz obrazek do polecenia „look”.' }, stimulus: { audioText: 'look', visual: '👀' }, answerKey: '👀', feedback: { ru: 'Отлично! Look — посмотри.', pl: 'Świetnie! Look — popatrz.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Match the classroom commands.', promptTranslations: { ru: 'Соедини команды с картинками.', pl: 'Połącz polecenia z obrazkami.' }, stimulus: { pairs: [{ word: 'listen', visual: '👂' }, { word: 'look', visual: '👀' }, { word: 'repeat', visual: '🔁' }] }, answerKey: [['listen', '👂'], ['look', '👀'], ['repeat', '🔁']], feedback: { ru: 'Хорошо! Ты понимаешь команды.', pl: 'Dobrze! Rozumiesz polecenia.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Choose: listen.', answerKey: 'listen' }, { prompt: 'Choose: repeat.', answerKey: 'repeat' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'en:03-social-words': {
+    vocabulary: [
+      { word: 'yes', meaning: 'да', imageKey: '✅' },
+      { word: 'no', meaning: 'нет', imageKey: '❌' },
+      { word: 'please', meaning: 'пожалуйста', imageKey: '🙏' },
+      { word: 'thank you', meaning: 'спасибо', imageKey: '💛' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Listen and choose: yes.', promptTranslations: { ru: 'Послушай и выбери: «yes».', pl: 'Posłuchaj i wybierz: „yes”.' }, stimulus: { audioText: 'yes', visual: '✅' }, answerKey: 'yes', feedback: { ru: 'Да! Yes означает «да».', pl: 'Tak! Yes oznacza „tak”.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Choose the polite word: please.', promptTranslations: { ru: 'Выбери вежливое слово: «please».', pl: 'Wybierz grzeczne słowo: „please”.' }, stimulus: { audioText: 'please', visual: '🙏' }, answerKey: '🙏', feedback: { ru: 'Верно! Please — пожалуйста.', pl: 'Dobrze! Please — proszę.' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Match the words and symbols.', promptTranslations: { ru: 'Соедини слова с символами.', pl: 'Połącz słowa z symbolami.' }, stimulus: { pairs: [{ word: 'yes', visual: '✅' }, { word: 'no', visual: '❌' }, { word: 'please', visual: '🙏' }, { word: 'thank you', visual: '💛' }] }, answerKey: [['yes', '✅'], ['no', '❌'], ['please', '🙏'], ['thank you', '💛']], feedback: { ru: 'Отлично! Ты узнал важные слова.', pl: 'Świetnie! Znasz ważne słowa.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Choose: yes.', answerKey: 'yes' }, { prompt: 'Choose: thank you.', answerKey: 'thank you' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  },
+  'en:04-first-chunks': {
+    vocabulary: [
+      { word: 'I am…', meaning: 'Я…', imageKey: '🙂' },
+      { word: 'My name is…', meaning: 'Меня зовут…', imageKey: '💬' },
+      { word: 'This is…', meaning: 'Это…', imageKey: '👉' }
+    ],
+    activities: [
+      { kind: 'listen-and-select', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Listen: My name is…', promptTranslations: { ru: 'Послушай: «My name is…».', pl: 'Posłuchaj: „My name is…”' }, stimulus: { audioText: 'My name is…', visual: '💬' }, answerKey: 'My name is…', feedback: { ru: 'Отлично! Так можно назвать своё имя.', pl: 'Świetnie! Tak możesz powiedzieć, jak masz na imię.' } },
+      { kind: 'picture-choice', skills: ['listening', 'reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Choose the phrase for introducing yourself.', promptTranslations: { ru: 'Выбери фразу, чтобы представиться.', pl: 'Wybierz zwrot do przedstawienia się.' }, stimulus: { audioText: 'I am…', visual: '🙂' }, answerKey: 'I am…', feedback: { ru: 'Верно! I am… — «Я…».', pl: 'Dobrze! I am… — „Ja jestem…”' } },
+      { kind: 'match-pairs', skills: ['reading'], requiresKeyboard: false, contentStatus: 'ready', prompt: 'Match the phrases and pictures.', promptTranslations: { ru: 'Соедини фразы с картинками.', pl: 'Połącz zwroty z obrazkami.' }, stimulus: { pairs: [{ word: 'I am…', visual: '🙂' }, { word: 'My name is…', visual: '💬' }, { word: 'This is…', visual: '👉' }] }, answerKey: [['I am…', '🙂'], ['My name is…', '💬'], ['This is…', '👉']], feedback: { ru: 'Хорошо! Ты узнал первые фразы.', pl: 'Dobrze! Znasz pierwsze zwroty.' } }
+    ],
+    assessment: { passPercent: 80, status: 'ready', items: [{ prompt: 'Choose: My name is…', answerKey: 'My name is…' }, { prompt: 'Choose: This is…', answerKey: 'This is…' }] },
+    completionCriteria: { minimumAttempts: 1, status: 'ready', passPercent: 80 }
+  }
+};
+
 const makeLessons = (language, level, moduleId, rows, startOrder = 1) => rows.map(([slug, title, objective], index) => {
   const preA1 = level === 'pre-a1';
+  const authored = AUTHORED_PRE_A1[language + ':' + slug] || null;
   const skills = preA1
     ? ['listening', 'reading']
     : ['listening', 'speaking', 'reading', 'writing'];
@@ -9,7 +133,7 @@ const makeLessons = (language, level, moduleId, rows, startOrder = 1) => rows.ma
     ? ['listen-and-select', 'picture-choice', 'match-pairs']
     : ['listen-and-select', 'picture-choice', 'sentence-build', 'supported-writing'];
   return {
-    publicationStatus: 'draft',
+    publicationStatus: authored ? 'ready' : 'draft',
     id: language + '-' + (preA1 ? 'pa' : level) + '-' + slug,
     language,
     cefrLevel: level,
@@ -17,17 +141,17 @@ const makeLessons = (language, level, moduleId, rows, startOrder = 1) => rows.ma
     order: startOrder + index,
     title,
     objectives: [objective],
-    vocabulary: [],
-    grammar: [],
+    vocabulary: authored?.vocabulary || [],
+    grammar: authored?.grammar || [],
     skills,
-    activities: activityKinds.map((kind, activityIndex) => ({
+    activities: authored?.activities || activityKinds.map(kind => ({
       kind,
       skills: kind === 'supported-writing' ? ['writing'] : kind === 'sentence-build' ? ['reading', 'writing'] : ['listening', 'reading'],
       requiresKeyboard: false,
       contentStatus: 'lesson-content-to-author'
     })),
-    assessment: { passPercent: 80, status: 'assessment-to-author' },
-    completionCriteria: { minimumAttempts: 1, status: 'criteria-to-calibrate' },
+    assessment: authored?.assessment || { passPercent: 80, status: 'assessment-to-author' },
+    completionCriteria: authored?.completionCriteria || { minimumAttempts: 1, status: 'criteria-to-calibrate' },
     reviewLinks: []
   };
 });
