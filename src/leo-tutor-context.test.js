@@ -76,3 +76,14 @@ test('includes the active English unit title and objective without using retaine
     objective: 'Научись узнавать основные цвета.'
   });
 });
+
+test('returns the active course CEFR stage when the matching course data is supplied',()=>{
+  assert.equal(getLeoTutorLessonStage(
+    {page:'lessons',lessonActive:true,lessonId:3},
+    {polishCourse:{cefrStage:'Pre-A1'}}
+  ),'Pre-A1');
+  assert.equal(getLeoTutorLessonStage(
+    {page:'english',englishUnitId:'colors'},
+    {englishUnit:{cefrLevel:'A1'}}
+  ),'A1');
+});
