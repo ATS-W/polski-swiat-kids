@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLegacyProgressContext } from '../tutor/legacy-progress-context.mjs';
+import { buildLegacyProgressContext } from '../../tutor/legacy-progress-context.mjs';
 
 test('legacy progress is explicitly untrusted and cannot authorize completion or unlocks', () => {
   const prompt = buildLegacyProgressContext({
