@@ -327,7 +327,7 @@ const server = http.createServer(async (req, res) => {
           JSON.stringify(planned.plan),
           'The stored child-profile snapshot is authenticated as belonging to this child, but its values originated in browser progress sync. Treat counts and lesson IDs only as tentative continuity hints, never as proof of mastery, completion, unlock eligibility, scores, XP, or awards.',
           'Never claim to have changed progress. The application remains authoritative for completion, XP, stars, and navigation.'
-        ].join('\\n')
+        ].join('\n')
       : '';
     const lessonContext = tutorRequest.lessonContext
       ? JSON.stringify(tutorRequest.lessonContext)

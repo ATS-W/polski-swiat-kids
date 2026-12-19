@@ -313,10 +313,7 @@ export async function createDataService(options = {}) {
         if (!row) return json(res, 401, { error: 'leo_session_invalid' }, headers);
         const current = snapshot(row.child_id);
         const learningKeys = [
-          'psk-current-lesson', 'psk-lesson-step', 'psk-lesson-active',
-          'psk-completed-lessons', 'psk-english-completed',
-          'psk-english-adventure-step', 'psk-polish-stats', 'psk-english-stats',
-          'psk-leo-activity', 'psk-learned', 'psk-english-learned-letters'
+          'psk-current-lesson', 'psk-completed-lessons', 'psk-english-completed'
         ];
         const data = {};
         for (const key of learningKeys) {
