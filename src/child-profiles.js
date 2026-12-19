@@ -8,6 +8,7 @@ export const CHILD_DATA_KEYS = Object.freeze([
   'psk-english-completed',
   'psk-english-stats',
   'psk-polish-stats',
+  'psk-curriculum-progress-v1',
   'psk-xp',
   'psk-completed-lessons',
   'psk-current-lesson',
