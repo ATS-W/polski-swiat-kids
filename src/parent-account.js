@@ -49,7 +49,15 @@ export async function ensureRemoteChildProfile({ client, profile, children = [],
     throw new TypeError('A parent client and valid active child profile are required.');
   }
   const mappings = readRemoteChildMappings(storage);
-  if (mappings[profile.id]) return { status: 'already-linked', childId: mappings[profile.id] };
+  if (mappings[profile.id] && children.some(item => item?.id === mappings[profile.id])) {
+    return { status: 'already-linked', childId: mappings[profile.id] };
+  }
+  if (mappings[profile.id]) {
+    // A server reset or account change can leave a browser-side mapping to a deleted
+    // remote child. Remove only this stale mapping, then resolve against this account.
+    delete mappings[profile.id];
+    storage.setItem(REMOTE_CHILD_MAP_KEY, JSON.stringify(mappings));
+  }
   const used = new Set(Object.values(mappings));
   const matches = children.filter(item =>
     item && typeof item.id === 'string' && !used.has(item.id) &&
