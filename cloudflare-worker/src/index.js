@@ -62,6 +62,9 @@ export default {
 
     const url = new URL(request.url);
     const pathname = url.pathname;
+    if (pathname === '/api/data/leo-session/verify') {
+      return Response.json({ error: 'Not found' }, { status: 404, headers: noStore(headers) });
+    }
     const isDataRoute = pathname.startsWith('/api/data/');
     if (!isDataRoute && (request.method !== 'POST' || !['/api/tutor', '/api/connect'].includes(pathname))) {
       return Response.json({ error: 'Not found' }, { status: 404, headers });
