@@ -24,10 +24,9 @@ test('first-run child profile is created only after the parent account returns a
   assert.match(onboarding, /window\.location\.reload\(\)/);
 });
 
-test('first-run onboarding distinguishes account password from the six-digit parent-area PIN', () => {
-  assert.match(main, /Не используй здесь шестизначный PIN комнаты родителей/);
-  assert.match(main, /Nie używaj tutaj 6-cyfrowego PIN-u pokoju rodzica/);
-  assert.match(main, /id="onboarding-parent-pin"/);
+test('the six-digit parent-area PIN remains separate from first-run account registration', async () => {
+  assert.doesNotMatch(main.slice(main.indexOf('function childProfileSetupPage()'), main.indexOf('function render()')), /onboarding-parent-pin/);
+  assert.match(main, /function parentLockPage\(\)/);
   assert.match(main, /data-parent-pin-form/);
   assert.match(main, /parentPinHash\(pin,salt\)/);
 });
