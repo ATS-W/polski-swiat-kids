@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const account = await readFile(new URL('../src/parent-account.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../src/data-sync.js', import.meta.url), 'utf8');
+const { ensureRemoteChildProfile, REMOTE_CHILD_MAP_KEY } = await import('../src/parent-account.js');
 
 test('parent registration form accepts the local one-time owner code or an invitation', () => {
   assert.match(account, /name="setupToken"/);
@@ -31,4 +32,31 @@ test('linking or creating a remote child profile triggers progress synchronizati
   assert.match(account, /saveRemoteChildMapping\(profile\.id, remoteId\); notifyProgressSync\(\)/);
   assert.match(account, /saveRemoteChildMapping\(profile\.id, child\.id\);\s*notifyProgressSync\(\)/);
   assert.match(account, /new Event\('psk:progress-sync'\)/);
+});
+
+test('a stale browser mapping left by a server reset is replaced with a valid child mapping', async () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  const localId = 'child-legacy-profile-123';
+  const staleRemoteId = '00000000-0000-4000-8000-000000000001';
+  const newRemoteId = '00000000-0000-4000-8000-000000000002';
+  storage.setItem(REMOTE_CHILD_MAP_KEY, JSON.stringify({ [localId]: staleRemoteId }));
+  let createCalls = 0;
+  const result = await ensureRemoteChildProfile({
+    storage,
+    profile: { id: localId, name: 'Artur' },
+    children: [],
+    client: { async createChild(name) {
+      createCalls += 1;
+      return { id: newRemoteId, name };
+    } }
+  });
+  assert.equal(result.status, 'created');
+  assert.equal(result.child.id, newRemoteId);
+  assert.equal(createCalls, 1);
+  assert.deepEqual(JSON.parse(storage.getItem(REMOTE_CHILD_MAP_KEY)), { [localId]: newRemoteId });
 });
