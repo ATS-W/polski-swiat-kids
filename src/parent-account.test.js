@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   REMOTE_CHILD_MAP_KEY,
   readRemoteChildMappings,
-  saveRemoteChildMapping
+  saveRemoteChildMapping,
+  ensureRemoteChildProfile
 } from './parent-account.js';
 
 const REMOTE_A = '123e4567-e89b-42d3-a456-426614174000';
@@ -75,4 +76,61 @@ test('allows the same local profile to be explicitly relinked', () => {
     saveRemoteChildMapping(LOCAL_A, REMOTE_C, storage),
     { [LOCAL_A]: REMOTE_C, [LOCAL_B]: REMOTE_B }
   );
+});
+
+test('automatically creates and maps a server child when no exact profile exists', async () => {
+  const storage = makeStorage();
+  let created = 0;
+  const result = await ensureRemoteChildProfile({
+    storage,
+    profile: { id: LOCAL_A, name: 'Artur' },
+    children: [{ id: REMOTE_B, name: 'Other child' }],
+    client: { async createChild(name) { created++; return { id: REMOTE_A, name }; } }
+  });
+  assert.equal(result.status, 'created');
+  assert.equal(created, 1);
+  assert.deepEqual(readRemoteChildMappings(storage), { [LOCAL_A]: REMOTE_A });
+});
+
+test('automatically links one exact unassigned server child without creating a duplicate', async () => {
+  const storage = makeStorage();
+  let created = 0;
+  const result = await ensureRemoteChildProfile({
+    storage,
+    profile: { id: LOCAL_A, name: 'Artur' },
+    children: [{ id: REMOTE_A, name: 'Artur' }],
+    client: { async createChild() { created++; throw new Error('must not create'); } }
+  });
+  assert.equal(result.status, 'linked');
+  assert.equal(result.childId, REMOTE_A);
+  assert.equal(created, 0);
+  assert.deepEqual(readRemoteChildMappings(storage), { [LOCAL_A]: REMOTE_A });
+});
+
+test('ambiguous exact server matches are not linked automatically', async () => {
+  const storage = makeStorage();
+  let created = 0;
+  const result = await ensureRemoteChildProfile({
+    storage,
+    profile: { id: LOCAL_A, name: 'Artur' },
+    children: [{ id: REMOTE_A, name: 'Artur' }, { id: REMOTE_B, name: 'artur' }],
+    client: { async createChild() { created++; throw new Error('must not create'); } }
+  });
+  assert.equal(result.status, 'ambiguous');
+  assert.deepEqual(result.matches, [REMOTE_A, REMOTE_B]);
+  assert.equal(created, 0);
+  assert.deepEqual(readRemoteChildMappings(storage), {});
+});
+
+test('already mapped local child is not linked or recreated', async () => {
+  const storage = makeStorage({ [REMOTE_CHILD_MAP_KEY]: JSON.stringify({ [LOCAL_A]: REMOTE_A }) });
+  let created = 0;
+  const result = await ensureRemoteChildProfile({
+    storage,
+    profile: { id: LOCAL_A, name: 'Artur' },
+    client: { async createChild() { created++; throw new Error('must not create'); } }
+  });
+  assert.equal(result.status, 'already-linked');
+  assert.equal(result.childId, REMOTE_A);
+  assert.equal(created, 0);
 });
