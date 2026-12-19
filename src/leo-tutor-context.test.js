@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
+import { getLeoSpeechLanguage, getLeoTutorLessonContext, getLeoTutorLessonStage, getLeoTutorTargetLanguage } from './leo-tutor-context.js';
 
 test('keeps an active Polish lesson only on the Polish lesson page', () => {
   const state = { page: 'lessons', lessonActive: true, lessonId: 7, englishUnitId: 'colors' };
@@ -75,4 +75,11 @@ test('includes the active English unit title and objective without using retaine
     title: 'Цвета',
     objective: 'Научись узнавать основные цвета.'
   });
+});
+
+ 
+test('selects Leo speech language from the explanation language and preserves Russian text', () => {
+  assert.equal(getLeoSpeechLanguage('Hello! Let us learn.', 'en'), 'en-US');
+  assert.equal(getLeoSpeechLanguage('Cześć! Uczmy się.', 'pl'), 'pl-PL');
+  assert.equal(getLeoSpeechLanguage('Привет! Учимся.', 'en'), 'ru-RU');
 });
