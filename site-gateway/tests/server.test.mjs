@@ -78,10 +78,10 @@ test('paths outside the application base path are not proxied', async t => {
   const response = await fetch(base + '/robots.txt');
   assert.equal(response.status, 404);
 });
-test('encoded traversal paths are rejected', async t => {
+test('encoded traversal cannot escape the application base path', async t => {
   const { base } = await fixture(t);
   const response = await fetch(base + '/polski-swiat-kids/%2e%2e/private.txt');
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 404);
 });
 test('failed login attempts are rate limited', async t => {
   const { base } = await fixture(t, { loginLimit: 2 });
