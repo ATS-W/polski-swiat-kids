@@ -154,3 +154,72 @@ The orchestrator should receive only the fields needed for the current lesson an
 - No Supabase project is provisioned or modified.
 - No secrets, credentials, or environment variables are changed.
 - No existing child data is read, copied, reset, or deleted.
+
+
+## 12. Conversation history and speech transcription
+
+Conversation history is a separate, optional product capability. It must not be conflated with the derived learning-memory projection.
+
+### Recommended defaults
+
+- Keep a bounded conversation context in memory while the session is active.
+- Do not persist raw audio recordings by default.
+- Do not persist full text transcripts by default until a parent-facing control and retention policy exist.
+- Allow the speech-to-text pipeline to pass a transcript to the tutor for the current turn without automatically archiving it.
+- Store verified learning outcomes and compact, structured learning summaries separately from transcripts.
+
+### Optional parent-enabled transcript history
+
+If transcript history is enabled by a parent, persist only the minimum fields needed:
+- conversation ID and child ID;
+- sender role (child or Leo);
+- text content;
+- course language and explanation language;
+- timestamp;
+- optional lesson/activity reference;
+- processing status and retention deadline.
+
+Every query must be scoped by the authenticated child identity. Parent access must be authorized through the parent-child relationship. Sibling profiles must never share transcript records.
+
+The product must explain what is retained, why it is retained, who can view it, and for how long. Provide parent controls to disable transcript history, inspect and delete conversations, and delete all conversation records for a child profile. Retention expiry and deletion must cover backups according to a documented backup lifecycle.
+
+### Speech-to-text and audio
+
+Speech recognition should be a transient processing step:
+1. Capture audio only after the user activates the voice interaction.
+2. Transcribe it using the configured speech service, preferably locally where practical.
+3. Pass the transcript and only the minimum required context to the tutor.
+4. Discard the temporary audio buffer after processing unless a separately approved pronunciation exercise requires temporary audio analysis.
+5. Persist audio only if a future, narrowly scoped feature has a clear educational purpose, explicit parent controls, access restrictions, and a short retention period.
+
+Pronunciation assessment should preferably store structured results (for example, task ID, assessment outcome, and timestamp), not the original recording. Avoid retaining voiceprints or using children's recordings to train models.
+
+### Conversation summary
+
+A conversation summary may be generated for continuity, but it must be:
+- short, structured, and tied to a single child and course language;
+- limited to educational context (topic, unresolved question, agreed next step);
+- treated as untrusted derived content until validated;
+- rebuildable or deletable independently of authoritative progress;
+- excluded from sensitive personal inferences.
+
+The model must not be allowed to decide retention, change consent settings, or delete/alter authoritative records. These operations belong to deterministic application services and parent-authorized controls.
+
+### Suggested future tables
+
+If transcript history is approved, consider:
+- leo_conversations: child_id, conversation_id, course_language, started_at, ended_at, retention_until;
+- leo_messages: conversation_id, child_id, role, content_text, created_at, lesson_id (nullable).
+
+Add indexes for child_id and conversation_id, foreign keys with explicit deletion behavior, bounded message sizes, and retention cleanup. Do not add audio blob storage to the initial schema.
+
+These tables are proposals only. They must be reconciled with the actual local-data service, authentication model, backup design, and parent UI before implementation.
+
+## 13. Conversation implementation sequence
+
+1. Implement bounded, ephemeral conversation context for the active session.
+2. Ensure speech-to-text output is treated as user input and validated like typed text.
+3. Add structured conversation summaries without storing raw transcripts.
+4. Design parent controls and a clear retention/deletion policy.
+5. Only then consider opt-in transcript persistence and SQLite integration tests.
+6. Keep audio persistence out of scope unless a separately reviewed pronunciation feature requires it.
