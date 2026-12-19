@@ -30,6 +30,10 @@ test('Leo session issuance requires the authenticated parent data client and a m
   assert.match(app, /readRemoteChildMappings\(\)\[profile\.id\]/);
   assert.match(app, /await client\.createLeoSession\(remoteId\)/);
   assert.match(app, /sessionStorage\.setItem\(LEO_SESSION_EXPIRY_KEY/);
+  assert.match(app, /const LEO_SESSION_CHILD_KEY='psk-leo-child-session-child-v1'/);
+  assert.match(app, /cachedChild===remoteId/);
+  assert.match(app, /sessionStorage\.setItem\(LEO_SESSION_CHILD_KEY,remoteId\)/);
+  assert.match(app, /clearLeoChildSession\(\)/);
 });
 
 test('saved child session is refreshed automatically when the app starts or parent linking completes', () => {
