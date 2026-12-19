@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDataService } from '../server.mjs';
@@ -56,9 +56,16 @@ test('first parent requires the local one-time setup code and creates an isolate
   assert.ok(setupCode.length >= 40);
   const registration = await call('/api/auth/register', {
     method: 'POST',
-    body: { username: 'parent_one', password: 'a-long-test-password-2026', ownerSetupToken: setupCode }
+    body: { username: 'parent+one!', password: 'a-long-test-password-2026!@#$%', ownerSetupToken: setupCode }
   });
   assert.equal(registration.status, 201);
+  assert.equal(registration.data.user.username, 'parent+one!');
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'PARENT+ONE!', password: 'a-long-test-password-2026!@#$%' }
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.username, 'parent+one!');
   await assert.rejects(() => readFile(join(root, 'owner-setup-code.txt'), 'utf8'));
   const token = registration.data.token;
   assert.ok(token);
@@ -69,6 +76,27 @@ test('first parent requires the local one-time setup code and creates an isolate
   assert.equal(created.status, 201);
   const childId = created.data.child.id;
   assert.equal(created.data.child.name, 'Artur');
+
+  const leoSession = await call('/api/children/' + childId + '/leo-session', {
+    method: 'POST', token, body: {}
+  });
+  assert.equal(leoSession.status, 201);
+  assert.match(leoSession.data.token, /^[A-Za-z0-9_-]{40,100}$/);
+  assert.ok(leoSession.data.expiresAt > Date.now());
+  const verifiedLeoSession = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: leoSession.data.token }
+  });
+  assert.equal(verifiedLeoSession.status, 200);
+  assert.equal(verifiedLeoSession.data.valid, true);
+  assert.equal(verifiedLeoSession.data.childId, childId);
+  const rejectedLeoSession = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: 'not-a-valid-session' }
+  });
+  assert.deepEqual(rejectedLeoSession.data, { valid: false });
+  const deniedLeoSession = await call('/api/children/' + childId + '/leo-session', {
+    method: 'POST', body: {}
+  });
+  assert.equal(deniedLeoSession.status, 401);
 
   const empty = await call('/api/children/' + childId + '/progress', { token });
   assert.equal(empty.status, 200);
@@ -109,6 +137,12 @@ test('first parent requires the local one-time setup code and creates an isolate
     body: { baseRevision: 1, operationId: 'operation-unsupported', data: { 'psk-leo-access-code-v1': 'nope' } }
   });
   assert.equal(unsupported.status, 400);
+
+  await call('/api/auth/logout', { method: 'POST', token });
+  const afterLogout = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: leoSession.data.token }
+  });
+  assert.deepEqual(afterLogout.data, { valid: false });
 });
 
 test('one-time invitation links a second parent as guardian with limited permissions', async t => {
@@ -174,6 +208,20 @@ test('database backup preserves progress in a separate integrity-checked SQLite 
     assert.deepEqual(JSON.parse(saved.data_json), { 'psk-xp': '42', 'psk-english-xp': '15' });
   } finally {
     copy.close();
+  }
+
+  // Restore drill: copy the closed snapshot to a new database path, open it,
+  // and verify both SQLite integrity and the expected application record.
+  const restoredFile = join(root, 'restore-drill.sqlite');
+  await copyFile(backup.file, restoredFile);
+  const restored = new DatabaseSync(restoredFile);
+  try {
+    assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    const recovered = restored.prepare('SELECT revision,data_json FROM progress WHERE child_id=?').get(childId);
+    assert.equal(recovered.revision, 7);
+    assert.deepEqual(JSON.parse(recovered.data_json), { 'psk-xp': '42', 'psk-english-xp': '15' });
+  } finally {
+    restored.close();
   }
 });
 

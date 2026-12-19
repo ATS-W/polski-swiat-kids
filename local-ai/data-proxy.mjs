@@ -12,6 +12,8 @@ const ROUTES = [
   ['GET', /^\/children$/],
   ['POST', /^\/children$/],
   ['POST', /^\/invitations\/accept$/],
+  ['POST', new RegExp('^/children/' + CHILD_ID + '/leo-session$', 'i')],
+  ['POST', /^\/leo-session\/verify$/],
   ['PATCH', new RegExp('^/children/' + CHILD_ID + '$', 'i')],
   ['DELETE', new RegExp('^/children/' + CHILD_ID + '$', 'i')],
   ['POST', new RegExp('^/children/' + CHILD_ID + '/invitations$', 'i')],

@@ -36,7 +36,7 @@ Date: 2026-12-13
 
 ## Notes
 
-- Progress remains local to the current browser/device; cross-device synchronization requires an account/backend and is not included in this branch.
+- Progress is stored locally first and synchronized with the linked server child profile after a parent signs in and links the profile. Offline changes remain on the device and are retried when connectivity returns. Polish and English progress use separate storage keys and reward totals.
 - The English curriculum is a beginner/A1 starter pathway, not a complete certified CEFR A1–C2 curriculum. It needs educator review and further graded grammar, listening, speaking, and reading content.
 - Do not merge or publish until the validation checklist is completed.
 

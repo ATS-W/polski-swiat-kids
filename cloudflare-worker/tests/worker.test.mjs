@@ -5,7 +5,8 @@ import worker from '../src/index.js';
 const origin = 'https://ats-w.github.io';
 const env = {
   LOCAL_AI_ORIGIN: 'https://local-ai.example',
-  LOCAL_AI_SECRET: 'worker-shared-secret'
+  LOCAL_AI_SECRET: 'worker-shared-secret',
+  CHILD_ACCESS_CODE: 'parent-configured-test-code'
 };
 
 test('parent data login is proxied without the child access code', async () => {
@@ -121,6 +122,143 @@ test('data API gateway rejects oversized payloads before contacting the local se
     });
     const response = await worker.fetch(request, env);
     assert.equal(response.status, 413);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('failed child access attempts are rate-limited independently', async () => {
+  const ip = '198.51.100.77';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 401);
+  }
+  const blocked = await worker.fetch(new Request('https://worker.example/api/connect', {
+    method: 'POST',
+    headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
+  }), env);
+  assert.equal(blocked.status, 429);
+});
+
+test('connect health probe refuses a configured model that is not installed', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({
+    ok: true, modelConfigured: true, modelAvailable: false, ollamaAvailable: true
+  });
+  try {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.81',
+        'X-Child-Code': env.CHILD_ACCESS_CODE
+      }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      error: 'Сервер Лео доступен не полностью. Проверь модель и локальный AI-сервер.'
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('connect health probe authenticates to the local API with the worker secret', async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, init) => {
+    captured = { url: String(url), init };
+    return Response.json({ ok: true, modelConfigured: true, modelAvailable: true, ollamaAvailable: true });
+  };
+  try {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.78',
+        'X-Child-Code': env.CHILD_ACCESS_CODE
+      }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { connected: true });
+    assert.equal(captured.url, 'https://local-ai.example/health');
+    assert.equal(captured.init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('gateway rejects a weakly configured child access code before authentication', async () => {
+  const weakEnv = { ...env, CHILD_ACCESS_CODE: '1234' };
+  const request = new Request('https://worker.example/api/connect', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'CF-Connecting-IP': '198.51.100.79',
+      'X-Child-Code': '1234'
+    }
+  });
+  const response = await worker.fetch(request, weakEnv);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /at least 16 characters/);
+});
+
+test('scoped child session is verified through the authenticated local data proxy before tutor access', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/api/data/leo-session/verify')) {
+      return Response.json({ valid: true, childId: '123e4567-e89b-42d3-a456-426614174000' });
+    }
+    return Response.json({ schemaVersion: 2, message: 'Cześć!', suggestedAction: null });
+  };
+  try {
+    const request = new Request('https://worker.example/api/tutor', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.91',
+        'X-Child-Code': 'a'.repeat(43),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ schemaVersion: 2, messages: [{ role: 'user', content: 'Cześć' }] })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://local-ai.example/api/data/leo-session/verify');
+    assert.equal(calls[0].init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
+    assert.equal(calls[1].url, 'https://local-ai.example/api/tutor');
+    assert.equal(calls[1].init.headers['X-Child-Code'], env.CHILD_ACCESS_CODE);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Worker-only Leo session verification endpoint is not exposed to browsers', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('must not fetch'); };
+  try {
+    const request = new Request('https://worker.example/api/data/leo-session/verify', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-Child-Code': 'a'.repeat(43)
+      },
+      body: JSON.stringify({ token: 'a'.repeat(43) })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 404);
     assert.equal(called, false);
   } finally {
     globalThis.fetch = originalFetch;
