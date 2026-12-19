@@ -43,6 +43,7 @@ test('gateway authenticates the connection check and probes the local AI health 
   assert.match(gateway, /pathname === '\/api\/connect'/);
   assert.match(gateway, /env\.LOCAL_AI_ORIGIN\.replace/);
   assert.match(gateway, /health\.modelConfigured/);
+  assert.match(gateway, /health\.modelAvailable/);
   assert.match(gateway, /health\.ollamaAvailable/);
 });
 
@@ -64,7 +65,7 @@ test('connection endpoint confirms the local model is ready without exposing sec
   let requestedUrl = '';
   globalThis.fetch = async (url) => {
     requestedUrl = String(url);
-    return Response.json({ ok: true, modelConfigured: true, ollamaAvailable: true });
+    return Response.json({ ok: true, modelConfigured: true, modelAvailable: true, ollamaAvailable: true });
   };
   try {
     const request = new Request('https://leo.example/api/connect', {
