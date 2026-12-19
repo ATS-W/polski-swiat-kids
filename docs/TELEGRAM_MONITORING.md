@@ -12,6 +12,9 @@ Telegram monitoring runs locally on the Windows host. It is independent of the L
 
 The setup script validates the token, discovers the private chat ID from the bot's updates, stores the token protected for the current Windows user under %LOCALAPPDATA%\PolskiSwiatKids, and sends a test message. The token is not committed to Git and must never be pasted into GitHub files or chat messages.
 
+## Automatic rollout
+
+When the existing auto-updater runs, it checks for the protected per-user Telegram configuration. If that configuration exists and the Telegram monitor task is missing or disabled, the updater installs the task and runs one initial report automatically. No bot token is requested again, and no manual installer launch is needed for an already-configured bot. If the Telegram configuration is absent, monitoring remains unconfigured and the normal setup steps above are still required.
 ## Monitoring
 
 The PolskiSwiatKids-TelegramMonitor scheduled task runs at Windows sign-in and every five minutes. It checks:
