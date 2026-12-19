@@ -39,3 +39,10 @@ Date: 2026-12-13
 - Progress is stored locally first and synchronized with the linked server child profile after a parent signs in and links the profile. Offline changes remain on the device and are retried when connectivity returns. Polish and English progress use separate storage keys and reward totals.
 - The English curriculum is a beginner/A1 starter pathway, not a complete certified CEFR A1–C2 curriculum. It needs educator review and further graded grammar, listening, speaking, and reading content.
 - Do not merge or publish until the validation checklist is completed.
+
+
+## Source-count correction — 2026-12-18
+
+The earlier 26-unit figure above describes a previous implementation snapshot and is no longer the current baseline. Recounting the current `main` source at commit `58c590f13c677707847e22940ca6cf8a7d21771f` shows 12 original themed units, 2 alphabet-introduction units prepended to the course, and 8 extension units: 22 course units in total. The A–Z alphabet screen is separate from those units. Use the live source as the authority when future lesson packs are added; do not rely on this historical audit count.
+
+The 22 units remain a beginner starter course, not evidence of full CEFR A1. See [the CEFR curriculum implementation plan](CEFR_CURRICULUM_IMPLEMENTATION_PLAN.md) for the target Pre-A1/A1 structure and mapping.
