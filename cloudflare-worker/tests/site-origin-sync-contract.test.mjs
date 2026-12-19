@@ -7,6 +7,7 @@ const script = await readFile(new URL('../../tools/Update-CloudflareSiteOrigin.p
 test('site origin sync reads the site URL file and enforces the application path', () => {
   assert.match(script, /site-url\.txt/);
   assert.match(script, /https/);
+  assert.match(script, /IsDefaultPort/);
   assert.match(script, /\\\.trycloudflare\\\.com/);
   assert.match(script, /\/polski-swiat-kids\//);
   assert.match(script, /Query -or \$uri\.Fragment -or \$uri\.UserInfo/);
