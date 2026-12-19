@@ -242,3 +242,25 @@ test('scoped child session is verified through the authenticated local data prox
     globalThis.fetch = originalFetch;
   }
 });
+
+test('Worker-only Leo session verification endpoint is not exposed to browsers', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('must not fetch'); };
+  try {
+    const request = new Request('https://worker.example/api/data/leo-session/verify', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-Child-Code': 'a'.repeat(43)
+      },
+      body: JSON.stringify({ token: 'a'.repeat(43) })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 404);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
