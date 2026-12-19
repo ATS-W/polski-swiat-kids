@@ -48,7 +48,7 @@ function Test-Ollama {
 function Test-Api([string]$Secret, [string]$Url = $ApiUrl) {
     try {
         $h = Invoke-RestMethod -Uri ($Url + '/health') -Headers @{ 'X-Worker-Secret' = $Secret } -TimeoutSec 6
-        return ($h.ok -eq $true -and $h.modelConfigured -eq $true -and $h.ollamaAvailable -eq $true -and $h.proxyAuthConfigured -eq $true -and $h.dataProxyAuthConfigured -eq $true)
+        return ($h.ok -eq $true -and $h.modelConfigured -eq $true -and $h.modelAvailable -eq $true -and $h.ollamaAvailable -eq $true -and $h.proxyAuthConfigured -eq $true -and $h.dataProxyAuthConfigured -eq $true)
     } catch { return $false }
 }
 function Test-DataApi {
