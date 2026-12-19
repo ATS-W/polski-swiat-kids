@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const HOST = process.env.SITE_GATEWAY_HOST || '127.0.0.1';
+const HOST = '127.0.0.1';
 const PORT = Number(process.env.SITE_GATEWAY_PORT || 4174);
 const UPSTREAM = process.env.SITE_GATEWAY_UPSTREAM || 'http://127.0.0.1:4173';
 const BASE = '/polski-swiat-kids/';
@@ -13,6 +13,7 @@ const COOKIE = 'psk_family_access';
 const TTL = 30 * 24 * 60 * 60 * 1000;
 const WINDOW = 15 * 60 * 1000;
 const LIMIT = 5;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 function codePath() {
   const root = process.env.LOCALAPPDATA || join(homedir(), '.local', 'share');
@@ -200,6 +201,9 @@ export async function createSiteGateway(options = {}) {
   return Object.freeze({
     server,
     listen(port = Number(options.port || PORT), host = options.host || HOST) {
+      if (!LOOPBACK_HOSTS.has(String(host).toLowerCase())) {
+        return Promise.reject(new Error('Site access gateway must listen on a loopback address only.'));
+      }
       return new Promise((resolveListen, reject) => {
         const onError = error => { server.off('listening', onListening); reject(error); };
         const onListening = () => { server.off('error', onError); resolveListen(server.address()); };
