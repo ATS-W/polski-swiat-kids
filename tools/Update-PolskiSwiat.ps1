@@ -719,10 +719,13 @@ try {
             $notice = 'Polski Swiat Kids: automatic update failed before any service or source changes. Check auto-update.log on the Windows computer.'
         }
         [void](Send-TelegramNotification $notice)
-        if (Get-Command Send-TelegramLogReport -ErrorAction SilentlyContinue) {
-            $caption = "Polski Swiat Kids updater failure. Rollback status: $rollbackOutcome. Recent diagnostic log attached."
-            [void](Send-TelegramLogReport -LogPath $LogFile -Caption $caption)
+        if (Get-Command Get-TelegramLogExcerpt -ErrorAction SilentlyContinue) {
+            $eventTime = Get-Date
+            $excerpt = Get-TelegramLogExcerpt -LogPath $LogFile -EventTime $eventTime -MaxLines 12 -WindowMinutes 5
+            $notice += "`n`nRecent log excerpt ($($eventTime.ToString('yyyy-MM-dd HH:mm:ss'))):`n$excerpt"
+            if ($notice.Length -gt 3900) { $notice = $notice.Substring(0, 3900) }
         }
+        [void](Send-TelegramNotification $notice)
     }
     if (-not $Scheduled) { Write-Error $_ }
     exit 1
