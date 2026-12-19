@@ -128,6 +128,7 @@ test('already mapped local child is not linked or recreated', async () => {
   const result = await ensureRemoteChildProfile({
     storage,
     profile: { id: LOCAL_A, name: 'Artur' },
+    children: [{ id: REMOTE_A, name: 'Artur' }],
     client: { async createChild() { created++; throw new Error('must not create'); } }
   });
   assert.equal(result.status, 'already-linked');
