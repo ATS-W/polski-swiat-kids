@@ -102,6 +102,8 @@ async function ensureLeoAccessCode(){
    const session=await client.createLeoSession(remoteId);
    sessionStorage.setItem(LEO_SESSION_KEY,session.token);
    sessionStorage.setItem(LEO_SESSION_EXPIRY_KEY,String(session.expiresAt));
+   window.localStorage.removeItem(LEO_ACCESS_CODE_KEY);
+   sessionStorage.removeItem('psk-leo-access-code');
    return session.token;
   }
  }catch(error){console.warn('[leo-session] Automatic child session deferred:',error?.code||error?.message||'unknown_error');}
