@@ -98,9 +98,9 @@ function schema(db) {
     'CREATE TABLE IF NOT EXISTS parents(id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
     'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);',
-    'CREATE TABLE IF NOT EXISTS leo_sessions(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
-    'CREATE INDEX IF NOT EXISTS leo_sessions_expiry ON leo_sessions(expires_at);'
     'CREATE TABLE IF NOT EXISTS children(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS leo_sessions(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
+    'CREATE INDEX IF NOT EXISTS leo_sessions_expiry ON leo_sessions(expires_at);',
     'CREATE TABLE IF NOT EXISTS child_guardians(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN (\'owner\',\'guardian\')), created_at INTEGER NOT NULL, PRIMARY KEY(child_id,parent_id));',
     'CREATE UNIQUE INDEX IF NOT EXISTS child_one_owner ON child_guardians(child_id) WHERE role=\'owner\';',
     'CREATE INDEX IF NOT EXISTS guardians_by_parent ON child_guardians(parent_id,child_id);',
