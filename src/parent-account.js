@@ -79,7 +79,7 @@ function copy(key, lang) {
     noRemote: 'В аккаунте пока нет детских профилей.',
     pending: 'Проверяем аккаунт…',
     note: 'После привязки профиля учебный прогресс объединяется с сервером автоматически. При отсутствии сети данные останутся на устройстве и синхронизируются при восстановлении соединения.',
-    select: 'Выберите существующий профиль', remoteAlreadyLinked: 'Этот серверный профиль уже связан с другим локальным профилем.', error: 'Не удалось выполнить запрос.'
+    select: 'Выберите существующий профиль', firstRunTitle: 'Создайте профиль ребёнка', firstRunIntro: 'Теперь выберите ребёнка в аккаунте или создайте новый профиль.', childName: 'Имя ребёнка', useChild: 'Продолжить с этим профилем', createFirstChild: 'Создать профиль и начать', childNameRequired: 'Введите имя ребёнка (до 24 символов).', remoteAlreadyLinked: 'Этот серверный профиль уже связан с другим локальным профилем.', error: 'Не удалось выполнить запрос.'
   };
   const pl = {
     title: '☁️ Konto rodzica i synchronizacja',
@@ -94,7 +94,7 @@ function copy(key, lang) {
     noRemote: 'Konto nie ma jeszcze profili dzieci.',
     pending: 'Sprawdzanie konta…',
     note: 'Po połączeniu profilu postępy są automatycznie łączone z serwerem. Bez internetu dane pozostają na urządzeniu i zsynchronizują się po odzyskaniu połączenia.',
-    select: 'Wybierz istniejący profil', remoteAlreadyLinked: 'Ten profil serwerowy jest już połączony z innym profilem lokalnym.', error: 'Nie udało się wykonać żądania.'
+    select: 'Wybierz istniejący profil', firstRunTitle: 'Utwórz profil dziecka', firstRunIntro: 'Teraz wybierz dziecko na koncie lub utwórz nowy profil.', childName: 'Imię dziecka', useChild: 'Kontynuuj z tym profilem', createFirstChild: 'Utwórz profil i rozpocznij', childNameRequired: 'Wpisz imię dziecka (do 24 znaków).', remoteAlreadyLinked: 'Ten profil serwerowy jest już połączony z innym profilem lokalnym.', error: 'Nie udało się wykonać żądania.'
   };
   return (lang === 'pl' ? pl : ru)[key];
 }
@@ -121,7 +121,22 @@ function panelMarkup(state, options) {
   }
 
   let linking = '';
-  if (state.user && profile) {
+  if (state.user && options.firstRun) {
+    const mappedIds = new Set(Object.values(mappings));
+    const availableChildren = state.children.filter(child => !mappedIds.has(child.id));
+    linking = '<h3>' + t('firstRunTitle') + '</h3><p>' + t('firstRunIntro') + '</p>';
+    if (availableChildren.length) {
+      linking += '<form class="parent-account-link-form" data-parent-first-run-link-form><label>' + t('select') +
+        '<select name="remoteChildId" required><option value="">—</option>' +
+        availableChildren.map(child => '<option value="' + escapeHtml(child.id) + '">' +
+          escapeHtml(child.name || child.id) + '</option>').join('') +
+        '</select></label><button class="primary" type="submit" ' + (state.busy ? 'disabled' : '') +
+        '>' + t('useChild') + '</button></form>';
+    }
+    linking += '<form class="parent-account-form" data-parent-first-run-create-form>' +
+      '<label>' + t('childName') + '<input name="childName" maxlength="24" autocomplete="off" required></label>' +
+      '<button class="secondary" type="submit" ' + (state.busy ? 'disabled' : '') + '>' + t('createFirstChild') + '</button></form>';
+  } else if (state.user && profile) {
     if (remote) {
       linking = '<p class="parent-account-linked" role="status">✓ ' + t('linked') + ': <strong>' +
         escapeHtml(remote.name || remote.id) + '</strong></p>';
@@ -212,7 +227,7 @@ export function mountParentAccountPanel(app, options) {
   if (!app.dataset.parentAccountEventsBound) {
     app.dataset.parentAccountEventsBound = '1';
     app.addEventListener('submit', async event => {
-      const form = event.target.closest('[data-parent-account-form], [data-parent-link-form]');
+      const form = event.target.closest('[data-parent-account-form], [data-parent-link-form], [data-parent-first-run-link-form], [data-parent-first-run-create-form]');
       if (!form) return;
       event.preventDefault();
       const current = app.__parentAccountState;
@@ -228,6 +243,22 @@ export function mountParentAccountPanel(app, options) {
           } else {
             await current.client.login({ username, password });
           }
+          notifyProgressSync();
+        } else if (form.matches('[data-parent-first-run-link-form]')) {
+          const remoteId = String(form.elements.remoteChildId.value || '');
+          const child = current.children.find(item => item.id === remoteId);
+          if (!child || Object.values(readRemoteChildMappings()).includes(remoteId)) throw new Error('Choose an available child profile.');
+          if (typeof getOptions().onChildReady !== 'function') throw new Error('First-run child setup is unavailable.');
+          await getOptions().onChildReady(child);
+          notifyProgressSync();
+        } else if (form.matches('[data-parent-first-run-create-form]')) {
+          const rawName = String(form.elements.childName.value || '');
+          const normalize = getOptions().normalizeChildName;
+          const name = typeof normalize === 'function' ? normalize(rawName) : rawName.trim();
+          if (!name || name.length > 24) throw new Error(copy('childNameRequired', getOptions().language));
+          const child = await current.client.createChild(name);
+          if (typeof getOptions().onChildReady !== 'function') throw new Error('First-run child setup is unavailable.');
+          await getOptions().onChildReady(child);
           notifyProgressSync();
         } else {
           const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
