@@ -24,6 +24,7 @@ jobs:
             'INSTALL_AUTO_UPDATE.ps1',
             'INSTALL_DATA_SERVER.ps1',
             'tools/Start-DataServer.ps1',
+            'tools/Reset-Local-Data.ps1',
             'tools/tests/DataServer.integration.test.ps1',
             'REMOVE_AUTO_UPDATE.ps1',
             'tools/Update-PolskiSwiat.ps1',
