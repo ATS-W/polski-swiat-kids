@@ -114,7 +114,7 @@ export default {
     }
     const suppliedCode = request.headers.get('X-Child-Code') || '';
     let authorized = equalSecret(suppliedCode, env.CHILD_ACCESS_CODE);
-    if (!authorized && suppliedCode) {
+    if (!authorized && /^[A-Za-z0-9_-]{40,100}$/.test(suppliedCode)) {
       try {
         const verification = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/api/data/leo-session/verify', {
           method: 'POST',
