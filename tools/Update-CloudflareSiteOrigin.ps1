@@ -79,6 +79,7 @@ function Get-ValidatedSiteOrigin {
     try { $uri = [System.Uri]::new($rawUrl) }
     catch { throw 'The site URL is not a valid absolute URL.' }
     if ($uri.Scheme -ne 'https') { throw 'The site URL must use HTTPS.' }
+    if (-not $uri.IsDefaultPort) { throw 'The site URL must not specify a non-standard port.' }
     if ($uri.Host -notmatch '^[a-z0-9-]+\.trycloudflare\.com
     return $uri.GetLeftPart([UriPartial]::Authority)
 }
