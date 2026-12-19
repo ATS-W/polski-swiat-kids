@@ -18,7 +18,8 @@ test('Leo does not require the family access PIN to be entered in the browser', 
 });
 
 test('parent login automatically links or creates the active child server profile', () => {
-  assert.match(parentAccount, /state\.client\.createChild\(profile\.name\)/);
+  assert.match(parentAccount, /client\.createChild\(profile\.name\)/);
+  assert.match(parentAccount, /ensureRemoteChildProfile/);
   assert.match(parentAccount, /saveRemoteChildMapping\(profile\.id, child\.id\)/);
   assert.match(parentAccount, /psk:leo-session-refresh/);
 });
