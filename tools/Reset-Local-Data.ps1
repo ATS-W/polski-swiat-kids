@@ -108,7 +108,6 @@ try {
 
     Write-Status 'Starting a new empty SQLite database and generating a fresh local first-owner code.'
     & $StartScript -SkipUpdateLock
-    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Data server startup failed with exit code $LASTEXITCODE." }
 
     $health = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 10
     if (-not $health.ok -or $health.database -ne 'sqlite' -or -not $health.proxyAuthConfigured) {
