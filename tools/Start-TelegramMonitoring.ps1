@@ -94,7 +94,7 @@ function Get-MonitorSnapshot {
         try {
             $task = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
             $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction Stop
-            $result["Task:$taskName"] = if ($task.State -eq 'Disabled') { 'DISABLED' } elseif ($info.LastTaskResult -eq 0) { 'OK' } else { 'LAST_EXIT_' + [string]$info.LastTaskResult }
+            $result["Task:$taskName"] = if ($task.State -eq 'Disabled') { 'DISABLED' } elseif ($task.State -eq 'Running') { 'RUNNING' } elseif ($info.LastTaskResult -eq 0) { 'OK' } else { 'LAST_EXIT_' + [string]$info.LastTaskResult }
         } catch { $result["Task:$taskName"] = 'NOT_INSTALLED' }
     }
 
