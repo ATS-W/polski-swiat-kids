@@ -37,6 +37,20 @@ A public repository exposes all committed source and history. Vite variables pre
 
 Learning progress remains available locally in the browser and is synchronized to the Windows-hosted SQLite service after a parent signs in. The active local child profile is automatically matched to one exact existing server profile or created on the parent account; ambiguous matches are never linked automatically. Sync runs after progress changes, on reconnect, and when the app is opened; revision checks and deterministic merges protect concurrent changes. Offline changes remain local until the connection returns. Leo receives a short-lived child-scoped session only after the parent session is authenticated and the parent has access to that child. The token is stored in session storage, expires after 15 minutes, and is invalidated when its issuing parent session ends. The AI gateway secret is held by the Windows host and Cloudflare Worker; the separate data-proxy secret remains only between the two Windows local services. Neither secret is sent to the browser. The server is loopback-only and is reached through the authenticated Cloudflare/Worker gateway. The first parent account requires a one-time owner setup code generated locally in `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt`; the code is consumed during registration and is never published to the browser or repository. Later parent accounts require single-use invitations. The legacy Supabase schema is not the selected storage architecture. Avoid entering children's personal information.
 
+## Local data reset (Windows)
+
+The local SQLite service stores parent accounts, child profiles, invitations, sessions and synchronized learning progress in `%LOCALAPPDATA%\\PolskiSwiatKids\\data\\progress.sqlite`. Existing SQLite backups are stored in the adjacent `backups` directory. These files are not part of the public GitHub Pages site.
+
+For an intentional full reset, run PowerShell from the installed project directory:
+
+```powershell
+.\\tools\\Reset-Local-Data.ps1
+```
+
+The script requires the exact interactive confirmation `RESET ALL LOCAL DATA`, acquires the updater lock, asks the data API to stop cleanly, removes the database and SQLite sidecars, removes the old backup contents and old owner setup code, then starts a new empty database. It verifies that all account, child, progress, session, invitation and sync tables are empty and that a fresh one-time owner bootstrap code was generated locally. The code value is never printed. Startup creates a new integrity-checked backup for the empty database; this is a fresh baseline, not a retained old backup.
+
+This operation is irreversible. It does not clear browser-local profiles or browser localStorage; those are separate client-side data and must be reset separately if a completely clean browser profile is required. Never run this script as part of the normal updater or application startup.
+
 ## Free local AI
 
 **The local Ollama integration is implemented in the repository.** The Windows host runs the Leo Node.js API on `127.0.0.1:8788`, Ollama locally, and a separate SQLite data API on `127.0.0.1:8789`. The child tutor uses reviewed Polish/English knowledge retrieval (RAG) and a quality-control/retry path. The Cloudflare Worker is the authenticated remote gateway; the website remains a static GitHub Pages app.
