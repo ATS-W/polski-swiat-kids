@@ -147,7 +147,7 @@ try {
     $dailyDue = [string]$previous.LastDailyReport -ne $today
 
     if ($statusChanged -or $dailyDue -or -not $previousJson) {
-        $heading = if (-not $previousJson) { 'Leo’s Language World — monitoring started' } elseif ($statusChanged) { 'Leo’s Language World — status changed' } else { 'Leo’s Language World — daily report' }
+        $heading = if (-not $previousJson) { 'Leo Language World — monitoring started' } elseif ($statusChanged) { 'Leo Language World — status changed' } else { 'Leo Language World — daily report' }
         $message = Format-MonitorReport -Snapshot $snapshot -Heading $heading
         if (Send-TelegramNotification $message) {
             $state = [ordered]@{
