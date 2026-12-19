@@ -43,6 +43,28 @@ export function saveRemoteChildMapping(localId, remoteId, storage = globalThis.l
   return mappings;
 }
 
+export async function ensureRemoteChildProfile({ client, profile, children = [], storage = globalThis.localStorage } = {}) {
+  if (!client || typeof client.createChild !== 'function' || !profile ||
+      !LOCAL_ID.test(String(profile.id || '')) || typeof profile.name !== 'string' || !profile.name.trim()) {
+    throw new TypeError('A parent client and valid active child profile are required.');
+  }
+  const mappings = readRemoteChildMappings(storage);
+  if (mappings[profile.id]) return { status: 'already-linked', childId: mappings[profile.id] };
+  const used = new Set(Object.values(mappings));
+  const matches = children.filter(item =>
+    item && typeof item.id === 'string' && !used.has(item.id) &&
+    String(item.name || '').trim().toLocaleLowerCase() === profile.name.trim().toLocaleLowerCase()
+  );
+  if (matches.length > 1) return { status: 'ambiguous', matches: matches.map(item => item.id) };
+  if (matches.length === 1) {
+    saveRemoteChildMapping(profile.id, matches[0].id, storage);
+    return { status: 'linked', childId: matches[0].id };
+  }
+  const child = await client.createChild(profile.name);
+  saveRemoteChildMapping(profile.id, child.id, storage);
+  return { status: 'created', child };
+}
+
 function copy(key, lang) {
   const ru = {
     title: '☁️ Родительский аккаунт и синхронизация',
@@ -161,6 +183,20 @@ export function mountParentAccountPanel(app, options) {
       const results = await Promise.all([state.client.me(), state.client.listChildren()]);
       state.user = results[0].user || results[0];
       state.children = results[1];
+      const options = getOptions();
+      const profile = options.profiles.find(item => item.id === options.activeProfileId);
+      if (profile) {
+        const linked = await ensureRemoteChildProfile({
+          client: state.client,
+          profile,
+          children: state.children
+        });
+        if (linked.status === 'created') state.children.push(linked.child);
+        if (linked.status === 'created' || linked.status === 'linked') notifyProgressSync();
+        if (linked.status !== 'ambiguous') {
+          globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
+        }
+      }
     } catch (error) {
       if (error instanceof DataSyncError && error.status === 401) {
         await state.client.logout().catch(() => {});
@@ -217,7 +253,12 @@ export function mountParentAccountPanel(app, options) {
       if (!current?.client || current.busy) return;
       if (logout) {
         current.busy = true; await current.client.logout().catch(() => {});
-        current.user = null; current.children = []; current.busy = false; current.error = ''; render();
+        current.user = null; current.children = []; current.busy = false; current.error = '';
+        sessionStorage.removeItem('psk-leo-child-session-v1');
+        sessionStorage.removeItem('psk-leo-child-session-expiry-v1');
+        sessionStorage.removeItem('psk-leo-child-session-child-v1');
+        globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
+        render();
       } else if (create) {
         const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
         if (!profile) return;
@@ -227,6 +268,7 @@ export function mountParentAccountPanel(app, options) {
           saveRemoteChildMapping(profile.id, child.id);
           notifyProgressSync();
           current.children = await current.client.listChildren();
+          globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
         } catch (error) {
           current.error = error?.message || copy('error', getOptions().language);
         } finally { current.busy = false; render(); }

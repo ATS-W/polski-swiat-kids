@@ -62,6 +62,9 @@ export default {
 
     const url = new URL(request.url);
     const pathname = url.pathname;
+    if (pathname === '/api/data/leo-session/verify') {
+      return Response.json({ error: 'Not found' }, { status: 404, headers: noStore(headers) });
+    }
     const isDataRoute = pathname.startsWith('/api/data/');
     if (!isDataRoute && (request.method !== 'POST' || !['/api/tutor', '/api/connect'].includes(pathname))) {
       return Response.json({ error: 'Not found' }, { status: 404, headers });
@@ -112,11 +115,30 @@ export default {
     if (typeof env.CHILD_ACCESS_CODE !== 'string' || env.CHILD_ACCESS_CODE.length < 16) {
       return Response.json({ error: 'Child access code must be configured as a random value of at least 16 characters.' }, { status: 503, headers: noStore(headers) });
     }
-    if (!equalSecret(request.headers.get('X-Child-Code'), env.CHILD_ACCESS_CODE)) {
+    const suppliedCode = request.headers.get('X-Child-Code') || '';
+    let authorized = equalSecret(suppliedCode, env.CHILD_ACCESS_CODE);
+    if (!authorized && /^[A-Za-z0-9_-]{40,100}$/.test(suppliedCode)) {
+      try {
+        const verification = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/api/data/leo-session/verify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Worker-Secret': env.LOCAL_AI_SECRET
+          },
+          body: JSON.stringify({ token: suppliedCode }),
+          signal: AbortSignal.timeout(7000)
+        });
+        const result = await verification.json().catch(() => ({}));
+        authorized = verification.ok && result.valid === true && typeof result.childId === 'string';
+      } catch {
+        return Response.json({ error: 'Не удалось проверить защищённое подключение Лео.' }, { status: 502, headers: noStore(headers) });
+      }
+    }
+    if (!authorized) {
       if (!allowed(ip, AUTH_FAILURE_LIMIT, 'child-auth')) {
         return Response.json({ error: 'Слишком много неудачных попыток. Попробуй позже.' }, { status: 429, headers: noStore(headers) });
       }
-      return Response.json({ error: 'Код доступа не подходит. Попроси родителя проверить его.' }, { status: 401, headers: noStore(headers) });
+      return Response.json({ error: 'Подключение Лео истекло. Войдите в аккаунт родителя ещё раз.' }, { status: 401, headers: noStore(headers) });
     }
     if (!allowed(ip)) {
       return Response.json({ error: 'Лео предлагает сделать небольшую паузу.' }, { status: 429, headers });
@@ -158,7 +180,8 @@ export default {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Worker-Secret': env.LOCAL_AI_SECRET
+          'X-Worker-Secret': env.LOCAL_AI_SECRET,
+          'X-Child-Code': env.CHILD_ACCESS_CODE
         },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(190_000)

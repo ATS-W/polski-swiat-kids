@@ -209,3 +209,58 @@ test('gateway rejects a weakly configured child access code before authenticatio
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /at least 16 characters/);
 });
+
+test('scoped child session is verified through the authenticated local data proxy before tutor access', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/api/data/leo-session/verify')) {
+      return Response.json({ valid: true, childId: '123e4567-e89b-42d3-a456-426614174000' });
+    }
+    return Response.json({ schemaVersion: 2, message: 'Cześć!', suggestedAction: null });
+  };
+  try {
+    const request = new Request('https://worker.example/api/tutor', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.91',
+        'X-Child-Code': 'a'.repeat(43),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ schemaVersion: 2, messages: [{ role: 'user', content: 'Cześć' }] })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://local-ai.example/api/data/leo-session/verify');
+    assert.equal(calls[0].init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
+    assert.equal(calls[1].url, 'https://local-ai.example/api/tutor');
+    assert.equal(calls[1].init.headers['X-Child-Code'], env.CHILD_ACCESS_CODE);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Worker-only Leo session verification endpoint is not exposed to browsers', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('must not fetch'); };
+  try {
+    const request = new Request('https://worker.example/api/data/leo-session/verify', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-Child-Code': 'a'.repeat(43)
+      },
+      body: JSON.stringify({ token: 'a'.repeat(43) })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 404);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

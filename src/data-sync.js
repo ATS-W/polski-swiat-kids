@@ -172,6 +172,18 @@ export function createDataSyncClient({
       return payload.child;
     },
 
+    async createLeoSession(id) {
+      const payload = await request('/children/' + encodeURIComponent(childId(id)) + '/leo-session', {
+        method: 'POST',
+        body: {}
+      });
+      if (typeof payload.token !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(payload.token) ||
+          !Number.isSafeInteger(payload.expiresAt) || payload.expiresAt <= Date.now()) {
+        throw new DataSyncError('The server returned an invalid Leo session.', { code: 'invalid_response' });
+      }
+      return payload;
+    },
+
     async getProgress(id) {
       const payload = await request('/children/' + encodeURIComponent(childId(id)) + '/progress');
       if (!Number.isSafeInteger(payload.revision) || payload.revision < 0 ||
