@@ -26,17 +26,17 @@ test('curriculum progress is registered as child-profile and sync data', () => {
 
 test('migration preserves language-specific XP and stars and only explicit lesson mappings', () => {
   const storage = createStorage({
-    'psk-completed-lessons': '[1,2,3]',
+    'psk-completed-lessons': '["legacy-greeting-v0","legacy-alphabet-v0"]',
     'psk-xp': '45',
     'psk-stars': '8',
-    'psk-english-completed': '["hello","numbers"]',
+    'psk-english-completed': '["legacy-hello-v0","legacy-numbers-v0"]',
     'psk-english-xp': '27',
     'psk-english-stars': '5'
   });
   const before = storage.snapshot();
   const result = migrateLegacyProgressToCurriculum(storage, {
-    pl: { '1': 'pl-pa-01-greetings' },
-    en: { hello: 'en-pa-01-greetings' }
+    pl: { 'legacy-greeting-v0': 'pl-pa-01-greetings' },
+    en: { 'legacy-hello-v0': 'en-pa-01-greetings' }
   });
 
   assert.equal(result.status, 'migrated');
@@ -53,13 +53,29 @@ test('migration preserves language-specific XP and stars and only explicit lesso
   for (const [key, value] of Object.entries(before)) assert.equal(after[key], value);
 });
 
+test('migration rejects unknown and draft curriculum IDs', () => {
+  const storage = createStorage({
+    'psk-completed-lessons': '["legacy-alphabet-v0","legacy-future-v0"]'
+  });
+  const result = migrateLegacyProgressToCurriculum(storage, {
+    pl: {
+      'legacy-alphabet-v0': 'pl-pa-05-polish-alphabet',
+      'legacy-future-v0': 'pl-a1-24-level-check',
+      'legacy-greeting-v0': 'pl-pa-01-greetings'
+    }
+  });
+  assert.deepEqual(result.progress.pl.completedLessonIds, []);
+});
+
 test('migration is idempotent and never overwrites existing curriculum progress', () => {
   const storage = createStorage({
     'psk-xp': '20',
     'psk-stars': '3',
-    'psk-completed-lessons': '[1]'
+    'psk-completed-lessons': '["legacy-greeting-v0"]'
   });
-  const first = migrateLegacyProgressToCurriculum(storage, { pl: { '1': 'pl-pa-01-greetings' } });
+  const first = migrateLegacyProgressToCurriculum(storage, {
+    pl: { 'legacy-greeting-v0': 'pl-pa-01-greetings' }
+  });
   const saved = structuredClone(first.progress);
   saved.pl.xp = 99;
   saveCurriculumProgress(storage, saved);
