@@ -25,5 +25,7 @@ jobs:
           node-version: 22
       - name: Run local knowledge retrieval tests
         run: node --test local-ai/knowledge/tests/*.test.mjs
+      - name: Run Leo orchestrator and data-proxy tests
+        run: node --test local-ai/data-proxy.test.mjs local-ai/tutor/orchestrator-v1.test.mjs local-ai/tutor/learner-context-v1.test.mjs
       - name: Check local AI module syntax
         run: node --check local-ai/server.mjs && node --check local-ai/knowledge/retrieval.mjs && node --check local-ai/knowledge/quality-control.mjs && node --check local-ai/knowledge/quality-control-v2.mjs && node --check local-ai/knowledge/child-name.mjs

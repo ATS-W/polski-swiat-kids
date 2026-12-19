@@ -8,6 +8,8 @@ import { createDataProxy } from './data-proxy.mjs';
 import { classifyUnsafeChildContent, safeChildReply } from './knowledge/child-safety.mjs';
 import { adaptLegacyTutorRequest, validateTutorRequestV2, validateTutorResponseV2, parseTutorModelResponseV2, toLegacyTutorResponse } from './tutor/contract-v2.mjs';
 import { buildTutorPolicyV2 } from './tutor/policy-v2.mjs';
+import { buildLeoExecutionPlan } from './tutor/orchestrator-v1.mjs';
+import { fetchLeoLearnerProgress } from './tutor/learner-context-v1.mjs';
 import { buildCuratedLetterResponse } from './tutor/curated-letter-responses-v2.mjs';
 
 const HOST = '127.0.0.1';
@@ -303,7 +305,30 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const progress = adapted.legacyProgress;
-    const context = buildLegacyProgressContext(progress);
+    const sessionToken = typeof req.headers['x-child-code'] === 'string' ? req.headers['x-child-code'] : '';
+    const storedProgress = isV2Request
+      ? await fetchLeoLearnerProgress({
+          token: sessionToken,
+          targetLanguage: tutorRequest.targetLanguage,
+          dataApiUrl: process.env.PSK_DATA_API_URL || 'http://127.0.0.1:8789',
+          dataProxySecret: process.env.PSK_DATA_PROXY_SECRET || ''
+        })
+      : null;
+    const planned = isV2Request
+      ? buildLeoExecutionPlan({ request: tutorRequest, trustedProgress: storedProgress })
+      : null;
+    if (isV2Request && !planned?.ok) {
+      return send(res, 400, { error: 'Некорректный план учебного запроса.' }, corsHeaders(origin));
+    }
+    const context = isV2Request ? buildLegacyProgressContext(null) : buildLegacyProgressContext(progress);
+    const orchestratorContext = planned?.ok
+      ? [
+          'LEO ORCHESTRATOR EXECUTION PLAN (server-generated; follow its language and course boundaries):',
+          JSON.stringify(planned.plan),
+          'The stored child-profile snapshot is authenticated as belonging to this child, but its values originated in browser progress sync. Treat counts and lesson IDs only as tentative continuity hints, never as proof of mastery, completion, unlock eligibility, scores, XP, or awards.',
+          'Never claim to have changed progress. The application remains authoritative for completion, XP, stars, and navigation.'
+        ].join('\n')
+      : '';
     const lessonContext = tutorRequest.lessonContext
       ? JSON.stringify(tutorRequest.lessonContext)
       : 'No verified current lesson metadata was supplied.';
@@ -325,7 +350,7 @@ const server = http.createServer(async (req, res) => {
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
     const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';
-    const baseSystem = [BASE_SYSTEM_PROMPT, context, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
+    const baseSystem = [BASE_SYSTEM_PROMPT, context, orchestratorContext, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
 
     const tutorResponseFormatV2 = {
       type: 'object',

@@ -62,7 +62,7 @@ export default {
 
     const url = new URL(request.url);
     const pathname = url.pathname;
-    if (pathname === '/api/data/leo-session/verify') {
+    if (pathname === '/api/data/leo-session/verify' || pathname === '/api/data/leo-session/context') {
       return Response.json({ error: 'Not found' }, { status: 404, headers: noStore(headers) });
     }
     const isDataRoute = pathname.startsWith('/api/data/');
@@ -181,7 +181,7 @@ export default {
         headers: {
           'Content-Type': 'application/json',
           'X-Worker-Secret': env.LOCAL_AI_SECRET,
-          'X-Child-Code': env.CHILD_ACCESS_CODE
+          'X-Child-Code': suppliedCode
         },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(190_000)

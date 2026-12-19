@@ -304,6 +304,25 @@ export async function createDataService(options = {}) {
         return json(res, 200, row ? { valid: true, childId: row.child_id } : { valid: false }, headers);
       }
 
+      if (req.method === 'POST' && path === '/api/leo-session/context') {
+        if (!limit('leo-session-context:' + ip, 120, 60000)) return json(res, 429, { error: 'rate_limited' }, headers);
+        const body = await readJson(req);
+        const token = typeof body.token === 'string' ? body.token : '';
+        if (!/^[A-Za-z0-9_-]{40,100}$/.test(token)) return json(res, 401, { error: 'leo_session_invalid' }, headers);
+        const row = db.prepare('SELECT l.child_id FROM leo_sessions l JOIN sessions s ON s.token_hash=l.parent_session_hash WHERE l.token_hash=? AND l.expires_at>? AND s.expires_at>?').get(sha256(token), now(), now());
+        if (!row) return json(res, 401, { error: 'leo_session_invalid' }, headers);
+        const current = snapshot(row.child_id);
+        const learningKeys = [
+          'psk-current-lesson', 'psk-completed-lessons', 'psk-english-completed'
+        ];
+        const data = {};
+        for (const key of learningKeys) {
+          const value = current.data?.[key];
+          if (typeof value === 'string' && value.length <= 12000) data[key] = value;
+        }
+        return json(res, 200, { valid: true, childId: row.child_id, revision: current.revision, data }, headers);
+      }
+
       const user = authenticate(req);
       if (req.method === 'GET' && path === '/api/auth/me') {
         if (!user) return json(res, 401, { error: 'authentication_required' }, headers);
