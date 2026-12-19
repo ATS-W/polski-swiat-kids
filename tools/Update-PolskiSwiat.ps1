@@ -31,30 +31,48 @@ function Invoke-Git([string[]]$GitArgs) {
 }
 
 function Ensure-TelegramMonitoring {
-    $monitorScript = Join-Path $ProjectRoot 'tools/Start-TelegramMonitoring.ps1'
-    $telegramConfig = Join-Path $StateDir 'telegram-notifications.json'
-    if (-not (Test-Path -LiteralPath $monitorScript) -or -not (Test-Path -LiteralPath $telegramConfig)) {
-        return
-    }
+    # Monitoring is optional infrastructure. A Task Scheduler permission
+    # problem must never roll back an otherwise successful application update.
+    try {
+        $monitorScript = Join-Path $ProjectRoot 'tools/Start-TelegramMonitoring.ps1'
+        $telegramConfig = Join-Path $StateDir 'telegram-notifications.json'
+        if (-not (Test-Path -LiteralPath $monitorScript) -or -not (Test-Path -LiteralPath $telegramConfig)) {
+            return
+        }
 
-    $existingTask = Get-ScheduledTask -TaskName 'PolskiSwiatKids-TelegramMonitor' -ErrorAction SilentlyContinue
-    if ($existingTask -and $existingTask.State -ne 'Disabled') {
-        return
-    }
+        $existingTask = Get-ScheduledTask -TaskName 'PolskiSwiatKids-TelegramMonitor' -ErrorAction SilentlyContinue
+        if ($existingTask -and $existingTask.State -ne 'Disabled') {
+            return
+        }
 
-    $installLog = Join-Path $StateDir 'install-telegram-monitor.log'
-    & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -InstallTask *> $installLog
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "WARNING: Telegram monitor task installation failed. See $installLog. The app update remains successful."
-        return
-    }
+        $installLog = Join-Path $StateDir 'install-telegram-monitor.log'
+        try {
+            & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -InstallTask *> $installLog
+            $installExitCode = $LASTEXITCODE
+        } catch {
+            Write-Log "WARNING: Telegram monitor task installation could not be completed; the app update remains successful. See $installLog. $($_.Exception.Message)"
+            return
+        }
+        if ($installExitCode -ne 0) {
+            Write-Log "WARNING: Telegram monitor task installation failed with exit code $installExitCode. See $installLog. The app update remains successful."
+            return
+        }
 
-    $initialReportLog = Join-Path $StateDir 'telegram-monitor-initial.log'
-    & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -Once *> $initialReportLog
-    if ($LASTEXITCODE -eq 0) {
-        Write-Log 'Telegram monitor task was installed and its initial status report completed.'
-    } else {
-        Write-Log "WARNING: Telegram monitor task was installed, but the initial report failed. See $initialReportLog."
+        $initialReportLog = Join-Path $StateDir 'telegram-monitor-initial.log'
+        try {
+            & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -Once *> $initialReportLog
+            $reportExitCode = $LASTEXITCODE
+        } catch {
+            Write-Log "WARNING: Telegram monitor was installed, but its initial report could not run. See $initialReportLog. $($_.Exception.Message)"
+            return
+        }
+        if ($reportExitCode -eq 0) {
+            Write-Log 'Telegram monitor task was installed and its initial status report completed.'
+        } else {
+            Write-Log "WARNING: Telegram monitor task was installed, but the initial report failed with exit code $reportExitCode. See $initialReportLog."
+        }
+    } catch {
+        Write-Log "WARNING: Telegram monitoring setup/check failed; the application update remains successful. $($_.Exception.Message)"
     }
 }
 
