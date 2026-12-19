@@ -219,7 +219,7 @@ $script:GitResetFails = $true
 $r = Invoke-UpdateRollback -OldSha 'old-sha' -MergeAttempted:$true -DependenciesTouched:$false -ApiWasRunning:$true -PreviewWasRunning:$true
 Assert-Contract ($r.Outcome -eq 'failed' -and -not $r.GitRestored -and $script:ApiStartCalls -eq 0 -and $script:WebsiteStartCalls -eq 0) 'Git restore failure prevents services from starting against an unverified source revision.'
 
-Assert-Contract ($source.Contains('Send-TelegramLogReport -LogPath $LogFile')) 'Updater sends the diagnostic log to Telegram after an update failure.'
+Assert-Contract ($source.Contains('Get-TelegramLogExcerpt -LogPath $LogFile') -and $source.Contains('Recent log excerpt')) 'Updater includes a short time-filtered log excerpt in its failure message.'
 $fetchPosition = $source.IndexOf("Invoke-Git @('fetch', '--prune', 'origin')")
 $statusPosition = $source.IndexOf("git status --porcelain --untracked-files=all")
 Assert-Contract ($fetchPosition -ge 0 -and $statusPosition -gt $fetchPosition) 'Updater fetches trusted origin/main before evaluating the working tree.'
@@ -233,11 +233,11 @@ $preflightPosition = $source.IndexOf('$apiWasRunning = (Get-LeoApiProcesses).Cou
 Assert-Contract ($helperLoadPosition -gt 0 -and $helperLoadPosition -lt $preflightPosition) 'Telegram helper is loaded before service-secret preflight can fail.'
 $telegramHelperPath = Join-Path $root 'tools/Telegram-Notifications.ps1'
 $telegramHelper = [IO.File]::ReadAllText($telegramHelperPath)
-Assert-Contract ($telegramHelper.IndexOf('function Send-TelegramLogReport', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report helper is present.'
-Assert-Contract ($telegramHelper.IndexOf('sendDocument', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram report uses the document upload endpoint.'
-Assert-Contract ($telegramHelper.IndexOf('200000', [StringComparison]::Ordinal) -ge 0) 'Telegram report size is bounded.'
-Assert-Contract ($telegramHelper.IndexOf('updater continues', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram delivery failures do not interrupt updater recovery.'
-Assert-Contract ($telegramHelper.IndexOf('ZeroFreeBSTR', [StringComparison]::Ordinal) -ge 0) 'Decrypted token memory is cleared.'
+Assert-Contract ($telegramHelper.IndexOf('function Get-TelegramLogExcerpt', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Time-filtered Telegram log excerpt helper is present.'
+Assert-Contract ($telegramHelper.IndexOf('sendDocument', [StringComparison]::OrdinalIgnoreCase) -lt 0 -and $telegramHelper.IndexOf('Get-TelegramLogExcerpt', [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Telegram helper does not upload log documents.'
+Assert-Contract ($telegramHelper.IndexOf('MaxLines = 12', [StringComparison]::Ordinal) -ge 0 -and $telegramHelper.IndexOf('WindowMinutes = 5', [StringComparison]::Ordinal) -ge 0) 'Telegram excerpts are limited by event time and line count.'
+Assert-Contract ($telegramHelper.IndexOf('REDACTED_TELEGRAM_TOKEN', [StringComparison]::Ordinal) -ge 0 -and $telegramHelper.IndexOf('REDACTED_SECRET_SETTING', [StringComparison]::Ordinal) -ge 0) 'Log excerpts redact recognizable credentials before sending.'
+Assert-Contract ($telegramHelper.IndexOf('sendDocument', [StringComparison]::OrdinalIgnoreCase) -lt 0) 'Telegram helper contains no document-upload endpoint.'
 
 
 $bootstrapPath = Join-Path $root 'tools/Bootstrap-Updater.ps1'
