@@ -192,6 +192,20 @@ if ($InstallTask) {
     if (-not (Test-Path -LiteralPath $ConfigPath)) {
         throw 'Telegram is not configured. Run tools/Configure-TelegramNotifications.ps1 first.'
     }
+
+    $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if ($existingTask) {
+        if ($existingTask.State -eq 'Disabled') {
+            Enable-ScheduledTask -TaskName $TaskName -ErrorAction Stop | Out-Null
+        }
+        $verifiedTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+        if ($verifiedTask.State -eq 'Disabled') {
+            throw "The existing task '$TaskName' remains disabled; refusing to replace it automatically."
+        }
+        Write-Host "The existing $TaskName task is present and enabled; its registration was left unchanged."
+        exit 0
+    }
+
     $taskArguments = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Once'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $taskArguments
     $triggers = @(
@@ -200,7 +214,11 @@ if ($InstallTask) {
     )
     $settings = New-ScheduledTaskSettingsSet -Hidden -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
     $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Checks Leo, Ollama, local data, tunnels, website and project tasks; sends Telegram status changes and daily reports.' -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Checks Leo, Ollama, local data, tunnels, website and project tasks; sends Telegram status changes and daily reports.' | Out-Null
+    $registeredTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    if ($registeredTask.State -eq 'Disabled') {
+        throw "The newly registered task '$TaskName' is unexpectedly disabled."
+    }
     Write-Host "Installed $TaskName. It runs at sign-in and every 5 minutes as the current Windows user." -ForegroundColor Green
     exit 0
 }
