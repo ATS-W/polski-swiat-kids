@@ -4,11 +4,13 @@ on:
   pull_request:
     branches:
       - main
-      - feature/leo-ai-contract-v2
-      - feature/leo-tutor-ui-v2
     paths:
       - "src/**"
       - "local-ai/**"
+      - "cloudflare-worker/**"
+      - "site-gateway/**"
+      - "tests/**"
+      - "tools/**"
       - "package.json"
       - "package-lock.json"
       - "vite.config.js"
@@ -19,9 +21,14 @@ on:
       - feature/leo-ai-contract-v2
       - feature/leo-tutor-ui-v2
       - feature/leo-tutor-policy-v2
+      - feat/site-access-security
     paths:
       - "src/**"
       - "local-ai/**"
+      - "cloudflare-worker/**"
+      - "site-gateway/**"
+      - "tests/**"
+      - "tools/**"
       - "package.json"
       - "package-lock.json"
       - "vite.config.js"
@@ -31,7 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: leo-v2-integration-${{ github.ref }}
+  group: leo-v2-integration-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,6 +60,7 @@ jobs:
         run: |
           node --test ./local-ai/knowledge/tests/*.test.mjs
           node --test ./cloudflare-worker/tests/*.test.mjs
+          node --test ./site-gateway/tests/*.test.mjs
           node --test ./tests/*.test.mjs
           node --test ./src/*.test.js
           npm run test:data
