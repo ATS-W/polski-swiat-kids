@@ -145,12 +145,36 @@ test('failed child access attempts are rate-limited independently', async () => 
   assert.equal(blocked.status, 429);
 });
 
+test('connect health probe refuses a configured model that is not installed', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({
+    ok: true, modelConfigured: true, modelAvailable: false, ollamaAvailable: true
+  });
+  try {
+    const request = new Request('https://worker.example/api/connect', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'CF-Connecting-IP': '198.51.100.81',
+        'X-Child-Code': env.CHILD_ACCESS_CODE
+      }
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      error: 'Сервер Лео доступен не полностью. Проверь модель и локальный AI-сервер.'
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('connect health probe authenticates to the local API with the worker secret', async () => {
   const originalFetch = globalThis.fetch;
   let captured;
   globalThis.fetch = async (url, init) => {
     captured = { url: String(url), init };
-    return Response.json({ ok: true, modelConfigured: true, ollamaAvailable: true });
+    return Response.json({ ok: true, modelConfigured: true, modelAvailable: true, ollamaAvailable: true });
   };
   try {
     const request = new Request('https://worker.example/api/connect', {
