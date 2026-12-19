@@ -22,6 +22,15 @@ The PolskiSwiatKids-TelegramMonitor scheduled task runs at Windows sign-in and e
 - the saved Leo Quick Tunnel origin using the local proxy secret;
 - GitHub Pages and the local production preview;
 - the state of the existing project scheduled tasks.
+The report also includes read-only deployment telemetry:
+
+- local Git HEAD short SHA and the locally fetched origin/main short SHA;
+- synchronization state: CURRENT, BEHIND, AHEAD, DIVERGED, WORKTREE_DIRTY or UNKNOWN;
+- the updater scheduled task's last run time and exit result;
+- the last updater-log timestamp, age, and recognized outcome (UPDATED old -> new, UP_TO_DATE, ERROR, or an unavailable state);
+- updater-log freshness, marked stale when the log has not changed for more than 90 minutes.
+
+The monitor does not run git fetch, change files, restart services, or execute the updater. The origin/main value reflects the tracking reference refreshed by the existing updater, which normally runs every 30 minutes. Therefore, a CURRENT result means the local checkout matches the most recently fetched origin/main; it is not an independent live query to GitHub. No credentials, environment-variable values, or raw updater log contents are sent in the status report.
 
 The bot sends an initial report, a notification when any monitored status changes, and one daily report. Unchanged five-minute checks do not generate message spam. Telegram delivery failures do not stop Leo or the automatic updater.
 
