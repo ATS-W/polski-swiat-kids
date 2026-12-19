@@ -155,3 +155,26 @@ test('registration forwards the one-time setup or invitation code without storin
   assert.equal(sessionStore.getItem(DATA_SESSION_KEY), 'new-session-token');
   assert.equal(sessionStore.getItem('psk-owner-setup-code'), null);
 });
+
+test('creates a short-lived Leo session only through an authenticated parent request', async () => {
+  const sessionStore = store();
+  sessionStore.setItem(DATA_SESSION_KEY, 'parent-session-token');
+  let captured;
+  const client = createDataSyncClient({
+    apiBase: 'https://gateway.example',
+    sessionStore,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return response(201, {
+        token: 'A'.repeat(43),
+        expiresAt: Date.now() + 15 * 60 * 1000
+      });
+    }
+  });
+  const result = await client.createLeoSession(childId);
+  assert.equal(result.token, 'A'.repeat(43));
+  assert.equal(captured.url, 'https://gateway.example/api/data/children/' + childId + '/leo-session');
+  assert.equal(captured.options.method, 'POST');
+  assert.equal(captured.options.headers.Authorization, 'Bearer parent-session-token');
+  assert.deepEqual(JSON.parse(captured.options.body), {});
+});

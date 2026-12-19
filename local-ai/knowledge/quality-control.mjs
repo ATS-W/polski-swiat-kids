@@ -25,7 +25,7 @@ const BANK = {
   }
 };
 
-const PL_MARKERS = new Set(['oto', 'jest', 'oraz', 'możesz', 'książka', 'mężczyzna', 'młody', 'twoje', 'bratko', 'to', 'którym', 'żółty', 'owoc', 'podróżuje']);
+const PL_MARKERS = new Set(['oto', 'jest', 'oraz', 'możesz', 'książka', 'mężczyzna', 'młody', 'twoje', 'bratko', 'którym', 'żółty', 'owoc', 'podróżuje']);
 const EN_MARKERS = new Set(['the', 'and', 'you', 'with', 'this', 'that', 'is', 'are', 'can', 'used', 'small', 'child', 'pages', 'words', 'fruit', 'fly']);
 const RU_MARKERS = new Set(['это', 'что', 'как', 'для', 'можно', 'давай', 'тебя', 'твой', 'твоя', 'твои', 'слово', 'слова', 'выбери', 'послушай', 'повтори', 'попробуй', 'вместе', 'сейчас', 'будем', 'учиться', 'помогу']);
 
@@ -71,7 +71,9 @@ function languageCheck(reply, responseLanguage) {
   if (responseLanguage !== 'ru' && cyrillic.length) {
     return { ok: false, code: 'wrong-explanation-script', detail: 'Polish and English explanations must not switch into Cyrillic text.' };
   }
-  return otherHits.length >= 3 && otherHits.length > ownHits.length + 1
+  // Two independent foreign-language markers catch short mixed-language replies.
+  // Ambiguous tokens such as English "to" are excluded from Polish markers.
+  return otherHits.length >= 2 && otherHits.length > ownHits.length
     ? { ok: false, code: 'language-mix', detail: 'The explanation contains markers from another language.' }
     : { ok: true, code: 'language-lock' };
 }

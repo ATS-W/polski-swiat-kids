@@ -25,6 +25,21 @@ The AI is responsible for language-dependent teaching work that benefits from ge
 
 The AI must never award points, mark a lesson complete, change a child's stored progress, unlock a level, modify the curriculum, or claim that it has performed those actions.
 
+
+
+## 1A. Alignment with the repository implementation (2026-12-19)
+
+This specification is a target design, not a statement that every capability below is already active. The following implementation facts are the current baseline and take precedence over older assumptions in this document:
+
+- **Tutor Contract V2 and the local tutor pipeline exist.** The current request/response contract, validators, retrieval and fallback code must be audited and extended in place. Do not introduce a parallel V2 contract or duplicate schema modules without a demonstrated compatibility need.
+- **Leo AI Orchestrator V1 exists as a pure planning core** in `local-ai/tutor/orchestrator-v1.mjs`. It validates the tutor request and produces a constrained execution plan. It is not yet wired into `local-ai/server.mjs`; this document must not imply that it already controls live runtime routing.
+- **Memory Architecture is design-only.** No persistent conversation transcript or AI-managed memory is enabled by that document. Any future memory implementation must use the documented child/profile isolation, parent controls, retention and deletion rules and must not become a second progress ledger.
+- **The Control Plane is a staged foundation, not a deployed service.** The repository contains the initial schema, SQLite integration tests, device-authentication primitives and atomic nonce-replay protection. These are not a Worker route or an active device-management service. No Cloudflare D1 provisioning, remote migration, Worker deployment, device pairing, or Windows Agent integration is implied.
+- **Browser lesson context is not automatically trusted.** The frontend can supply useful current-page hints, but the Orchestrator treats browser context/evidence as unverified. Only a trusted internal caller may supply verified progress snapshots from the local data API.
+- **Course-isolated knowledge and the current tutor API remain the implementation baseline.** Polish and English retrieval must stay isolated, and target language must remain distinct from explanation language.
+
+Consequently, the responsibility boundary in this specification applies to the live application only where the relevant validated path is actually connected. A design, unit test, or isolated helper is not evidence of runtime activation.
+
 ## 2. Product outcomes
 
 Leo AI Teacher 2.0 is successful when:

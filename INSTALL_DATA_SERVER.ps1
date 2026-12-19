@@ -37,8 +37,32 @@ $atLogon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAM
 $periodic = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
 $settings = New-ScheduledTaskSettingsSet -Hidden -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 3)
 
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($atLogon, $periodic) -Principal $principal -Settings $settings -Description 'Keeps the loopback-only Polski Swiat Kids SQLite data API available. Does not modify the existing Watchdog task.' -Force | Out-Null
-Write-Host 'The separate SQLite data-server task is installed. Existing Watchdog settings were not changed.'
+$existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($existingTask) {
+    # The updater normally runs without elevation. Re-registering an existing
+    # task can fail with Access Denied even when its configuration is already
+    # correct, so verify its action and leave the registered task untouched.
+    $expectedExecutable = [System.IO.Path]::GetFullPath($wscript)
+    $existingActions = @($existingTask.Actions)
+    if ($existingActions.Count -ne 1) {
+        throw "The existing scheduled task '$TaskName' has an unexpected action count; refusing to overwrite it."
+    }
+
+    $existingExecutable = [Environment]::ExpandEnvironmentVariables([string]$existingActions[0].Execute)
+    $existingArguments = [string]$existingActions[0].Arguments
+    if (-not [string]::Equals($existingExecutable, $expectedExecutable, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $existingArguments.IndexOf($launcherScript, [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+        $existingArguments.IndexOf($StartScript, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        throw "The existing scheduled task '$TaskName' does not point to this installation; refusing to overwrite it without explicit repair."
+    }
+
+    Write-Host "The separate SQLite data-server task already exists and its launcher is valid; leaving its registration unchanged."
+} else {
+    # Create only when absent. Do not use -Force: it can request replacement
+    # rights the non-elevated updater does not have.
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($atLogon, $periodic) -Principal $principal -Settings $settings -Description 'Keeps the loopback-only Polski Swiat Kids SQLite data API available. Does not modify the existing Watchdog task.' | Out-Null
+    Write-Host 'The separate SQLite data-server task was created. Existing Watchdog settings were not changed.'
+}
 
 if (-not $InstallOnly) {
     & $StartScript

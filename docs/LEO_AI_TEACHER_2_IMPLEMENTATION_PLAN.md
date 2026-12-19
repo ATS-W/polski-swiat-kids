@@ -6,13 +6,37 @@
 
 ## 1. Baseline and confirmed boundaries
 
-The repository already contains a local Node.js AI server, an Ollama integration, a Cloudflare Worker gateway, language-specific retrieval, response-quality checks, and automated tests for several Leo behaviors.
+The repository contains a local Node.js AI server, an Ollama integration, a Cloudflare Worker gateway, language-specific retrieval, response-quality checks, Tutor Contract V2, and automated tests for several Leo behaviors. The exact live request path and deployed gateway entry point must be verified from current source and deployment configuration.
 
 The current application also contains deterministic lesson rendering, answer checking, XP/progress handling, lesson navigation, and guided UI behavior. These must remain authoritative.
 
 The current AI knowledge collection is not yet a complete Pre-A1–B1 curriculum reference. The existing quality checks are useful safeguards but do not constitute a formal guarantee of factual correctness. Automated source tests do not prove that the configured local model or live tunnel behaves correctly.
 
-This plan does not assume that the new curriculum metadata branch is already integrated into the runtime. Integration must be handled as a deliberate dependency after the curriculum contract is reviewed.
+The curriculum metadata proposal in PR #91 is not assumed to be integrated into the runtime. Integration must be handled as a deliberate dependency after the curriculum contract is reviewed.
+
+
+
+## 1A. Repository architecture reconciliation (2026-12-19)
+
+This plan is updated against the current `main` branch. It must extend the existing architecture rather than recreate it.
+
+| Existing component | Verified status | Planning consequence |
+|---|---|---|
+| Tutor Contract V2 and local tutor pipeline | Present in the local AI codebase | Phase 1 begins with contract/code audit and compatibility tests; add or change schemas only where a concrete gap is demonstrated. |
+| Leo AI Orchestrator V1 | Pure planning core and tests exist; not wired into `local-ai/server.mjs` | Integration is a separately reviewed runtime change. Until then, do not claim that V1 controls live requests. |
+| Leo AI Memory Architecture | Design document only; no transcript persistence enabled by it | Memory implementation remains a later, separately scoped project with child isolation, parent controls and retention/deletion requirements. |
+| Local data API | Existing local service is the source of truth for verified progress | Browser-supplied progress is untrusted. Only authenticated internal service responses may be treated as verified evidence. |
+| Control Plane foundation | Schema, in-memory SQLite integration coverage, device-authentication primitives and atomic nonce protection exist | No Worker endpoint, D1 database, remote migration, device pairing or Windows Agent integration is active by virtue of these files. |
+| Polish/English knowledge retrieval | Language-specific knowledge directories and retrieval tests exist | Preserve isolation; measure actual reviewed coverage instead of creating duplicate retrieval infrastructure. |
+| Curriculum metadata proposal (PR #91) | Separate draft work; not assumed to be runtime-integrated | Reconcile IDs/contracts with the live course map before any curriculum runtime migration. Do not couple branches blindly. |
+
+### Updated engineering rules
+
+1. Phase 0 must map the **actual current** browser → gateway/Worker → local Node API → retrieval/model/validator/fallback path, and identify which pieces are active versus isolated prototypes.
+2. Phase 1 must audit Tutor Contract V2 first. A new schema module is justified only if it closes a documented contract gap; avoid parallel request/response formats.
+3. Phase 2 must distinguish browser hints from trusted progress. Do not label client-provided lesson state as authoritative. A trusted context assembler may use only authenticated local-data snapshots and validated course metadata.
+4. Orchestrator V1 wiring, Memory persistence, Control Plane Worker routes, D1 provisioning and Windows Agent work are separate milestones. None is implied by documentation or unit tests, and each requires its own review and explicit deployment decision.
+5. The local-first boundary remains: Ollama stays on the home PC; the public static application must not receive model credentials or direct access to local privileged services.
 
 ## 2. Workstreams and order
 
@@ -66,7 +90,7 @@ Exit criteria:
 **Goal:** ensure Leo knows exactly what the child is learning now.
 
 Tasks:
-- Build a server-side context assembler using authoritative lesson/activity metadata.
+- Build a context assembler that explicitly separates untrusted browser lesson hints from verified server-side progress. Use authenticated local-data snapshots for trusted progress; never promote client-supplied state to authoritative evidence.
 - Supply target language and explanation language as independent required fields.
 - Supply only current lesson objectives, approved vocabulary/grammar, activity type, hint policy, and minimal learner evidence.
 - Resolve next-lesson information through the curriculum/progress engine, not model inference.

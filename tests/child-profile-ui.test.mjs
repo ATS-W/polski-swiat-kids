@@ -4,28 +4,31 @@ import { readFile } from 'node:fs/promises';
 
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 
-test('first launch requires a parent to create a named child profile before the child can enter', () => {
+test('first launch requires parent account authentication before child profile creation', () => {
   assert.match(main, /!readChildProfiles\(window\.localStorage\)\.length&&s\.page!=='parents'/);
-  assert.match(main, /data-child-onboarding-form/);
-  assert.match(main, /id="onboarding-child-name"/);
-  assert.match(main, /ПЕРВЫЙ ЗАПУСК · ДЛЯ ВЗРОСЛОГО/);
-  assert.match(main, /PIERWSZE URUCHOMIENIE · DLA RODZICA/);
-  assert.match(main, /normalizeChildName\(document\.querySelector\('#onboarding-child-name'\)\?\.value\)/);
+  assert.match(main, /Сначала аккаунт родителя/);
+  assert.match(main, /Najpierw konto rodzica/);
+  assert.match(main, /firstRun:true/);
+  assert.match(main, /mountParentAccountPanel\(app,/);
+  assert.match(main, /data-parent-account-root/);
 });
 
-test('first-run onboarding creates or verifies a six-digit parent PIN without storing plaintext', () => {
-  assert.match(main, /id="onboarding-parent-pin"/);
-  assert.match(main, /id="onboarding-parent-pin-confirm"/);
+test('first-run child profile is created only after the parent account returns a server child', () => {
+  const start = main.indexOf('function render(){');
+  const end = main.indexOf('const pages=', start);
+  const onboarding = main.slice(start, end);
+  assert.match(onboarding, /onChildReady:async remoteChild/);
+  assert.match(onboarding, /saveRemoteChildMapping\(id,remoteChild\.id\)/);
+  assert.match(onboarding, /CHILD_PROFILES_KEY/);
+  assert.match(onboarding, /ACTIVE_CHILD_PROFILE_KEY/);
+  assert.match(onboarding, /window\.location\.reload\(\)/);
+});
+
+test('the six-digit parent-area PIN remains separate from first-run account registration', async () => {
+  assert.doesNotMatch(main.slice(main.indexOf('function childProfileSetupPage()'), main.indexOf('function render()')), /onboarding-parent-pin/);
+  assert.match(main, /function parentLockPage\(\)/);
+  assert.match(main, /data-parent-pin-form/);
   assert.match(main, /parentPinHash\(pin,salt\)/);
-  assert.match(main, /profileStorage\.setItem\(PARENT_PIN_KEY,JSON\.stringify\(saved\)\)/);
-  assert.match(main, /if\(hash!==saved\.hash\)/);
-});
-
-test('first-run profile creation migrates legacy progress and activates the new child', () => {
-  assert.match(main, /if\(!profiles\.length\)migrateLegacyProgress\(window\.localStorage,id\)/);
-  assert.match(main, /window\.localStorage\.setItem\(CHILD_PROFILES_KEY,JSON\.stringify\(profiles\)\)/);
-  assert.match(main, /window\.localStorage\.setItem\(ACTIVE_CHILD_PROFILE_KEY,id\)/);
-  assert.match(main, /window\.location\.reload\(\)/);
 });
 
 test('parent dashboard still allows adding and switching child profiles', () => {
@@ -41,9 +44,12 @@ test('all learning progress reads and writes use profile-scoped storage', () => 
   assert.match(main, /profileStorage\.setItem\('psk-english-xp'/);
 });
 
-test('Leo receives the active first name and greets the child by name', () => {
-  assert.match(main, /childName:activeChildProfile\(\)\?\.name\|\|''/);
+test('Leo greets locally using the active first name without sending it in the AI progress snapshot', () => {
   assert.ok(main.includes("childName?(ru?'Привет, ':'Cześć, ')+escHtml(childName)"));
+  const start = main.indexOf('function leoProgressSnapshot(){');
+  const end = main.indexOf('const englishMastered=', start);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(main.slice(start, end), /childName/);
 });
 
 test('child-facing Leo companion has no free-text field and keeps voice plus guided prompts', () => {
