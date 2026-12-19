@@ -1,0 +1,156 @@
+# Leo AI Memory Architecture
+
+## Status
+
+Design proposal only. This document does not add runtime persistence, change the local database, migrate child data, or enable model-managed memory.
+
+## 1. Goals
+
+Leo's memory should help the tutor resume a lesson, identify learning needs, and recommend a suitable next activity. It must not become an unrestricted transcript archive or a source of authority for scores, lesson completion, XP, stars, or access permissions.
+
+The design must support:
+- strict isolation by child profile;
+- separate Polish and English learning contexts;
+- deterministic, explainable learning summaries;
+- parent-visible controls, retention and deletion;
+- local-first operation on the home computer;
+- recovery and migration without losing the existing progress source of truth.
+
+## 2. Existing data sources
+
+The current local data service in local-data/server.mjs stores a child-scoped progress snapshot in SQLite (progress table), with a revision and JSON payload. Parent/guardian relationships and child-scoped sessions are also represented in that service.
+
+The browser profile module in src/child-profiles.js separately namespaces legacy browser progress keys by profile. This is a compatibility and UI storage layer, not an authority for AI memory.
+
+The repository also contains a Supabase migration defining parent/child relationships and lesson/word progress tables. It must not be assumed to be the active runtime data source for local AI memory. Any future integration must explicitly identify the authoritative deployment and data path.
+
+**Decision:** do not create a second independent progress ledger. The local data API remains the authority for verified progress in the local-first deployment. AI memory is a derived, rebuildable learning context.
+
+## 3. Memory classes
+
+### A. Session context (ephemeral)
+- Current conversation turn window.
+- Current lesson and activity identifiers.
+- Current language and explanation language.
+- Pending tutor objective.
+
+Lifetime: current session, with bounded in-memory size. Do not persist raw dialogue by default.
+
+### B. Learning state (durable, structured)
+- Per-child, per-course skill states.
+- Reviewed lesson outcomes and timestamps.
+- Error categories and counts, not unrestricted free-text descriptions.
+- Last known learning position.
+- Review-due indicators and evidence references.
+
+This state is derived from authenticated progress events or snapshots. It must retain provenance and source revision so it can be rebuilt and audited.
+
+### C. Tutor preferences (minimal and optional)
+- Explicitly selected explanation language.
+- Voice enabled/disabled and other learning UI preferences already managed by the platform.
+- Parent-approved learning preferences, if introduced.
+
+Do not infer sensitive traits, diagnose a child, or create personality labels. Do not infer persistent preferences from a single conversation.
+
+### D. Conversation archive (off by default)
+Raw chat transcripts are not required for the initial product. If a future feature proposes transcript retention, it needs a separate product decision, explicit parent control, a documented purpose, strict retention limits, and deletion/export behavior before implementation.
+
+## 4. Data model proposal
+
+A future migration may add a table similar to:
+
+- leo_learning_memory
+  - child_id (foreign key to children)
+  - course_language (pl or en)
+  - skill_id (stable curriculum identifier)
+  - state (allowlisted enum such as new, learning, review, mastered)
+  - evidence_count
+  - correct_count
+  - error_count
+  - last_evidence_at
+  - next_review_at
+  - source_progress_revision
+  - updated_at
+
+Potentially add a small leo_memory_metadata record for schema version and rebuild status. Avoid storing duplicated names, birth dates, school details, contact details, or raw user messages.
+
+The final schema must be reconciled with the actual local-data service and its existing transaction patterns before any migration is authored.
+
+## 5. Trust and write path
+
+1. The local tutor server authenticates the child session.
+2. The server obtains the minimum required progress snapshot from the local data API using the server-side service credential.
+3. The snapshot is validated and tied to the correct child ID and revision.
+4. A deterministic reducer converts allowlisted progress evidence into skill-state updates.
+5. The reducer writes updates transactionally and records the source revision.
+6. The orchestrator receives a read-only, minimized memory view.
+7. The language model may use that view to explain or recommend; it cannot write memory, award progress, or declare mastery.
+
+Browser-provided lesson context and learner evidence remain untrusted hints. A client must never choose another child's ID or supply a trusted-memory flag.
+
+## 6. Language and profile isolation
+
+The storage key and every read/write query must include both child_id and course_language. Polish memory must never be retrieved for an English lesson, or vice versa, except for explicitly shared pedagogical guidance that contains no child-specific data.
+
+Every request must derive the child identity from an authenticated session. Never trust a profile ID supplied only in the request body.
+
+## 7. Parent controls and lifecycle
+
+Before durable memory is enabled, the parent area must provide:
+- a clear explanation of what is stored and why;
+- enable/disable control for AI learning memory;
+- a view of the structured learning summary;
+- deletion of AI-derived memory;
+- a way to rebuild memory from authoritative progress where appropriate;
+- export or account deletion behavior consistent with the platform's data policy.
+
+Deleting AI memory must not silently delete authoritative lesson progress. Conversely, deleting a child profile must cascade to its AI memory.
+
+Proposed default retention:
+- session context: discarded at session end;
+- structured learning state: retained while the child profile is active and the feature is enabled;
+- diagnostic events: short, documented retention window and no raw dialogue by default.
+
+Final retention periods require a product/privacy decision before implementation.
+
+## 8. Failure and recovery
+
+- Memory is a cache/derived projection, not the source of truth.
+- If memory is missing or corrupt, Leo falls back to the verified progress snapshot.
+- Rebuilds must be idempotent and bound to a known source revision.
+- Partial writes must roll back.
+- Schema upgrades must be versioned and tested against in-memory SQLite and a disposable database copy.
+- Backups must include the memory schema and data only after the backup/restore process has been validated.
+
+## 9. Safety and capability boundaries
+
+The initial memory implementation must not:
+- store raw chat history by default;
+- infer or store sensitive personal traits;
+- perform web browsing;
+- read arbitrary files or execute shell commands;
+- mutate authoritative lesson progress, scores, XP, stars, or unlocks;
+- combine sibling profiles;
+- expose child memory to another child or an unlinked parent.
+
+The orchestrator should receive only the fields needed for the current lesson and selected course.
+
+## 10. Implementation sequence
+
+1. Confirm the authoritative local-data API contract and child-session identity flow.
+2. Add a read-only memory projection interface with no persistence.
+3. Add deterministic reducer unit tests using synthetic, non-identifying fixtures.
+4. Design and review the SQLite migration, foreign keys, indexes, constraints and deletion behavior.
+5. Add transactional persistence and revision-based idempotency.
+6. Add parent controls and lifecycle behavior.
+7. Integrate the minimized memory view into the orchestrator behind a disabled-by-default feature flag.
+8. Run regression tests for profile isolation, language isolation, deletion, restore, and lesson continuity.
+
+## 11. Non-goals for this design PR
+
+- No migration is applied to any real database.
+- No local Windows files or databases are accessed.
+- No Cloudflare D1 database or Worker is created or deployed.
+- No Supabase project is provisioned or modified.
+- No secrets, credentials, or environment variables are changed.
+- No existing child data is read, copied, reset, or deleted.
