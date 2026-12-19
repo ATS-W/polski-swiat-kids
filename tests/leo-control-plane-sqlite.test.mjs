@@ -156,7 +156,7 @@ test("SQLite enforces command lifecycle fields and foreign-key delete behavior",
     `).run(COMMAND_ID);
 
     assert.throws(() => db.prepare(
-      "UPDATE commands SET state = 'failed' WHERE id = ?",
+      "UPDATE commands SET finished_at = NULL WHERE id = ?",
     ).run(COMMAND_ID), /CHECK constraint failed/);
 
     db.prepare(`
