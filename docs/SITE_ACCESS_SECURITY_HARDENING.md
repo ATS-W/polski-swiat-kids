@@ -116,6 +116,19 @@ Before the owner changes repository visibility:
 
 GitHub Actions availability/quotas and Pages entitlements depend on the account/plan and must be checked before disabling or replacing any workflow.
 
+## First implementation slice on this branch
+
+The following code-only components are now present for review:
+
+- `site-gateway/server.mjs`: a loopback-only reverse proxy with a family-code gate, signed 30-day HttpOnly/SameSite cookie, Secure cookie on HTTPS tunnel requests, constant-time code comparison, login rate limiting, same-origin POST checks, path-base enforcement, and a GET/HEAD-only static proxy.
+- `tools/Initialize-SiteAccess.ps1`: generates a high-entropy family code in the per-user runtime directory and applies a current-user-only Windows ACL. It does not print the code. Rotation is explicit and invalidates existing tickets after the gateway is restarted.
+- `tools/Start-SiteAccessGateway.ps1`: starts the gateway without displaying secrets.
+- `site-gateway/tests/server.test.mjs`: covers fail-closed startup, unauthenticated gate, invalid/valid code, cookie flags, ticket tampering/expiry, same-origin enforcement, path boundaries, rate limiting, and method restrictions.
+- The Worker now accepts only the exact HTTPS origin configured in `SITE_ORIGIN`, plus explicit loopback development origins. It no longer trusts every `*.trycloudflare.com` host or GitHub Pages as a production origin.
+- CI now syntax-checks the gateway and runs its security tests.
+
+The gateway currently defaults to 127.0.0.1:4174 and proxies to Vite Preview on 127.0.0.1:4173. The current live Quick Tunnel still targets the old Vite port. **Do not start the gateway as the public entry point or change the tunnel target until the coordinated cutover is prepared.** The Worker production binding `SITE_ORIGIN` is also not yet configured or deployed by this PR.
+
 ## Deployment and approval boundary
 
 - Development occurs on a dedicated feature branch and through a pull request.
