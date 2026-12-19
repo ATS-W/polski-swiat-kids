@@ -40,7 +40,7 @@ test('invalid family code does not issue a cookie', async t => {
 test('valid family code issues a signed HttpOnly Secure SameSite cookie', async t => {
   const { base } = await fixture(t);
   const response = await fetch(base + '/polski-swiat-kids/__site-access/login', {
-    method: 'POST', headers: { ...formHeaders(base), 'X-Forwarded-Proto': 'https' },
+    method: 'POST', headers: { ...formHeaders(base), Origin: base.replace(/^http:/, 'https:'), 'X-Forwarded-Proto': 'https' },
     body: 'code=' + encodeURIComponent(CODE), redirect: 'manual'
   });
   assert.equal(response.status, 303);
