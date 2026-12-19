@@ -48,7 +48,13 @@ try {
     if ([string]::IsNullOrWhiteSpace($secret)) { throw 'PSK_DATA_PROXY_SECRET is not configured. No data was changed.' }
 
     $processes = @(Get-DataServerProcesses)
-    if ($processes.Count -gt 0) {
+    $apiHealthy = $false
+    try {
+        $healthBeforeReset = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 3
+        $apiHealthy = $healthBeforeReset.ok -and $healthBeforeReset.database -eq 'sqlite'
+    } catch { }
+
+    if ($apiHealthy) {
         Write-Status 'Requesting the data server to stop cleanly.'
         $shutdown = Invoke-RestMethod -Method Post -Uri "$ApiUrl/admin/shutdown" -Headers @{ 'X-Data-Proxy-Secret' = $secret } -TimeoutSec 30
         if (-not $shutdown.ok -or $shutdown.backupIntegrity -ne 'ok') {
@@ -57,12 +63,22 @@ try {
 
         $deadline = (Get-Date).AddSeconds(30)
         do {
-            if (@(Get-DataServerProcesses).Count -eq 0) { break }
+            $remainingProcesses = @(Get-DataServerProcesses)
+            $stillHealthy = $false
+            try {
+                $healthAfterShutdown = Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 2
+                $stillHealthy = $healthAfterShutdown.ok
+            } catch { }
+            if ($remainingProcesses.Count -eq 0 -and -not $stillHealthy) { break }
             Start-Sleep -Milliseconds 500
         } while ((Get-Date) -lt $deadline)
-        if (@(Get-DataServerProcesses).Count -gt 0) {
+        $remainingProcesses = @(Get-DataServerProcesses)
+        try { $stillHealthy = [bool](Invoke-RestMethod -Uri "$ApiUrl/health" -TimeoutSec 2).ok } catch { $stillHealthy = $false }
+        if ($remainingProcesses.Count -gt 0 -or $stillHealthy) {
             throw 'The data server did not stop. No database files were removed.'
         }
+    } elseif ($processes.Count -gt 0) {
+        throw 'A data-server process exists but its health endpoint is unavailable. Refusing to touch an open SQLite database.'
     }
 
     Write-Status 'Removing the SQLite database, SQLite sidecar files, old owner setup code and all existing backup contents.'
