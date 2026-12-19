@@ -243,6 +243,7 @@ export function mountParentAccountPanel(app, options) {
         current.user = null; current.children = []; current.busy = false; current.error = '';
         sessionStorage.removeItem('psk-leo-child-session-v1');
         sessionStorage.removeItem('psk-leo-child-session-expiry-v1');
+        globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
         render();
       } else if (create) {
         const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
