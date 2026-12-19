@@ -83,18 +83,14 @@ export default {
       if (body && body.byteLength > MAX_DATA_BODY_BYTES) {
         return Response.json({ error: 'Żądanie jest zbyt duże.' }, { status: 413, headers });
       }
-      if (typeof env.DATA_PROXY_SECRET !== 'string' || env.DATA_PROXY_SECRET.length < 32) {
-        return Response.json({ error: 'Parent data gateway is not configured.' }, { status: 503, headers: noStore(headers) });
-      }
-      const forwardHeaders = { 'X-Data-Proxy-Secret': env.DATA_PROXY_SECRET };
+      const forwardHeaders = { 'X-Worker-Secret': env.LOCAL_AI_SECRET };
       const authorization = request.headers.get('Authorization');
       const contentType = request.headers.get('Content-Type');
       if (authorization) forwardHeaders.Authorization = authorization;
       if (contentType) forwardHeaders['Content-Type'] = contentType;
 
       try {
-        const dataPath = pathname.slice('/api/data'.length) || '/';
-        const upstreamUrl = env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + dataPath + url.search;
+        const upstreamUrl = env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + pathname + url.search;
         const response = await fetch(upstreamUrl, {
           method: request.method,
           headers: forwardHeaders,
@@ -118,13 +114,13 @@ export default {
     }
     const suppliedCode = request.headers.get('X-Child-Code') || '';
     let authorized = equalSecret(suppliedCode, env.CHILD_ACCESS_CODE);
-    if (!authorized && suppliedCode && typeof env.DATA_PROXY_SECRET === 'string' && env.DATA_PROXY_SECRET.length >= 32) {
+    if (!authorized && suppliedCode) {
       try {
-        const verification = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/api/leo-session/verify', {
+        const verification = await fetch(env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + '/api/data/leo-session/verify', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Data-Proxy-Secret': env.DATA_PROXY_SECRET
+            'X-Worker-Secret': env.LOCAL_AI_SECRET
           },
           body: JSON.stringify({ token: suppliedCode }),
           signal: AbortSignal.timeout(7000)
