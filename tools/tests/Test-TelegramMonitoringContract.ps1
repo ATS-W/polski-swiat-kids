@@ -28,5 +28,8 @@ Assert-Contract ($source.Contains("AutoUpdateTaskLastRun") -and $source.Contains
 Assert-Contract ($source.Contains("auto-update.log") -and $source.Contains("AutoUpdateLastOutcome") -and $source.Contains("AutoUpdateLogFreshness")) 'Monitoring reports updater log outcome and log freshness.'
 Assert-Contract ($source.Contains('monitor itself never fetches') -and $source.Contains('git -C $Root status --porcelain')) 'Git telemetry is read-only and does not fetch or modify the local checkout.'
 
+$updater = Get-Content -LiteralPath (Join-Path $root 'tools/Update-PolskiSwiat.ps1') -Raw
+Assert-Contract ($updater.Contains('Ensure-TelegramMonitoring') -and $updater.Contains('telegram-notifications.json') -and $updater.Contains('Start-TelegramMonitoring.ps1') -and $updater.Contains('-InstallTask') -and $updater.Contains('-Once')) 'The existing updater automatically installs and initializes monitoring when a Telegram config already exists.'
+
 $installer = Get-Content -LiteralPath (Join-Path $root 'INSTALL_TELEGRAM_MONITORING.bat') -Raw
 Assert-Contract ($installer.Contains('Configure-TelegramNotifications.ps1') -and $installer.Contains('Start-TelegramMonitoring.ps1')) 'The one-click installer configures the bot, installs monitoring and runs the first report.'
