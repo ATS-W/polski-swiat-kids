@@ -40,6 +40,8 @@ See [LEO_UNIVERSAL_AI.md](LEO_UNIVERSAL_AI.md) and [the knowledge policy](../loc
 - Keep local runtime data, credentials and indexes out of Git.
 - Do not expose Ollama's port directly to the public internet.
 - CORS and Origin checks are not authentication; the remote gateway must retain real authentication.
+- The parent data API uses a separate `PSK_DATA_PROXY_SECRET`, synchronized to the Worker as `DATA_PROXY_SECRET`; it is never sent to the browser. The Worker verifies child-scoped Leo session tokens against the local SQLite service before forwarding tutor requests.
+- Leo child sessions are random, hashed at rest, scoped to a child profile, tied to the issuing parent login session, and expire after 15 minutes. Parent logout or session expiry invalidates the child session.
 
 ## Cost policy
 
