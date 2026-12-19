@@ -8,7 +8,7 @@ async function start(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 async function fixture(t, options = {}) {
-  const upstream = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('upstream:' + req.url); });
+  const upstream = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('upstream:' + req.url + ';cookie=' + (req.headers.cookie || '')); });
   const upstreamUrl = await start(upstream);
   const gateway = await createSiteGateway({ accessCode: CODE, upstream: upstreamUrl, ...options });
   const base = await start(gateway.server);
@@ -59,7 +59,7 @@ test('valid cookie allows the application request', async t => {
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const response = await fetch(base + '/polski-swiat-kids/assets/app.js', { headers: { Cookie: cookie } });
   assert.equal(response.status, 200);
-  assert.equal(await response.text(), 'upstream:/polski-swiat-kids/assets/app.js');
+  assert.equal(await response.text(), 'upstream:/polski-swiat-kids/assets/app.js;cookie=');
 });
 test('tampered access tickets are rejected', async t => {
   const { base } = await fixture(t);
@@ -95,4 +95,16 @@ test('failed login attempts are rate limited', async t => {
     method: 'POST', headers: formHeaders(base), body: 'code=wrong'
   });
   assert.equal(blocked.status, 429);
+});
+
+test('family access cookie expires after its bounded lifetime', async t => {
+  let clock = Date.now();
+  const { base } = await fixture(t, { now: () => clock });
+  const login = await fetch(base + '/polski-swiat-kids/__site-access/login', {
+    method: 'POST', headers: formHeaders(base), body: 'code=' + encodeURIComponent(CODE), redirect: 'manual'
+  });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  clock += 31 * 24 * 60 * 60 * 1000;
+  const response = await fetch(base + '/polski-swiat-kids/', { headers: { Cookie: cookie } });
+  assert.equal(response.status, 401);
 });
