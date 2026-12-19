@@ -1,3 +1,5 @@
+import { validateTutorRequestV2 } from './contract-v2.mjs';
+
 const SUPPORTED_MODES = new Set([
   'explain',
   'hint',
@@ -61,7 +63,7 @@ function safeTrustedProgress(value) {
  * navigate the UI. It only describes the bounded work the tutor may perform.
  */
 export function buildLeoExecutionPlan({ request, trustedProgress = null } = {}) {
-  if (!request || request.schemaVersion !== 2 ||
+  if (!validateTutorRequestV2(request).ok || request.schemaVersion !== 2 ||
       !['Polish', 'English'].includes(request.targetLanguage) ||
       !['ru', 'pl', 'en'].includes(request.explanationLanguage) ||
       !SUPPORTED_MODES.has(request.mode) ||
