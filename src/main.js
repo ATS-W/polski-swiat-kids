@@ -27,6 +27,12 @@ void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
 const LEO_SESSION_KEY='psk-leo-child-session-v1';
 const LEO_SESSION_EXPIRY_KEY='psk-leo-child-session-expiry-v1';
+const LEO_SESSION_CHILD_KEY='psk-leo-child-session-child-v1';
+function clearLeoChildSession(){
+ sessionStorage.removeItem(LEO_SESSION_KEY);
+ sessionStorage.removeItem(LEO_SESSION_EXPIRY_KEY);
+ sessionStorage.removeItem(LEO_SESSION_CHILD_KEY);
+}
 function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
 function leoTutorLessonContext(){
  const options={};
@@ -90,18 +96,20 @@ function leoAccessCode(){
  return code;
 }
 async function ensureLeoAccessCode(){
+ const profile=activeChildProfile();
+ const remoteId=profile?readRemoteChildMappings()[profile.id]:'';
  const cached=sessionStorage.getItem(LEO_SESSION_KEY)||'';
+ const cachedChild=sessionStorage.getItem(LEO_SESSION_CHILD_KEY)||'';
  const expiresAt=Number(sessionStorage.getItem(LEO_SESSION_EXPIRY_KEY)||0);
- if(cached&&expiresAt>Date.now()+30000)return cached;
- if(cached){sessionStorage.removeItem(LEO_SESSION_KEY);sessionStorage.removeItem(LEO_SESSION_EXPIRY_KEY);}
+ if(cached&&remoteId&&cachedChild===remoteId&&expiresAt>Date.now()+30000)return cached;
+ if(cached||cachedChild||sessionStorage.getItem(LEO_SESSION_EXPIRY_KEY))clearLeoChildSession();
  try{
   const client=createDataSyncClient({apiBase:AI_TUTOR_API});
-  const profile=activeChildProfile();
-  const remoteId=profile?readRemoteChildMappings()[profile.id]:'';
   if(client.isAuthenticated&&remoteId){
    const session=await client.createLeoSession(remoteId);
    sessionStorage.setItem(LEO_SESSION_KEY,session.token);
    sessionStorage.setItem(LEO_SESSION_EXPIRY_KEY,String(session.expiresAt));
+   sessionStorage.setItem(LEO_SESSION_CHILD_KEY,remoteId);
    window.localStorage.removeItem(LEO_ACCESS_CODE_KEY);
    sessionStorage.removeItem('psk-leo-access-code');
    return session.token;
