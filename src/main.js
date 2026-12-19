@@ -1,5 +1,6 @@
 import './style.css';
-import { mountParentAccountPanel } from './parent-account.js';
+import { mountParentAccountPanel, readRemoteChildMappings } from './parent-account.js';
+import { createDataSyncClient } from './data-sync.js';
 import { installProgressSync } from './progress-sync.js';
 import { chooseSpeechVoice, createLeoUtterance, splitSpeechSentences, speechVoiceDiagnostics } from './pronunciation.js';
 import { CHILD_PROFILES_KEY, ACTIVE_CHILD_PROFILE_KEY, createProfileStorage, deleteChildProfile, migrateLegacyProgress, normalizeChildName, readChildProfiles, renameChildProfile, resolveActiveProfileId, shouldReloadForProfileChange } from './child-profiles.js';
@@ -24,6 +25,8 @@ window.addEventListener('storage',event=>{
 const AI_TUTOR_API=(import.meta.env.VITE_LOCAL_AI_API||'https://leo-ai-gateway.a-tsvirkun-kh.workers.dev').replace(/\/$/,'');
 void installProgressSync({apiBase:AI_TUTOR_API});
 const LEO_ACCESS_CODE_KEY='psk-leo-access-code-v1';
+const LEO_SESSION_KEY='psk-leo-child-session-v1';
+const LEO_SESSION_EXPIRY_KEY='psk-leo-child-session-expiry-v1';
 function leoTutorTargetLanguage(){return getLeoTutorTargetLanguage(s.page);}
 function leoTutorLessonContext(){
  const options={};
@@ -63,9 +66,10 @@ function leoTutorLessonStage(){
  return getLeoTutorLessonStage(s,{polishCourse,englishUnit});
 }
 async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
+ const accessCode=await ensureLeoAccessCode();
  return requestTutorV2({
   apiBase:AI_TUTOR_API,
-  accessCode:leoAccessCode(),
+  accessCode,
   targetLanguage:leoTutorTargetLanguage(),
   explanationLanguage:s.leoExplanationLanguage||'ru',
   mode,
@@ -78,7 +82,31 @@ async function requestLeoTutor(messages,mode='dialogue',timeoutMs=185000){
 let leoConnectionState='not-configured';
 let leoConnectionBusy=false;
 let leoConnectionDetail='';
-function leoAccessCode(){let code=window.localStorage.getItem(LEO_ACCESS_CODE_KEY)||'';if(!code){code=sessionStorage.getItem('psk-leo-access-code')||'';if(code)window.localStorage.setItem(LEO_ACCESS_CODE_KEY,code);}return code;}
+function leoAccessCode(){
+ const sessionToken=sessionStorage.getItem(LEO_SESSION_KEY)||'';
+ if(sessionToken)return sessionToken;
+ let code=window.localStorage.getItem(LEO_ACCESS_CODE_KEY)||'';
+ if(!code){code=sessionStorage.getItem('psk-leo-access-code')||'';if(code)window.localStorage.setItem(LEO_ACCESS_CODE_KEY,code);}
+ return code;
+}
+async function ensureLeoAccessCode(){
+ const cached=sessionStorage.getItem(LEO_SESSION_KEY)||'';
+ const expiresAt=Number(sessionStorage.getItem(LEO_SESSION_EXPIRY_KEY)||0);
+ if(cached&&expiresAt>Date.now()+30000)return cached;
+ if(cached){sessionStorage.removeItem(LEO_SESSION_KEY);sessionStorage.removeItem(LEO_SESSION_EXPIRY_KEY);}
+ try{
+  const client=createDataSyncClient({apiBase:AI_TUTOR_API});
+  const profile=activeChildProfile();
+  const remoteId=profile?readRemoteChildMappings()[profile.id]:'';
+  if(client.isAuthenticated&&remoteId){
+   const session=await client.createLeoSession(remoteId);
+   sessionStorage.setItem(LEO_SESSION_KEY,session.token);
+   sessionStorage.setItem(LEO_SESSION_EXPIRY_KEY,String(session.expiresAt));
+   return session.token;
+  }
+ }catch(error){console.warn('[leo-session] Automatic child session deferred:',error?.code||error?.message||'unknown_error');}
+ return window.localStorage.getItem(LEO_ACCESS_CODE_KEY)||sessionStorage.getItem('psk-leo-access-code')||'';
+}
 async function requestLeoConnection(code){
  if(!AI_TUTOR_API)throw new Error('Leo gateway is not configured');
  const apiBase=AI_TUTOR_API.replace(/\/$/,'');
@@ -88,13 +116,14 @@ async function requestLeoConnection(code){
  return data;
 }
 async function autoConnectLeo(){
- const code=leoAccessCode();
+ const code=await ensureLeoAccessCode();
  if(!code){leoConnectionState='not-configured';return false;}
  leoConnectionBusy=true;leoConnectionState='checking';leoConnectionDetail='';
  try{await requestLeoConnection(code);leoConnectionState='connected';return true;}
  catch(error){leoConnectionState=Number(error?.status)===401?'invalid':'unavailable';leoConnectionDetail=leoConnectionState==='invalid'?'Проверь PIN подключения в разделе «Родителям».':'Сервер Лео сейчас недоступен. Проверь компьютер и защищённый туннель.';return false;}
  finally{leoConnectionBusy=false;if(s.page==='parents'&&parentIsUnlocked())render();}
 }
+window.addEventListener('psk:leo-session-refresh',()=>{void autoConnectLeo();});
 let aiChatMessages=[];
 let aiChatBusy=false;
 let aiChatError='';
