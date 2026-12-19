@@ -6,8 +6,7 @@ const origin = 'https://ats-w.github.io';
 const env = {
   LOCAL_AI_ORIGIN: 'https://local-ai.example',
   LOCAL_AI_SECRET: 'worker-shared-secret',
-  CHILD_ACCESS_CODE: 'parent-configured-test-code',
-  DATA_PROXY_SECRET: 'data-proxy-secret-that-is-long-enough-123456'
+  CHILD_ACCESS_CODE: 'parent-configured-test-code'
 };
 
 test('parent data login is proxied without the child access code', async () => {
@@ -33,11 +32,11 @@ test('parent data login is proxied without the child access code', async () => {
     const response = await worker.fetch(request, env);
     assert.equal(response.status, 201);
     assert.deepEqual(await response.json(), { token: 'test-session' });
-    assert.equal(captured.url, 'https://local-ai.example/api/auth/login');
+    assert.equal(captured.url, 'https://local-ai.example/api/data/auth/login');
     assert.equal(captured.init.method, 'POST');
-    assert.equal(captured.init.headers['X-Data-Proxy-Secret'], env.DATA_PROXY_SECRET);
-    assert.equal(captured.init.headers['X-Worker-Secret'], undefined);
+    assert.equal(captured.init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
     assert.equal(captured.init.headers.Authorization, 'Bearer should-not-be-needed-for-login');
+    assert.equal(captured.init.headers['X-Data-Proxy-Secret'], undefined);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -130,21 +129,19 @@ test('data API gateway rejects oversized payloads before contacting the local se
 });
 
 test('failed child access attempts are rate-limited independently', async () => {
-  const legacyEnv = { ...env };
-  delete legacyEnv.DATA_PROXY_SECRET;
   const ip = '198.51.100.77';
   for (let attempt = 0; attempt < 5; attempt++) {
     const request = new Request('https://worker.example/api/connect', {
       method: 'POST',
       headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
     });
-    const response = await worker.fetch(request, legacyEnv);
+    const response = await worker.fetch(request, env);
     assert.equal(response.status, 401);
   }
   const blocked = await worker.fetch(new Request('https://worker.example/api/connect', {
     method: 'POST',
     headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
-  }), legacyEnv);
+  }), env);
   assert.equal(blocked.status, 429);
 });
 
@@ -213,12 +210,12 @@ test('gateway rejects a weakly configured child access code before authenticatio
   assert.match((await response.json()).error, /at least 16 characters/);
 });
 
-test('scoped child session is verified by the local data API before tutor access', async () => {
+test('scoped child session is verified through the authenticated local data proxy before tutor access', async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), init });
-    if (String(url).endsWith('/api/leo-session/verify')) {
+    if (String(url).endsWith('/api/data/leo-session/verify')) {
       return Response.json({ valid: true, childId: '123e4567-e89b-42d3-a456-426614174000' });
     }
     return Response.json({ schemaVersion: 2, message: 'Cześć!', suggestedAction: null });
@@ -237,8 +234,8 @@ test('scoped child session is verified by the local data API before tutor access
     const response = await worker.fetch(request, env);
     assert.equal(response.status, 200);
     assert.equal(calls.length, 2);
-    assert.equal(calls[0].url, 'https://local-ai.example/api/leo-session/verify');
-    assert.equal(calls[0].init.headers['X-Data-Proxy-Secret'], env.DATA_PROXY_SECRET);
+    assert.equal(calls[0].url, 'https://local-ai.example/api/data/leo-session/verify');
+    assert.equal(calls[0].init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
     assert.equal(calls[1].url, 'https://local-ai.example/api/tutor');
     assert.equal(calls[1].init.headers['X-Child-Code'], env.CHILD_ACCESS_CODE);
   } finally {
