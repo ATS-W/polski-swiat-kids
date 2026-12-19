@@ -20,6 +20,9 @@ Assert-Contract ($source.Contains("ats-w.github.io/polski-swiat-kids") -and $sou
 Assert-Contract ($source.Contains("New-TimeSpan -Minutes 5") -and $source.Contains("AtLogOn")) 'Monitoring is scheduled at sign-in and every five minutes.'
 Assert-Contract ($source.Contains("LastDailyReport") -and $source.Contains("statusChanged")) 'Notifications are deduplicated and a daily report is sent.'
 Assert-Contract ($source.Contains("PolskiSwiatKids-TelegramMonitor")) 'The monitor uses its own scheduled task.'
+$installBlock = $source.Substring($source.IndexOf('if ($InstallTask)'))
+Assert-Contract (-not $installBlock.Contains('Register-ScheduledTask') -or -not $installBlock.Contains('-Force')) 'Telegram task installation never force-replaces an existing scheduled task.'
+Assert-Contract ($installBlock.Contains('Get-ScheduledTask -TaskName $TaskName') -and $installBlock.Contains('leaving its registration unchanged')) 'Telegram task installation is idempotent when a task already exists.'
 Assert-Contract (-not $source.Contains('Write-Host $proxySecret') -and -not $source.Contains('Write-Log $proxySecret')) 'The local proxy secret is never printed or logged.'
 Assert-Contract ($source.Contains("Send-TelegramNotification")) 'Monitoring sends its report through the shared Telegram notification helper.'
 Assert-Contract ($source.Contains("rev-parse', '--short=7', 'HEAD") -and $source.Contains("origin/main")) 'Monitoring reports the local commit and the fetched GitHub main tracking commit.'
@@ -29,6 +32,7 @@ Assert-Contract ($source.Contains("auto-update.log") -and $source.Contains("Auto
 Assert-Contract ($source.Contains('monitor itself never fetches') -and $source.Contains('git -C $Root status --porcelain')) 'Git telemetry is read-only and does not fetch or modify the local checkout.'
 
 $updater = Get-Content -LiteralPath (Join-Path $root 'tools/Update-PolskiSwiat.ps1') -Raw
+Assert-Contract ($updater.Contains('Monitoring is optional infrastructure') -and $updater.Contains('application update remains successful')) 'Telegram monitoring setup failures are explicitly non-fatal to application updates.'
 Assert-Contract ($updater.Contains('Ensure-TelegramMonitoring') -and $updater.Contains('telegram-notifications.json') -and $updater.Contains('Start-TelegramMonitoring.ps1') -and $updater.Contains('-InstallTask') -and $updater.Contains('-Once')) 'The existing updater automatically installs and initializes monitoring when a Telegram config already exists.'
 
 $installer = Get-Content -LiteralPath (Join-Path $root 'INSTALL_TELEGRAM_MONITORING.bat') -Raw
