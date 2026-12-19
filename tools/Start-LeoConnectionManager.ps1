@@ -168,7 +168,7 @@ try {
     $secretSync = Join-Path $PSScriptRoot 'Sync-LeoWorkerSecret.ps1'
     if (-not (Test-Path -LiteralPath $secretSync)) { throw 'Sync-LeoWorkerSecret.ps1 was not found.' }
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $secretSync -Once
-    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare LOCAL_AI_SECRET synchronization failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare AI and parent-data gateway secret synchronization failed.' }
 
     $childCodeSync = Join-Path $PSScriptRoot 'Sync-LeoChildAccessCode.ps1'
     if (-not (Test-Path -LiteralPath $childCodeSync)) { throw 'Sync-LeoChildAccessCode.ps1 was not found.' }
