@@ -130,19 +130,21 @@ test('data API gateway rejects oversized payloads before contacting the local se
 });
 
 test('failed child access attempts are rate-limited independently', async () => {
+  const legacyEnv = { ...env };
+  delete legacyEnv.DATA_PROXY_SECRET;
   const ip = '198.51.100.77';
   for (let attempt = 0; attempt < 5; attempt++) {
     const request = new Request('https://worker.example/api/connect', {
       method: 'POST',
       headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
     });
-    const response = await worker.fetch(request, env);
+    const response = await worker.fetch(request, legacyEnv);
     assert.equal(response.status, 401);
   }
   const blocked = await worker.fetch(new Request('https://worker.example/api/connect', {
     method: 'POST',
     headers: { Origin: origin, 'CF-Connecting-IP': ip, 'X-Child-Code': 'wrong-code' }
-  }), env);
+  }), legacyEnv);
   assert.equal(blocked.status, 429);
 });
 
