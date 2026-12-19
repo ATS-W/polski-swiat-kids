@@ -192,8 +192,8 @@ export function mountParentAccountPanel(app, options) {
           children: state.children
         });
         if (linked.status === 'created') state.children.push(linked.child);
-        if (linked.status === 'created' || linked.status === 'linked') {
-          notifyProgressSync();
+        if (linked.status === 'created' || linked.status === 'linked') notifyProgressSync();
+        if (linked.status !== 'ambiguous') {
           globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
         }
       }
