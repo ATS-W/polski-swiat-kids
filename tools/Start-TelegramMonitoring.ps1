@@ -152,7 +152,7 @@ try {
         if (Send-TelegramNotification $message) {
             $state = [ordered]@{
                 Snapshot = $snapshot
-                LastDailyReport = $today
+                LastDailyReport = if ($dailyDue) { $today } else { [string]$previous.LastDailyReport }
                 LastNotificationAt = (Get-Date).ToString('o')
             }
             Set-Content -LiteralPath $StatePath -Value ($state | ConvertTo-Json -Depth 6) -Encoding UTF8
