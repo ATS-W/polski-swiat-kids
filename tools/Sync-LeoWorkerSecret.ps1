@@ -84,9 +84,21 @@ try {
         type = 'secret_text'
     }
 
-    $newVersion = Invoke-Cf -Method 'GET' -Uri ($versionRoot + '/versions/latest') -Token $config.Token
-    if ([string]::IsNullOrWhiteSpace([string]$newVersion.id) -or [string]$newVersion.id -eq [string]$latest.id) {
-        throw 'Cloudflare did not create a distinct Worker version for LOCAL_AI_SECRET.'
+    # The legacy Secrets API can create the new version before the Versions API
+    # exposes it. Poll instead of treating a briefly stale /versions/latest response
+    # as a failed secret update.
+    $newVersion = $null
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        $candidate = Invoke-Cf -Method 'GET' -Uri ($versionRoot + '/versions/latest') -Token $config.Token
+        if (-not [string]::IsNullOrWhiteSpace([string]$candidate.id) -and
+            [string]$candidate.id -ne [string]$latest.id) {
+            $newVersion = $candidate
+            break
+        }
+        Start-Sleep -Seconds 3
+    }
+    if (-not $newVersion) {
+        throw 'Cloudflare accepted the LOCAL_AI_SECRET update, but the new Worker version was not visible after 36 seconds. No deployment was attempted; inspect Cloudflare version history before retrying.'
     }
     $secretBinding = @($newVersion.bindings | Where-Object { $_.name -eq 'LOCAL_AI_SECRET' -and $_.type -eq 'secret_text' })
     if ($secretBinding.Count -ne 1) { throw 'The new Worker version does not report exactly one LOCAL_AI_SECRET binding.' }
