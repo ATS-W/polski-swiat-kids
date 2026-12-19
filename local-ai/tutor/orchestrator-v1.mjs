@@ -43,12 +43,20 @@ function safeTrustedProgress(value) {
     value.completedLessonCount >= 0 && value.completedLessonCount <= 10000
     ? value.completedLessonCount
     : null;
+  const completedLessonIds = Array.isArray(value.completedLessonIds)
+    ? [...new Set(value.completedLessonIds.map(Number).filter(id =>
+        Number.isSafeInteger(id) && id > 0
+      ))].slice(0, 100)
+    : [];
 
-  if (!lessonId && completedLessonCount === null) return null;
+  if (!lessonId && completedLessonCount === null && completedLessonIds.length === 0) return null;
 
   return Object.freeze({
+    targetLanguage: ['Polish', 'English'].includes(value.targetLanguage) ? value.targetLanguage : null,
     currentLessonId: lessonId,
     completedLessonCount,
+    completedLessonIds: Object.freeze(completedLessonIds),
+    evidenceQuality: 'tentative-browser-origin',
     verified: true,
     source: 'local-data-api',
   });
@@ -108,6 +116,8 @@ export function buildLeoExecutionPlan({ request, trustedProgress = null } = {}) 
       browserEvidenceIsUnverified: true,
       trustedProgress: progress,
       progressAuthority: progress ? 'local-data-api' : 'none',
+      progressEvidenceQuality: progress?.evidenceQuality || 'unavailable',
+      progressMayGuideContinuityOnly: Boolean(progress),
     }),
     capabilities: Object.freeze([
       'retrieve_reviewed_course_knowledge',
