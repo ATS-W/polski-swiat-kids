@@ -161,6 +161,29 @@ export function mountParentAccountPanel(app, options) {
       const results = await Promise.all([state.client.me(), state.client.listChildren()]);
       state.user = results[0].user || results[0];
       state.children = results[1];
+      const options = getOptions();
+      const profile = options.profiles.find(item => item.id === options.activeProfileId);
+      if (profile) {
+        const mappings = readRemoteChildMappings();
+        if (!mappings[profile.id]) {
+          const used = new Set(Object.values(mappings));
+          const matches = state.children.filter(item =>
+            !used.has(item.id) &&
+            String(item.name || '').trim().toLocaleLowerCase() === String(profile.name || '').trim().toLocaleLowerCase()
+          );
+          if (matches.length === 1) {
+            saveRemoteChildMapping(profile.id, matches[0].id);
+            notifyProgressSync();
+            globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
+          } else if (matches.length === 0) {
+            const child = await state.client.createChild(profile.name);
+            saveRemoteChildMapping(profile.id, child.id);
+            state.children.push(child);
+            notifyProgressSync();
+            globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
+          }
+        }
+      }
     } catch (error) {
       if (error instanceof DataSyncError && error.status === 401) {
         await state.client.logout().catch(() => {});
@@ -217,7 +240,10 @@ export function mountParentAccountPanel(app, options) {
       if (!current?.client || current.busy) return;
       if (logout) {
         current.busy = true; await current.client.logout().catch(() => {});
-        current.user = null; current.children = []; current.busy = false; current.error = ''; render();
+        current.user = null; current.children = []; current.busy = false; current.error = '';
+        sessionStorage.removeItem('psk-leo-child-session-v1');
+        sessionStorage.removeItem('psk-leo-child-session-expiry-v1');
+        render();
       } else if (create) {
         const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
         if (!profile) return;
@@ -227,6 +253,7 @@ export function mountParentAccountPanel(app, options) {
           saveRemoteChildMapping(profile.id, child.id);
           notifyProgressSync();
           current.children = await current.client.listChildren();
+          globalThis.dispatchEvent?.(new Event('psk:leo-session-refresh'));
         } catch (error) {
           current.error = error?.message || copy('error', getOptions().language);
         } finally { current.busy = false; render(); }
