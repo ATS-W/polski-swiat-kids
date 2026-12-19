@@ -64,7 +64,7 @@ test('connection endpoint confirms the local model is ready without exposing sec
   let requestedUrl = '';
   globalThis.fetch = async (url) => {
     requestedUrl = String(url);
-    return Response.json({ ok: true, modelConfigured: true, ollamaAvailable: true });
+    return Response.json({ ok: true, modelConfigured: true, modelAvailable: true, ollamaAvailable: true });
   };
   try {
     const request = new Request('https://leo.example/api/connect', {
