@@ -161,6 +161,10 @@ export async function createSiteGateway(options = {}) {
       }));
       return res.end();
     }
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(405, headers({ 'Allow': 'GET, HEAD', 'Cache-Control': 'no-store' }));
+      return res.end('Method not allowed');
+    }
     if (!isAuthenticated(req)) return gate(res);
 
     const proxyHeaders = { ...req.headers };
