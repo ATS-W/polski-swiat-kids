@@ -16,11 +16,11 @@ const LANGUAGE_COLLECTIONS = Object.freeze({
 });
 
 const INTENT_PATTERNS = Object.freeze([
-  ['pronunciation', /(pronounc|pronunciation|say it|how to say|wym[oó]wi|wymowa|jak powiedzie[cć]|произнос|произнош|как произнести|как звучит)/iu],
+  ['explanation', /(explain|why|what does .*mean|meaning|wyja[sś]nij|dlaczego|co znaczy|объясни|почему|что значит|значение)/iu],
   ['vocabulary', /(words?|vocabulary|list of|give me .*words|s[lł]owa|s[lł]ownictwo|podaj .*s[lł]ow|слова|слов|назови .*слов|список слов)/iu],
+  ['pronunciation', /(pronounc|pronunciation|say it|how to say|wym[oó]wi|wymowa|jak powiedzie[cć]|произнос|произнош|как произнести|как звучит)/iu],
   ['practice', /(practice|exercise|quiz|task|ćwiczen|zadani|потрен|упражнен|задани|проверь меня)/iu],
   ['navigation', /(what next|where .*lesson|open .*lesson|next lesson|co dalej|jaka lekcja|otw[oó]rz lekcj|что дальше|какой урок|открой урок|куда нажать)/iu],
-  ['explanation', /(explain|why|what does .*mean|meaning|wyja[sś]nij|dlaczego|co znaczy|объясни|почему|что значит|значение)/iu],
 ]);
 
 function classifyIntent(message) {
@@ -44,6 +44,8 @@ function safeTrustedProgress(value) {
     ? value.completedLessonCount
     : null;
 
+  if (!lessonId && completedLessonCount === null) return null;
+
   return Object.freeze({
     currentLessonId: lessonId,
     completedLessonCount,
@@ -63,6 +65,11 @@ function safeTrustedProgress(value) {
  * navigate the UI. It only describes the bounded work the tutor may perform.
  */
 export function buildLeoExecutionPlan({ request, trustedProgress = null } = {}) {
+  const latestCandidate = request?.messages?.at?.(-1);
+  if (latestCandidate?.role === 'user' && typeof latestCandidate.content === 'string' &&
+      !latestCandidate.content.trim()) {
+    return { ok: false, reason: 'invalid_latest_message' };
+  }
   if (!validateTutorRequestV2(request).ok || request.schemaVersion !== 2 ||
       !['Polish', 'English'].includes(request.targetLanguage) ||
       !['ru', 'pl', 'en'].includes(request.explanationLanguage) ||
