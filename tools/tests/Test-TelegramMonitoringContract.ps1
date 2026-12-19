@@ -25,6 +25,7 @@ Assert-Contract (-not $installBlock.Contains('Register-ScheduledTask') -or -not 
 Assert-Contract ($installBlock.Contains('Get-ScheduledTask -TaskName $TaskName') -and $installBlock.Contains('registration was left unchanged')) 'Telegram task installation is idempotent when a task already exists.'
 Assert-Contract (-not $source.Contains('Write-Host $proxySecret') -and -not $source.Contains('Write-Log $proxySecret')) 'The local proxy secret is never printed or logged.'
 Assert-Contract ($source.Contains("Send-TelegramNotification")) 'Monitoring sends its report through the shared Telegram notification helper.'
+Assert-Contract ($source.Contains('Get-TelegramLogExcerpt -LogPath $LogPath') -and $source.Contains('Recent event log')) 'Monitoring includes a short log excerpt selected around the current event time.'
 Assert-Contract ($source.Contains("rev-parse', '--short=7', 'HEAD") -and $source.Contains("origin/main")) 'Monitoring reports the local commit and the fetched GitHub main tracking commit.'
 Assert-Contract ($source.Contains("WORKTREE_DIRTY") -and $source.Contains("DIVERGED") -and $source.Contains("GitSync")) 'Monitoring distinguishes synchronized, behind, ahead, divergent and locally modified checkouts.'
 Assert-Contract ($source.Contains("AutoUpdateTaskLastRun") -and $source.Contains("AutoUpdateTaskLastResult")) 'Monitoring reports the updater scheduled-task last run and exit result.'
