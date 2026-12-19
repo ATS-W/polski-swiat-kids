@@ -120,7 +120,7 @@ async function autoConnectLeo(){
  if(!code){leoConnectionState='not-configured';return false;}
  leoConnectionBusy=true;leoConnectionState='checking';leoConnectionDetail='';
  try{await requestLeoConnection(code);leoConnectionState='connected';return true;}
- catch(error){leoConnectionState=Number(error?.status)===401?'invalid':'unavailable';leoConnectionDetail=leoConnectionState==='invalid'?'Проверь PIN подключения в разделе «Родителям».':'Сервер Лео сейчас недоступен. Проверь компьютер и защищённый туннель.';return false;}
+ catch(error){leoConnectionState=Number(error?.status)===401?'invalid':'unavailable';leoConnectionDetail=leoConnectionState==='invalid'?'Войди в аккаунт родителя, чтобы восстановить защищённое подключение.':'Сервер Лео сейчас недоступен. Проверь компьютер и защищённый туннель.';return false;}
  finally{leoConnectionBusy=false;if(s.page==='parents'&&parentIsUnlocked())render();}
 }
 window.addEventListener('psk:leo-session-refresh',()=>{void autoConnectLeo();});
@@ -589,7 +589,7 @@ function leoCoachCopy(){
 }
 function leoConnectionMessage(error){
  const status=Number(error?.status||0),ru=s.lang==='ru';
- if(status===401||status===403)return ru?'Лео пока не подключён. Попроси взрослого настроить или проверить PIN подключения в разделе «Родителям».':'Leo nie jest jeszcze połączony. Poproś rodzica o ustawienie lub sprawdzenie kodu połączenia w sekcji „Dla rodziców”.';
+ if(status===401||status===403)return ru?'Сеанс Лео завершился. Попроси взрослого войти в аккаунт родителя в разделе «Родителям».':'Sesja Leo wygasła. Poproś rodzica o zalogowanie się w sekcji „Dla rodziców”.';
  if(status===429)return ru?'Лео предлагает сделать небольшую паузу. Попробуй ещё раз через минуту.':'Leo proponuje krótką przerwę. Spróbuj ponownie za minutę.';
  if(status===502||status===503)return ru?'Лео сейчас не может связаться с учебной моделью. Попроси взрослого проверить, запущены ли локальный сервер и туннель.':'Leo nie może teraz połączyć się z modelem. Poproś dorosłego o sprawdzenie lokalnego serwera i tunelu.';
  if(error?.name==='TimeoutError'||error?.name==='AbortError')return ru?'Лео думает дольше обычного. Подожди немного и попробуй ещё раз.':'Leo myśli dłużej niż zwykle. Poczekaj chwilę i spróbuj ponownie.';
