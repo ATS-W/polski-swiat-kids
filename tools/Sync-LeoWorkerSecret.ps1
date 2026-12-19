@@ -19,6 +19,13 @@ function Get-ProxySecret {
     }
     throw 'AI_PROXY_SECRET is not configured in the Windows environment.'
 }
+function Get-DataProxySecret {
+    foreach ($scope in @('User','Machine','Process')) {
+        $value = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', $scope)
+        if (-not [string]::IsNullOrWhiteSpace($value)) { return $value }
+    }
+    throw 'PSK_DATA_PROXY_SECRET is not configured in the Windows environment.'
+}
 function Get-Config {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { throw 'Cloudflare API configuration is missing. Run Update-CloudflareWorkerOrigin.ps1 -Configure once.' }
     $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
@@ -54,12 +61,16 @@ function Invoke-Cf([string]$Method,[string]$Uri,[string]$Token,$Body=$null) {
 
 try {
     $secret = Get-ProxySecret
+    $dataSecret = Get-DataProxySecret
     $sha = [Security.Cryptography.SHA256]::Create()
-    try { $fingerprint = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($secret)))).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
+    try {
+        $fingerprintInput = $secret + "`n" + $dataSecret
+        $fingerprint = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($fingerprintInput)))).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
     $previous = if (Test-Path -LiteralPath $FingerprintPath) { (Get-Content -LiteralPath $FingerprintPath -Raw).Trim() } else { '' }
     if ($previous -eq $fingerprint) {
-        Write-Log 'Cloudflare LOCAL_AI_SECRET fingerprint is current; no secret rotation required.'
-        Write-Host 'Cloudflare LOCAL_AI_SECRET is already synchronized.' -ForegroundColor Green
+        Write-Log 'Cloudflare AI and parent-data secret fingerprints are current; no secret rotation required.'
+        Write-Host 'Cloudflare AI and parent-data gateway secrets are already synchronized.' -ForegroundColor Green
         exit 0
     }
 
@@ -78,10 +89,15 @@ try {
     }
 
     $secretUri = "$ApiRoot/accounts/$($config.AccountId)/workers/scripts/$name/secrets"
-    $null = Invoke-Cf -Method 'PUT' -Uri $secretUri -Token $config.Token -Body @{
-        name = 'LOCAL_AI_SECRET'
-        text = $secret
-        type = 'secret_text'
+    foreach ($binding in @(
+        @{ name = 'LOCAL_AI_SECRET'; text = $secret },
+        @{ name = 'DATA_PROXY_SECRET'; text = $dataSecret }
+    )) {
+        $null = Invoke-Cf -Method 'PUT' -Uri $secretUri -Token $config.Token -Body @{
+            name = $binding.name
+            text = $binding.text
+            type = 'secret_text'
+        }
     }
 
     # The legacy Secrets API can create the new version before the Versions API
@@ -100,13 +116,15 @@ try {
     if (-not $newVersion) {
         throw 'Cloudflare accepted the LOCAL_AI_SECRET update, but the new Worker version was not visible after 36 seconds. No deployment was attempted; inspect Cloudflare version history before retrying.'
     }
-    $secretBinding = @($newVersion.bindings | Where-Object { $_.name -eq 'LOCAL_AI_SECRET' -and $_.type -eq 'secret_text' })
-    if ($secretBinding.Count -ne 1) { throw 'The new Worker version does not report exactly one LOCAL_AI_SECRET binding.' }
+    foreach ($bindingName in @('LOCAL_AI_SECRET','DATA_PROXY_SECRET')) {
+        $secretBinding = @($newVersion.bindings | Where-Object { $_.name -eq $bindingName -and $_.type -eq 'secret_text' })
+        if ($secretBinding.Count -ne 1) { throw "The new Worker version does not report exactly one $bindingName binding." }
+    }
 
     $deployment = Invoke-Cf -Method 'POST' -Uri $deploymentsUri.Split('?')[0] -Token $config.Token -Body @{
         strategy = 'percentage'
         versions = @(@{ version_id = [string]$newVersion.id; percentage = 100 })
-        annotations = @{ 'workers/message' = 'Synchronize Leo local AI gateway secret' }
+        annotations = @{ 'workers/message' = 'Synchronize Leo local AI and parent-data gateway secrets' }
     }
     if (-not $deployment.id) { throw 'Cloudflare did not confirm creation of the secret deployment.' }
 
@@ -124,8 +142,8 @@ try {
     if (-not $verified) { throw 'Cloudflare created the secret version but its 100% deployment could not be verified. Check deployment history before retrying.' }
 
     Set-Content -LiteralPath $FingerprintPath -Value $fingerprint -Encoding ASCII
-    Write-Log 'Cloudflare LOCAL_AI_SECRET synchronized; the new Worker version is serving 100% of traffic.'
-    Write-Host 'Cloudflare LOCAL_AI_SECRET synchronized and deployment verified.' -ForegroundColor Green
+    Write-Log 'Cloudflare AI and parent-data gateway secrets synchronized; the new Worker version is serving 100% of traffic.'
+    Write-Host 'Cloudflare AI and parent-data gateway secrets synchronized and deployment verified.' -ForegroundColor Green
 } catch {
     Write-Log ('Secret synchronization failed: ' + $_.Exception.Message)
     Write-Error $_.Exception.Message
