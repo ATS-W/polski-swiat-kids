@@ -718,7 +718,6 @@ try {
         } else {
             $notice = 'Polski Swiat Kids: automatic update failed before any service or source changes. Check auto-update.log on the Windows computer.'
         }
-        [void](Send-TelegramNotification $notice)
         if (Get-Command Get-TelegramLogExcerpt -ErrorAction SilentlyContinue) {
             $eventTime = Get-Date
             $excerpt = Get-TelegramLogExcerpt -LogPath $LogFile -EventTime $eventTime -MaxLines 12 -WindowMinutes 5
