@@ -30,6 +30,34 @@ function Invoke-Git([string[]]$GitArgs) {
     }
 }
 
+function Ensure-TelegramMonitoring {
+    $monitorScript = Join-Path $ProjectRoot 'tools/Start-TelegramMonitoring.ps1'
+    $telegramConfig = Join-Path $StateDir 'telegram-notifications.json'
+    if (-not (Test-Path -LiteralPath $monitorScript) -or -not (Test-Path -LiteralPath $telegramConfig)) {
+        return
+    }
+
+    $existingTask = Get-ScheduledTask -TaskName 'PolskiSwiatKids-TelegramMonitor' -ErrorAction SilentlyContinue
+    if ($existingTask -and $existingTask.State -ne 'Disabled') {
+        return
+    }
+
+    $installLog = Join-Path $StateDir 'install-telegram-monitor.log'
+    & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -InstallTask *> $installLog
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log "WARNING: Telegram monitor task installation failed. See $installLog. The app update remains successful."
+        return
+    }
+
+    $initialReportLog = Join-Path $StateDir 'telegram-monitor-initial.log'
+    & powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File $monitorScript -Once *> $initialReportLog
+    if ($LASTEXITCODE -eq 0) {
+        Write-Log 'Telegram monitor task was installed and its initial status report completed.'
+    } else {
+        Write-Log "WARNING: Telegram monitor task was installed, but the initial report failed. See $initialReportLog."
+    }
+}
+
 function Get-LeoApiProcesses {
     @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
         Where-Object { $_.CommandLine -match 'local-ai[\\/]+server\.mjs' })
@@ -559,6 +587,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Git commit IDs.' }
 
     if ($oldSha -eq $newSha) {
+        Ensure-TelegramMonitoring
         Write-Log 'Already up to date.'
         $noUpdateDateFile = Join-Path $StateDir 'telegram-no-updates-last-date.txt'
         $today = Get-Date -Format 'yyyy-MM-dd'
@@ -631,6 +660,7 @@ try {
             Write-Log 'Public website restarted and passed index/asset checks after update.'
         }
         $updated = $true
+        Ensure-TelegramMonitoring
         Write-Log "Update successful: $oldSha -> $newSha"
         if (Get-Command Send-TelegramNotification -ErrorAction SilentlyContinue) {
             [void](Send-TelegramNotification ("Polski Swiat Kids: update installed successfully.`n{0} -> {1}`nProduction build and required service checks passed." -f $oldSha.Substring(0,7), $newSha.Substring(0,7)))
