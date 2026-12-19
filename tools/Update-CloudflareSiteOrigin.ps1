@@ -107,7 +107,7 @@ function Test-FamilyGateway([string]$Origin) {
         $cacheControl = [string]$response.Headers.CacheControl
         if ($status -ne 401) { throw 'The family gateway did not return HTTP 401 for an unauthenticated visitor.' }
         if ($body -notmatch '__site-access/login') { throw 'The family gateway login route marker was not found.' }
-        if ($body -notmatch 'Leo Language World') { throw 'The expected family gateway page title was not found.' }
+        if ($body -notmatch 'name="code"') { throw 'The family gateway access-code form was not found.' }
         if ($cacheControl -notmatch 'no-store') { throw 'The family gateway response is missing its no-store cache policy.' }
     } finally {
         if ($response) { $response.Dispose() }
