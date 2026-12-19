@@ -82,7 +82,7 @@ test("SQLite enforces device, pairing, command and nonce constraints", async () 
   const db = await createDatabase();
   try {
     insertDevice(db);
-    assert.throws(() => insertDevice(db, "device-duplicate-thumb"), /UNIQUE constraint failed/);
+    assert.throws(() => db.prepare(`INSERT INTO devices (id, label, public_jwk_json, key_thumbprint, status, created_at, approved_at) VALUES ('device-duplicate-thumb', 'Duplicate', '{}', 'thumb-device-1', 'approved', 100, 100)`).run(), /UNIQUE constraint failed/);
 
     assert.throws(() => db.prepare(`
       INSERT INTO devices (id, label, public_jwk_json, key_thumbprint, status, created_at)
