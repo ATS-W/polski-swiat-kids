@@ -39,6 +39,14 @@ function Test-Http([string]$Uri, [int]$TimeoutSec = 5, [hashtable]$Headers = @{}
     } catch { return $false }
 }
 
+function Get-GitText([string[]]$GitArgs) {
+    try {
+        $output = & git -C $Root @GitArgs 2>$null
+        if ($LASTEXITCODE -ne 0) { return '' }
+        return (($output | Out-String).Trim())
+    } catch { return '' }
+}
+
 function Get-MonitorSnapshot {
     $result = [ordered]@{}
     $proxySecret = Get-UserSecret 'AI_PROXY_SECRET'
@@ -84,6 +92,40 @@ function Get-MonitorSnapshot {
         }
     }
 
+    # Read-only Git telemetry. origin/main is refreshed by the existing updater;
+    # the monitor itself never fetches or modifies the checkout.
+    $localCommit = Get-GitText @('rev-parse', '--short=7', 'HEAD')
+    $remoteCommit = Get-GitText @('rev-parse', '--short=7', 'origin/main')
+    $result.LocalCommit = if ($localCommit) { $localCommit } else { 'UNAVAILABLE' }
+    $result.GitHubMain = if ($remoteCommit) { $remoteCommit } else { 'UNAVAILABLE' }
+    if (-not $localCommit -or -not $remoteCommit) {
+        $result.GitSync = 'UNKNOWN'
+    } else {
+        $dirtyOutput = & git -C $Root status --porcelain --untracked-files=all 2>$null
+        $gitStatusExit = $LASTEXITCODE
+        if ($gitStatusExit -ne 0) {
+            $result.GitSync = 'UNKNOWN'
+        } elseif (@($dirtyOutput).Count -gt 0) {
+            $result.GitSync = 'WORKTREE_DIRTY'
+        } elseif ($localCommit -eq $remoteCommit) {
+            $result.GitSync = 'CURRENT'
+        } else {
+            $countsText = Get-GitText @('rev-list', '--left-right', '--count', 'HEAD...origin/main')
+            $counts = @($countsText -split '\s+' | Where-Object { $_ -match '^\d+$' })
+            if ($counts.Count -ne 2) {
+                $result.GitSync = 'UNKNOWN'
+            } elseif ([int]$counts[0] -gt 0 -and [int]$counts[1] -gt 0) {
+                $result.GitSync = 'DIVERGED'
+            } elseif ([int]$counts[1] -gt 0) {
+                $result.GitSync = 'BEHIND'
+            } elseif ([int]$counts[0] -gt 0) {
+                $result.GitSync = 'AHEAD'
+            } else {
+                $result.GitSync = 'CURRENT'
+            }
+        }
+    }
+
     $taskNames = @(
         'PolskiSwiatKids-AutoUpdate',
         'PolskiSwiatKids-Leo-ConnectionManager',
@@ -96,6 +138,41 @@ function Get-MonitorSnapshot {
             $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction Stop
             $result["Task:$taskName"] = if ($task.State -eq 'Disabled') { 'DISABLED' } elseif ($task.State -eq 'Running') { 'RUNNING' } elseif ($info.LastTaskResult -eq 0) { 'OK' } else { 'LAST_EXIT_' + [string]$info.LastTaskResult }
         } catch { $result["Task:$taskName"] = 'NOT_INSTALLED' }
+    }
+
+    try {
+        $autoUpdateInfo = Get-ScheduledTaskInfo -TaskName 'PolskiSwiatKids-AutoUpdate' -ErrorAction Stop
+        $result.AutoUpdateTaskLastRun = if ($autoUpdateInfo.LastRunTime -and $autoUpdateInfo.LastRunTime.Year -gt 2000) { $autoUpdateInfo.LastRunTime.ToString('yyyy-MM-dd HH:mm:ss') } else { 'NEVER' }
+        $result.AutoUpdateTaskLastResult = [string]$autoUpdateInfo.LastTaskResult
+    } catch {
+        $result.AutoUpdateTaskLastRun = 'NOT_INSTALLED'
+        $result.AutoUpdateTaskLastResult = 'UNKNOWN'
+    }
+
+    $updateLogPath = Join-Path $StateDir 'auto-update.log'
+    if (Test-Path -LiteralPath $updateLogPath) {
+        $logItem = Get-Item -LiteralPath $updateLogPath
+        $result.AutoUpdateLogTime = $logItem.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+        $result.AutoUpdateLogAgeMinutes = [string][math]::Floor(((Get-Date) - $logItem.LastWriteTime).TotalMinutes)
+        $recentLog = @(Get-Content -LiteralPath $updateLogPath -Tail 120 -ErrorAction SilentlyContinue)
+        $outcomeLine = @($recentLog | Where-Object {
+            $_ -match 'Update successful:|Already up to date\.|ERROR:|Update failed'
+        } | Select-Object -Last 1)
+        if ($outcomeLine.Count -eq 0) {
+            $result.AutoUpdateLastOutcome = 'NO_RESULT_FOUND'
+        } elseif ($outcomeLine[0] -match 'Update successful:\s*([0-9a-f]{7,})\s*->\s*([0-9a-f]{7,})') {
+            $result.AutoUpdateLastOutcome = 'UPDATED ' + $Matches[1].Substring(0, [math]::Min(7, $Matches[1].Length)) + ' -> ' + $Matches[2].Substring(0, [math]::Min(7, $Matches[2].Length))
+        } elseif ($outcomeLine[0] -match 'Already up to date\.') {
+            $result.AutoUpdateLastOutcome = 'UP_TO_DATE'
+        } else {
+            $result.AutoUpdateLastOutcome = 'ERROR'
+        }
+        $result.AutoUpdateLogFreshness = if ([int]$result.AutoUpdateLogAgeMinutes -gt 90) { 'STALE' } else { 'FRESH' }
+    } else {
+        $result.AutoUpdateLogTime = 'NOT_FOUND'
+        $result.AutoUpdateLogAgeMinutes = 'UNKNOWN'
+        $result.AutoUpdateLastOutcome = 'NO_LOG'
+        $result.AutoUpdateLogFreshness = 'UNKNOWN'
     }
 
     return $result
