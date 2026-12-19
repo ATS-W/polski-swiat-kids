@@ -71,6 +71,20 @@ try {
     $Secret = [Environment]::GetEnvironmentVariable('PSK_DATA_PROXY_SECRET', 'User')
     if ([string]::IsNullOrWhiteSpace($Secret)) { throw 'Installer did not persist the dedicated proxy secret.' }
 
+    Write-Host '1b/6 Run the installer again and verify the existing task is left unchanged.'
+    $taskBeforeRepeat = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    $taskActionBeforeRepeat = '{0}|{1}' -f $taskBeforeRepeat.Actions.Execute, $taskBeforeRepeat.Actions.Arguments
+    $installerOutput = (& (Join-Path $PSScriptRoot '..\..\INSTALL_DATA_SERVER.ps1') -InstallOnly 2>&1 | Out-String)
+    if (-not $?) { throw "Second install-only run failed: $installerOutput" }
+    if ($installerOutput -notmatch 'already exists and its launcher is valid; leaving its registration unchanged') {
+        throw 'Second installer run did not confirm that the existing scheduled task was preserved.'
+    }
+    $taskAfterRepeat = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    $taskActionAfterRepeat = '{0}|{1}' -f $taskAfterRepeat.Actions.Execute, $taskAfterRepeat.Actions.Arguments
+    if ($taskActionAfterRepeat -cne $taskActionBeforeRepeat) {
+        throw 'Second installer run changed the existing scheduled task action.'
+    }
+
     Write-Host '2/6 Start scheduled task and check real loopback service.'
     Start-ScheduledTask -TaskName $TaskName
     Wait-Health | Out-Null
