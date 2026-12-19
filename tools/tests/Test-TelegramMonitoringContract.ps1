@@ -26,7 +26,7 @@ Assert-Contract ($source.Contains("rev-parse', '--short=7', 'HEAD") -and $source
 Assert-Contract ($source.Contains("WORKTREE_DIRTY") -and $source.Contains("DIVERGED") -and $source.Contains("GitSync")) 'Monitoring distinguishes synchronized, behind, ahead, divergent and locally modified checkouts.'
 Assert-Contract ($source.Contains("AutoUpdateTaskLastRun") -and $source.Contains("AutoUpdateTaskLastResult")) 'Monitoring reports the updater scheduled-task last run and exit result.'
 Assert-Contract ($source.Contains("auto-update.log") -and $source.Contains("AutoUpdateLastOutcome") -and $source.Contains("AutoUpdateLogFreshness")) 'Monitoring reports updater log outcome and log freshness.'
-Assert-Contract ($source.Contains("monitor itself never fetches") -and $source.Contains("git -C $Root status --porcelain")) 'Git telemetry is read-only and does not fetch or modify the local checkout.'
+Assert-Contract ($source.Contains('monitor itself never fetches') -and $source.Contains('git -C $Root status --porcelain')) 'Git telemetry is read-only and does not fetch or modify the local checkout.'
 
 $installer = Get-Content -LiteralPath (Join-Path $root 'INSTALL_TELEGRAM_MONITORING.bat') -Raw
 Assert-Contract ($installer.Contains('Configure-TelegramNotifications.ps1') -and $installer.Contains('Start-TelegramMonitoring.ps1')) 'The one-click installer configures the bot, installs monitoring and runs the first report.'
