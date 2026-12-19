@@ -1,56 +1,10 @@
-import { ALL_FOUNDATION_CURRICULA } from './catalog.js';
-import { createEmptyCurriculumProgress, migrateLegacyCurriculumProgress } from './progress.js';
+import { createEmptyCurriculumProgress } from './progress.js';
 
 export const CURRICULUM_PROGRESS_KEY = 'psk-curriculum-progress-v1';
-
-const LEGACY_KEYS = Object.freeze({
-  pl: { completed: 'psk-completed-lessons', xp: 'psk-xp', stars: 'psk-stars' },
-  en: { completed: 'psk-english-completed', xp: 'psk-english-xp', stars: 'psk-english-stars' }
-});
-const PUBLISHABLE_IDS = new Set(
-  ALL_FOUNDATION_CURRICULA
-    .filter(lesson => lesson.publicationStatus === 'ready')
-    .map(lesson => lesson.id)
-);
 
 function parseJson(value) {
   if (typeof value !== 'string') return null;
   try { return JSON.parse(value); } catch { return null; }
-}
-
-function readNonNegativeInteger(storage, key) {
-  const value = Number(storage.getItem(key));
-  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
-}
-
-function readLegacySnapshot(storage) {
-  const result = {};
-  for (const language of ['pl', 'en']) {
-    const keys = LEGACY_KEYS[language];
-    const completed = parseJson(storage.getItem(keys.completed));
-    result[language] = {
-      completedLessonIds: Array.isArray(completed) ? completed : [],
-      xp: readNonNegativeInteger(storage, keys.xp),
-      stars: readNonNegativeInteger(storage, keys.stars)
-    };
-  }
-  return result;
-}
-
-function sanitizeVerifiedMapping(mapping = {}) {
-  const result = { pl: {}, en: {} };
-  for (const language of ['pl', 'en']) {
-    const entries = mapping?.[language];
-    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
-    for (const [legacyId, curriculumId] of Object.entries(entries)) {
-      if (typeof curriculumId === 'string' &&
-          curriculumId.startsWith(language + '-') &&
-          PUBLISHABLE_IDS.has(curriculumId)) {
-        result[language][legacyId] = curriculumId;
-      }
-    }
-  }
-  return result;
 }
 
 function isProgressObject(value) {
@@ -66,10 +20,7 @@ function isProgressObject(value) {
   });
 }
 
-/**
- * Reads the curriculum progress document without touching legacy progress.
- * A malformed existing document is reported, never silently replaced.
- */
+/** Reads the active child's curriculum document without touching legacy keys. */
 export function readCurriculumProgress(storage) {
   const raw = storage.getItem(CURRICULUM_PROGRESS_KEY);
   if (raw === null) return { status: 'empty', progress: createEmptyCurriculumProgress() };
@@ -79,23 +30,23 @@ export function readCurriculumProgress(storage) {
 }
 
 /**
- * Performs a one-time, non-destructive migration for the active child storage.
- * Only explicit mappings to currently publishable lessons are accepted.
- * Legacy keys are intentionally retained for rollback and audit.
+ * Creates a clean progress document for a new child profile.
+ * Existing valid data is returned unchanged; malformed data is never overwritten.
+ * Legacy progress keys are deliberately ignored because this product is starting
+ * with a clean learner database and has no production learner history to migrate.
  */
-export function migrateLegacyProgressToCurriculum(storage, mapping = {}) {
+export function initializeCurriculumProgress(storage) {
   const existing = storage.getItem(CURRICULUM_PROGRESS_KEY);
   if (existing !== null) {
     const parsed = parseJson(existing);
     return isProgressObject(parsed)
-      ? { status: 'already-migrated', progress: parsed }
+      ? { status: 'already-initialized', progress: parsed }
       : { status: 'invalid-existing', progress: null };
   }
 
-  const verifiedMapping = sanitizeVerifiedMapping(mapping);
-  const progress = migrateLegacyCurriculumProgress(readLegacySnapshot(storage), verifiedMapping);
+  const progress = createEmptyCurriculumProgress();
   storage.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(progress));
-  return { status: 'migrated', progress };
+  return { status: 'initialized', progress };
 }
 
 /** Saves a complete curriculum progress snapshot after validating its shape. */

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CURRICULUM_PROGRESS_KEY,
-  migrateLegacyProgressToCurriculum,
+  initializeCurriculumProgress,
   readCurriculumProgress,
   saveCurriculumProgress
 } from '../src/curriculum/storage.js';
-import { createProfileStorage, profileStorageKey, CHILD_DATA_KEYS, migrateLegacyProgress } from '../src/child-profiles.js';
+import { createProfileStorage, profileStorageKey, CHILD_DATA_KEYS } from '../src/child-profiles.js';
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -24,91 +24,71 @@ test('curriculum progress is registered as child-profile and sync data', () => {
     'psk-child-profile:child-12345678:' + CURRICULUM_PROGRESS_KEY);
 });
 
-test('migration preserves language-specific XP and stars and only explicit lesson mappings', () => {
-  const storage = createStorage({
-    'psk-completed-lessons': '["legacy-greeting-v0","legacy-alphabet-v0"]',
+test('a new child receives a clean, language-separated progress document', () => {
+  const storage = createStorage();
+  const result = initializeCurriculumProgress(storage);
+
+  assert.equal(result.status, 'initialized');
+  assert.deepEqual(result.progress.pl.completedLessonIds, []);
+  assert.deepEqual(result.progress.en.completedLessonIds, []);
+  assert.equal(result.progress.pl.xp, 0);
+  assert.equal(result.progress.en.xp, 0);
+  assert.equal(result.progress.pl.stars, 0);
+  assert.equal(result.progress.en.stars, 0);
+  assert.equal(readCurriculumProgress(storage).status, 'stored');
+});
+
+test('legacy browser keys are ignored and left byte-for-byte unchanged', () => {
+  const legacy = {
+    'psk-completed-lessons': '[1,2]',
     'psk-xp': '45',
     'psk-stars': '8',
-    'psk-english-completed': '["legacy-hello-v0","legacy-numbers-v0"]',
+    'psk-course-stars': '{"1":3}',
+    'psk-english-completed': '["unit-1"]',
     'psk-english-xp': '27',
     'psk-english-stars': '5'
-  });
-  const before = storage.snapshot();
-  const result = migrateLegacyProgressToCurriculum(storage, {
-    pl: { 'legacy-greeting-v0': 'pl-pa-01-greetings' },
-    en: { 'legacy-hello-v0': 'en-pa-01-greetings' }
-  });
+  };
+  const storage = createStorage(legacy);
+  const result = initializeCurriculumProgress(storage);
 
-  assert.equal(result.status, 'migrated');
-  assert.deepEqual(result.progress.pl.completedLessonIds, ['pl-pa-01-greetings']);
-  assert.deepEqual(result.progress.en.completedLessonIds, ['en-pa-01-greetings']);
-  assert.equal(result.progress.pl.xp, 45);
-  assert.equal(result.progress.pl.stars, 8);
-  assert.equal(result.progress.en.xp, 27);
-  assert.equal(result.progress.en.stars, 5);
-  assert.equal(result.progress.pl.levelMastery['pre-a1'].status, 'not-assessed');
-  assert.equal(result.progress.en.skillEvidence.listening.status, 'not-started');
-
-  const after = storage.snapshot();
-  for (const [key, value] of Object.entries(before)) assert.equal(after[key], value);
-});
-
-test('migration rejects unknown and draft curriculum IDs', () => {
-  const storage = createStorage({
-    'psk-completed-lessons': '["legacy-alphabet-v0","legacy-future-v0"]'
-  });
-  const result = migrateLegacyProgressToCurriculum(storage, {
-    pl: {
-      'legacy-alphabet-v0': 'pl-pa-05-polish-alphabet',
-      'legacy-future-v0': 'pl-a1-24-level-check',
-      'legacy-greeting-v0': 'pl-pa-01-greetings'
-    }
-  });
+  assert.equal(result.status, 'initialized');
+  for (const [key, value] of Object.entries(legacy)) {
+    assert.equal(storage.getItem(key), value);
+  }
   assert.deepEqual(result.progress.pl.completedLessonIds, []);
+  assert.deepEqual(result.progress.en.completedLessonIds, []);
 });
 
-test('migration is idempotent and never overwrites existing curriculum progress', () => {
-  const storage = createStorage({
-    'psk-xp': '20',
-    'psk-stars': '3',
-    'psk-completed-lessons': '["legacy-greeting-v0"]'
-  });
-  const first = migrateLegacyProgressToCurriculum(storage, {
-    pl: { 'legacy-greeting-v0': 'pl-pa-01-greetings' }
-  });
+test('initialization is idempotent and never overwrites existing progress', () => {
+  const storage = createStorage();
+  const first = initializeCurriculumProgress(storage);
   const saved = structuredClone(first.progress);
   saved.pl.xp = 99;
-  saveCurriculumProgress(storage, saved);
+  assert.deepEqual(saveCurriculumProgress(storage, saved), { ok: true });
 
-  const second = migrateLegacyProgressToCurriculum(storage, {});
-  assert.equal(second.status, 'already-migrated');
+  const second = initializeCurriculumProgress(storage);
+  assert.equal(second.status, 'already-initialized');
   assert.equal(second.progress.pl.xp, 99);
   assert.equal(readCurriculumProgress(storage).status, 'stored');
 });
 
-test('corrupt existing curriculum data is not overwritten during migration', () => {
-  const storage = createStorage({
-    [CURRICULUM_PROGRESS_KEY]: '{broken',
-    'psk-xp': '70'
-  });
-  const result = migrateLegacyProgressToCurriculum(storage, {});
+test('corrupt existing curriculum data is not overwritten', () => {
+  const storage = createStorage({ [CURRICULUM_PROGRESS_KEY]: '{broken' });
+  const result = initializeCurriculumProgress(storage);
   assert.equal(result.status, 'invalid-existing');
   assert.equal(storage.getItem(CURRICULUM_PROGRESS_KEY), '{broken');
 });
 
-test('profile-scoped migration writes only the selected child profile', () => {
-  const raw = createStorage({
-    'psk-xp': '12',
-    'psk-completed-lessons': '[1]'
-  });
-  migrateLegacyProgress(raw, 'child-aaaaaaaa');
+test('progress is isolated between child profiles', () => {
+  const raw = createStorage();
   const firstProfile = createProfileStorage(raw, () => 'child-aaaaaaaa');
   const secondProfile = createProfileStorage(raw, () => 'child-bbbbbbbb');
 
-  migrateLegacyProgressToCurriculum(firstProfile, {});
-  assert.equal(readCurriculumProgress(firstProfile).progress.pl.xp, 12);
+  initializeCurriculumProgress(firstProfile);
+  assert.equal(readCurriculumProgress(firstProfile).status, 'stored');
   assert.equal(readCurriculumProgress(secondProfile).status, 'empty');
-  assert.equal(raw.getItem('psk-xp'), '12');
+  assert.equal(raw.getItem(profileStorageKey('child-aaaaaaaa', CURRICULUM_PROGRESS_KEY)) !== null, true);
+  assert.equal(raw.getItem(profileStorageKey('child-bbbbbbbb', CURRICULUM_PROGRESS_KEY)), null);
 });
 
 test('invalid snapshots cannot be saved', () => {
