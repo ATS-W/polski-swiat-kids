@@ -22,7 +22,7 @@ Assert-Contract ($source.Contains("LastDailyReport") -and $source.Contains("stat
 Assert-Contract ($source.Contains("PolskiSwiatKids-TelegramMonitor")) 'The monitor uses its own scheduled task.'
 $installBlock = $source.Substring($source.IndexOf('if ($InstallTask)'))
 Assert-Contract (-not $installBlock.Contains('Register-ScheduledTask') -or -not $installBlock.Contains('-Force')) 'Telegram task installation never force-replaces an existing scheduled task.'
-Assert-Contract ($installBlock.Contains('Get-ScheduledTask -TaskName $TaskName') -and $installBlock.Contains('leaving its registration unchanged')) 'Telegram task installation is idempotent when a task already exists.'
+Assert-Contract ($installBlock.Contains('Get-ScheduledTask -TaskName $TaskName') -and $installBlock.Contains('registration was left unchanged')) 'Telegram task installation is idempotent when a task already exists.'
 Assert-Contract (-not $source.Contains('Write-Host $proxySecret') -and -not $source.Contains('Write-Log $proxySecret')) 'The local proxy secret is never printed or logged.'
 Assert-Contract ($source.Contains("Send-TelegramNotification")) 'Monitoring sends its report through the shared Telegram notification helper.'
 Assert-Contract ($source.Contains("rev-parse', '--short=7', 'HEAD") -and $source.Contains("origin/main")) 'Monitoring reports the local commit and the fetched GitHub main tracking commit.'
