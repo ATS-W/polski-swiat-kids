@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages-\${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'validation' }}
+  group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'validation' }}
   cancel-in-progress: true
 jobs:
   build:
@@ -48,4 +48,4 @@ jobs:
       - name: Build app
         run: npm run build
         env:
-          VITE_LOCAL_AI_API: \${{ vars.VITE_LOCAL_AI_API }}
+          VITE_LOCAL_AI_API: ${{ vars.VITE_LOCAL_AI_API }}
