@@ -14,11 +14,11 @@ const LANGUAGE_COLLECTIONS = Object.freeze({
 });
 
 const INTENT_PATTERNS = Object.freeze([
-  ['pronunciation', /\b(pronounc|pronunciation|say it|how to say|wym[oó]wi|wymowa|jak powiedzie[cć]|произнос|произнош|как произнести|как звучит)\b/i],
-  ['vocabulary', /\b(words?|vocabulary|list of|give me .*words|s[lł]owa|s[lł]ownictwo|podaj .*s[lł]ow|слова|слов|назови .*слов|список слов)\b/i],
-  ['practice', /\b(practice|exercise|quiz|task|ćwiczen|zadani|потрен|упражнен|задани|проверь меня)\b/i],
-  ['navigation', /\b(what next|where .*lesson|open .*lesson|next lesson|co dalej|jaka lekcja|otw[oó]rz lekcj|что дальше|какой урок|открой урок|куда нажать)\b/i],
-  ['explanation', /\b(explain|why|what does .*mean|meaning|wyja[sś]nij|dlaczego|co znaczy|объясни|почему|что значит|значение)\b/i],
+  ['pronunciation', /(pronounc|pronunciation|say it|how to say|wym[oó]wi|wymowa|jak powiedzie[cć]|произнос|произнош|как произнести|как звучит)/iu],
+  ['vocabulary', /(words?|vocabulary|list of|give me .*words|s[lł]owa|s[lł]ownictwo|podaj .*s[lł]ow|слова|слов|назови .*слов|список слов)/iu],
+  ['practice', /(practice|exercise|quiz|task|ćwiczen|zadani|потрен|упражнен|задани|проверь меня)/iu],
+  ['navigation', /(what next|where .*lesson|open .*lesson|next lesson|co dalej|jaka lekcja|otw[oó]rz lekcj|что дальше|какой урок|открой урок|куда нажать)/iu],
+  ['explanation', /(explain|why|what does .*mean|meaning|wyja[sś]nij|dlaczego|co znaczy|объясни|почему|что значит|значение)/iu],
 ]);
 
 function classifyIntent(message) {
