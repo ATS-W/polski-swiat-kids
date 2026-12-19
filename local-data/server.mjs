@@ -99,7 +99,7 @@ function schema(db) {
     'CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
     'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);',
     'CREATE TABLE IF NOT EXISTS children(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
-    'CREATE TABLE IF NOT EXISTS leo_sessions(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS leo_sessions(id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, parent_session_hash TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);',
     'CREATE INDEX IF NOT EXISTS leo_sessions_expiry ON leo_sessions(expires_at);',
     'CREATE TABLE IF NOT EXISTS child_guardians(child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN (\'owner\',\'guardian\')), created_at INTEGER NOT NULL, PRIMARY KEY(child_id,parent_id));',
     'CREATE UNIQUE INDEX IF NOT EXISTS child_one_owner ON child_guardians(child_id) WHERE role=\'owner\';',
@@ -300,7 +300,7 @@ export async function createDataService(options = {}) {
         const body = await readJson(req);
         const token = typeof body.token === 'string' ? body.token : '';
         if (!/^[A-Za-z0-9_-]{40,100}$/.test(token)) return json(res, 200, { valid: false }, headers);
-        const row = db.prepare('SELECT child_id FROM leo_sessions WHERE token_hash=? AND expires_at>?').get(sha256(token), now());
+        const row = db.prepare('SELECT l.child_id FROM leo_sessions l JOIN sessions s ON s.token_hash=l.parent_session_hash WHERE l.token_hash=? AND l.expires_at>? AND s.expires_at>?').get(sha256(token), now(), now());
         return json(res, 200, row ? { valid: true, childId: row.child_id } : { valid: false }, headers);
       }
 
@@ -363,8 +363,8 @@ export async function createDataService(options = {}) {
         db.prepare('DELETE FROM leo_sessions WHERE expires_at<=?').run(time);
         const token = randomBytes(32).toString('base64url');
         const expiresAt = time + 15 * 60 * 1000;
-        db.prepare('INSERT INTO leo_sessions(id,child_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)')
-          .run(randomUUID(), childId, sha256(token), expiresAt, time);
+        db.prepare('INSERT INTO leo_sessions(id,child_id,parent_session_hash,token_hash,expires_at,created_at) VALUES(?,?,?,?,?,?)')
+          .run(randomUUID(), childId, user.tokenHash, sha256(token), expiresAt, time);
         return json(res, 201, { token, expiresAt }, headers);
       }
 
