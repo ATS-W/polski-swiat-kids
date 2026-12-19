@@ -20,7 +20,7 @@ Assert-Contract ($source.Contains("ats-w.github.io/polski-swiat-kids") -and $sou
 Assert-Contract ($source.Contains("New-TimeSpan -Minutes 5") -and $source.Contains("AtLogOn")) 'Monitoring is scheduled at sign-in and every five minutes.'
 Assert-Contract ($source.Contains("LastDailyReport") -and $source.Contains("statusChanged")) 'Notifications are deduplicated and a daily report is sent.'
 Assert-Contract ($source.Contains("PolskiSwiatKids-TelegramMonitor")) 'The monitor uses its own scheduled task.'
-Assert-Contract (-not $source.Contains("Write-Host $proxySecret") -and -not $source.Contains("Write-Log $proxySecret")) 'The local proxy secret is never printed or logged.'
+Assert-Contract (-not $source.Contains('Write-Host $proxySecret') -and -not $source.Contains('Write-Log $proxySecret')) 'The local proxy secret is never printed or logged.'
 Assert-Contract ($source.Contains("Send-TelegramNotification")) 'Monitoring sends its report through the shared Telegram notification helper.'
 
 $installer = Get-Content -LiteralPath (Join-Path $root 'INSTALL_TELEGRAM_MONITORING.bat') -Raw
