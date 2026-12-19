@@ -77,6 +77,27 @@ test('first parent requires the local one-time setup code and creates an isolate
   const childId = created.data.child.id;
   assert.equal(created.data.child.name, 'Artur');
 
+  const leoSession = await call('/api/children/' + childId + '/leo-session', {
+    method: 'POST', token, body: {}
+  });
+  assert.equal(leoSession.status, 201);
+  assert.match(leoSession.data.token, /^[A-Za-z0-9_-]{40,100}$/);
+  assert.ok(leoSession.data.expiresAt > Date.now());
+  const verifiedLeoSession = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: leoSession.data.token }
+  });
+  assert.equal(verifiedLeoSession.status, 200);
+  assert.equal(verifiedLeoSession.data.valid, true);
+  assert.equal(verifiedLeoSession.data.childId, childId);
+  const rejectedLeoSession = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: 'not-a-valid-session' }
+  });
+  assert.deepEqual(rejectedLeoSession.data, { valid: false });
+  const deniedLeoSession = await call('/api/children/' + childId + '/leo-session', {
+    method: 'POST', body: {}
+  });
+  assert.equal(deniedLeoSession.status, 401);
+
   const empty = await call('/api/children/' + childId + '/progress', { token });
   assert.equal(empty.status, 200);
   assert.equal(empty.data.revision, 0);
