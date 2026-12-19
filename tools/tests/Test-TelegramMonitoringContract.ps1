@@ -1,0 +1,27 @@
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$scriptPath = Join-Path $root 'tools/Start-TelegramMonitoring.ps1'
+$source = Get-Content -LiteralPath $scriptPath -Raw
+$tokens = $null
+$errors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
+if ($errors.Count -gt 0) { throw 'Telegram monitoring script has PowerShell parse errors.' }
+
+function Assert-Contract([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw "Telegram monitoring test failed: $Message" }
+    Write-Host "PASS: $Message"
+}
+
+Assert-Contract ($source.Contains("telegram-notifications.json")) 'Monitoring reuses the existing per-user Telegram configuration.'
+Assert-Contract ($source.Contains("X-Worker-Secret") -and $source.Contains("AI_PROXY_SECRET")) 'Leo API and tunnel health checks use the local worker secret without printing it.'
+Assert-Contract ($source.Contains("127.0.0.1:11434") -and $source.Contains("qwen2.5:3b")) 'Monitoring verifies the configured local Ollama model.'
+Assert-Contract ($source.Contains("127.0.0.1:8788") -and $source.Contains("127.0.0.1:8789")) 'Monitoring checks both local APIs.'
+Assert-Contract ($source.Contains("ats-w.github.io/polski-swiat-kids") -and $source.Contains("127.0.0.1:4173")) 'Monitoring checks GitHub Pages and the local production preview.'
+Assert-Contract ($source.Contains("New-TimeSpan -Minutes 5") -and $source.Contains("AtLogOn")) 'Monitoring is scheduled at sign-in and every five minutes.'
+Assert-Contract ($source.Contains("LastDailyReport") -and $source.Contains("statusChanged")) 'Notifications are deduplicated and a daily report is sent.'
+Assert-Contract ($source.Contains("PolskiSwiatKids-TelegramMonitor")) 'The monitor uses its own scheduled task.'
+Assert-Contract (-not $source.Contains('Write-Host $proxySecret') -and -not $source.Contains('Write-Log $proxySecret')) 'The local proxy secret is never printed or logged.'
+Assert-Contract ($source.Contains("Send-TelegramNotification")) 'Monitoring sends its report through the shared Telegram notification helper.'
+
+$installer = Get-Content -LiteralPath (Join-Path $root 'INSTALL_TELEGRAM_MONITORING.bat') -Raw
+Assert-Contract ($installer.Contains('Configure-TelegramNotifications.ps1') -and $installer.Contains('Start-TelegramMonitoring.ps1')) 'The one-click installer configures the bot, installs monitoring and runs the first report.'

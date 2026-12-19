@@ -8,6 +8,7 @@ on:
       - 'INSTALL_AUTO_UPDATE.ps1'
       - 'INSTALL_DATA_SERVER.ps1'
       - 'REMOVE_AUTO_UPDATE.ps1'
+      - 'INSTALL_TELEGRAM_MONITORING.bat'
       - 'tools/*.ps1'
       - 'tools/**/*.ps1'
       - '.github/workflows/windows-updater-check.yml'
@@ -31,7 +32,9 @@ jobs:
             'tools/Sync-LeoWorkerSecret.ps1',
             'tools/tests/Test-LeoConnectionManagerContract.ps1',
             'tools/Telegram-Notifications.ps1',
-            'tools/Configure-TelegramNotifications.ps1'
+            'tools/Configure-TelegramNotifications.ps1',
+            'tools/Start-TelegramMonitoring.ps1',
+            'tools/tests/Test-TelegramMonitoringContract.ps1'
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -50,6 +53,9 @@ jobs:
             }
             Write-Host ("Syntax OK: {0}" -f $file)
           }
+      - name: Run Telegram monitoring contract tests
+        shell: pwsh
+        run: ./tools/tests/Test-TelegramMonitoringContract.ps1
       - name: Run updater transaction contract tests
         shell: pwsh
         run: ./tools/tests/Test-UpdaterContract.ps1
