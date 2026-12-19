@@ -108,3 +108,14 @@ test('family access cookie expires after its bounded lifetime', async t => {
   const response = await fetch(base + '/polski-swiat-kids/', { headers: { Cookie: cookie } });
   assert.equal(response.status, 401);
 });
+
+test('gateway rejects non-authentication write methods instead of proxying them', async t => {
+  const { base } = await fixture(t);
+  const response = await fetch(base + '/polski-swiat-kids/api/anything', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}'
+  });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET, HEAD');
+});
