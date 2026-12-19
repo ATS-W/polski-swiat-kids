@@ -235,14 +235,22 @@ const server = http.createServer(async (req, res) => {
     if (!AI_PROXY_SECRET) return send(res, 503, { error: 'Health authentication is not configured' });
     if (!validWorkerSecret(req.headers['x-worker-secret'])) return send(res, 401, { error: 'Unauthorized' });
     let ollamaAvailable = false;
+    let modelAvailable = false;
     try {
       const response = await fetch(OLLAMA_URL + '/api/tags', { signal: AbortSignal.timeout(2500) });
       ollamaAvailable = response.ok;
+      if (response.ok && OLLAMA_MODEL) {
+        const tags = await response.json();
+        modelAvailable = Array.isArray(tags.models) && tags.models.some(model =>
+          model && (model.name === OLLAMA_MODEL || model.model === OLLAMA_MODEL)
+        );
+      }
     } catch {}
     return send(res, 200, {
       ok: true,
       service: 'polski-swiat-kids-local-ai',
       modelConfigured: Boolean(OLLAMA_MODEL),
+      modelAvailable,
       ollamaAvailable,
       proxyAuthConfigured: Boolean(AI_PROXY_SECRET),
       dataProxyAuthConfigured: Boolean(process.env.PSK_DATA_PROXY_SECRET)
