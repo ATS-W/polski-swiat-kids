@@ -155,6 +155,10 @@ test('first parent requires the local one-time setup code and creates an isolate
     method: 'POST', body: { token: leoSession.data.token }
   });
   assert.deepEqual(afterLogout.data, { valid: false });
+  const contextAfterLogout = await call('/api/leo-session/context', {
+    method: 'POST', body: { token: leoSession.data.token }
+  });
+  assert.equal(contextAfterLogout.status, 401);
 });
 
 test('one-time invitation links a second parent as guardian with limited permissions', async t => {

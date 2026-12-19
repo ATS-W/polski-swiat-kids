@@ -243,22 +243,20 @@ test('scoped child session is verified through the authenticated local data prox
   }
 });
 
-test('Worker-only Leo session verification endpoint is not exposed to browsers', async () => {
+test('Worker-only Leo session verification and context endpoints are not exposed to browsers', async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => { called = true; throw new Error('must not fetch'); };
   try {
-    const request = new Request('https://worker.example/api/data/leo-session/verify', {
-      method: 'POST',
-      headers: {
-        Origin: origin,
-        'Content-Type': 'application/json',
-        'X-Child-Code': 'a'.repeat(43)
-      },
-      body: JSON.stringify({ token: 'a'.repeat(43) })
-    });
-    const response = await worker.fetch(request, env);
-    assert.equal(response.status, 404);
+    for (const pathname of ['/api/data/leo-session/verify', '/api/data/leo-session/context']) {
+      const request = new Request('https://worker.example' + pathname, {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: 'a'.repeat(43) })
+      });
+      const response = await worker.fetch(request, env);
+      assert.equal(response.status, 404, pathname);
+    }
     assert.equal(called, false);
   } finally {
     globalThis.fetch = originalFetch;

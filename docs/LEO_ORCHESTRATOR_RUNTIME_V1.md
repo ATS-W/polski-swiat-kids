@@ -11,7 +11,7 @@ Connects the deterministic Orchestrator V1 to the local Tutor Contract V2 path. 
 5. The Data API independently validates the active Leo session and parent session, then returns only allowlisted learning keys for that child.
 6. The orchestrator receives a small summary for the requested course language only.
 
-The new context route is private to the local Data API proxy and is not exposed as a public browser route through the Worker.
+The Worker explicitly blocks both private verification and context routes from browser-originated `/api/data/*` requests. The local AI server calls the context route directly over loopback using the private data-proxy secret.
 
 ## Trust semantics
 Session identity and child association are authenticated. Stored progress values may originate in browser progress sync. They are continuity hints only, never proof of mastery, completion, unlock eligibility, scores, XP, or stars. Polish and English summaries are isolated. Failure to retrieve the snapshot degrades to safe tutor behavior.
