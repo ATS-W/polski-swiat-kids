@@ -93,7 +93,8 @@ export default {
       if (contentType) forwardHeaders['Content-Type'] = contentType;
 
       try {
-        const upstreamUrl = env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + pathname + url.search;
+        const dataPath = pathname.slice('/api/data'.length) || '/';
+        const upstreamUrl = env.LOCAL_AI_ORIGIN.replace(/\/$/, '') + dataPath + url.search;
         const response = await fetch(upstreamUrl, {
           method: request.method,
           headers: forwardHeaders,
