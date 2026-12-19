@@ -43,6 +43,7 @@ test('gateway authenticates the connection check and probes the local AI health 
   assert.match(gateway, /pathname === '\/api\/connect'/);
   assert.match(gateway, /env\.LOCAL_AI_ORIGIN\.replace/);
   assert.match(gateway, /health\.modelConfigured/);
+  assert.match(gateway, /health\.modelAvailable/);
   assert.match(gateway, /health\.ollamaAvailable/);
 });
 
