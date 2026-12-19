@@ -20,6 +20,11 @@ test('gateway fails closed when the family access code is missing or weak', asyn
   await assert.rejects(() => createSiteGateway({ accessCode: '' }), /missing or too short/);
   await assert.rejects(() => createSiteGateway({ accessCode: 'short' }), /missing or too short/);
 });
+test('gateway refuses non-loopback listen addresses', async () => {
+  const gateway = await createSiteGateway({ accessCode: CODE });
+  await assert.rejects(() => gateway.listen(0, '0.0.0.0'), /loopback address only/);
+  await assert.rejects(() => gateway.listen(0, '::'), /loopback address only/);
+});
 test('unauthenticated visitors receive the family gate instead of the application', async t => {
   const { base } = await fixture(t);
   const response = await fetch(base + '/polski-swiat-kids/');
