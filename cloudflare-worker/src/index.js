@@ -130,7 +130,7 @@ export default {
           signal: AbortSignal.timeout(7000)
         });
         const health = await healthResponse.json().catch(() => ({}));
-        if (!healthResponse.ok || health.ok !== true || !health.modelConfigured || !health.ollamaAvailable) {
+        if (!healthResponse.ok || health.ok !== true || !health.modelConfigured || !health.modelAvailable || !health.ollamaAvailable) {
           return Response.json({ error: 'Сервер Лео доступен не полностью. Проверь модель и локальный AI-сервер.' }, { status: 503, headers: noStore(headers) });
         }
         return Response.json({ connected: true }, { status: 200, headers: noStore(headers) });
