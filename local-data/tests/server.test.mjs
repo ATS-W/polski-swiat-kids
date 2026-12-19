@@ -137,6 +137,12 @@ test('first parent requires the local one-time setup code and creates an isolate
     body: { baseRevision: 1, operationId: 'operation-unsupported', data: { 'psk-leo-access-code-v1': 'nope' } }
   });
   assert.equal(unsupported.status, 400);
+
+  await call('/api/auth/logout', { method: 'POST', token });
+  const afterLogout = await call('/api/leo-session/verify', {
+    method: 'POST', body: { token: leoSession.data.token }
+  });
+  assert.deepEqual(afterLogout.data, { valid: false });
 });
 
 test('one-time invitation links a second parent as guardian with limited permissions', async t => {
