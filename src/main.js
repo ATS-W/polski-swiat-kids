@@ -118,6 +118,7 @@ async function requestLeoConnection(code){
  return data;
 }
 async function autoConnectLeo(){
+ if(leoConnectionBusy)return false;
  const code=await ensureLeoAccessCode();
  if(!code){leoConnectionState='not-configured';return false;}
  leoConnectionBusy=true;leoConnectionState='checking';leoConnectionDetail='';
