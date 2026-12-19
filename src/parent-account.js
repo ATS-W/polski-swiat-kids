@@ -77,7 +77,7 @@ function copy(key, lang) {
   const ru = {
     title: '☁️ Родительский аккаунт и синхронизация',
     intro: 'Аккаунт позволит связать профили между устройствами. Сначала войдите или создайте аккаунт.',
-    username: 'Имя аккаунта', password: 'Пароль (не менее 12 символов)', setupToken: 'Одноразовый код владельца или приглашение',
+    username: 'Имя аккаунта', password: 'Пароль (не менее 12 символов)', setupToken: 'Одноразовый код владельца или приглашение', setupTokenHelp: 'Для первого аккаунта возьми код на домашнем ПК: %LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt. Для следующих аккаунтов нужен код-приглашение.',
     login: 'Войти', register: 'Создать аккаунт', logout: 'Выйти',
     logged: 'Вы вошли как', children: 'Профили в аккаунте',
     current: 'Текущий профиль', link: 'Привязать выбранный профиль',
@@ -92,7 +92,7 @@ function copy(key, lang) {
   const pl = {
     title: '☁️ Konto rodzica i synchronizacja',
     intro: 'Konto pozwoli połączyć profile między urządzeniami. Najpierw zaloguj się lub utwórz konto.',
-    username: 'Nazwa konta', password: 'Hasło (co najmniej 12 znaków)', setupToken: 'Jednorazowy kod właściciela lub zaproszenie',
+    username: 'Nazwa konta', password: 'Hasło (co najmniej 12 znaków)', setupToken: 'Jednorazowy kod właściciela lub zaproszenie', setupTokenHelp: 'Do pierwszego konta użyj kodu z komputera domowego: %LOCALAPPDATA%\\PolskiSwiatKids\\data\\owner-setup-code.txt. Kolejne konta wymagają kodu zaproszenia.',
     login: 'Zaloguj się', register: 'Utwórz konto', logout: 'Wyloguj',
     logged: 'Zalogowano jako', children: 'Profile na koncie',
     current: 'Aktywny profil', link: 'Połącz wybrany profil',
@@ -123,6 +123,7 @@ function panelMarkup(state, options) {
       '<label>' + t('username') + '<input name="username" minlength="3" maxlength="32" autocomplete="username" required></label>' +
       '<label>' + t('password') + '<input name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required></label>' +
       '<label>' + t('setupToken') + '<input name="setupToken" type="password" maxlength="160" autocomplete="off"></label>' +
+      '<small class="muted">' + t('setupTokenHelp') + '</small>' +
       '<div class="parent-account-actions"><button class="primary" type="submit" data-account-mode="login" ' +
       (state.busy ? 'disabled' : '') + '>' + t('login') + '</button><button class="secondary" type="submit" data-account-mode="register" ' +
       (state.busy ? 'disabled' : '') + '>' + t('register') + '</button></div></form>';
