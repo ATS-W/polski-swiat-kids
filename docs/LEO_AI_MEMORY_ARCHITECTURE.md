@@ -223,3 +223,36 @@ These tables are proposals only. They must be reconciled with the actual local-d
 4. Design parent controls and a clear retention/deletion policy.
 5. Only then consider opt-in transcript persistence and SQLite integration tests.
 6. Keep audio persistence out of scope unless a separately reviewed pronunciation feature requires it.
+
+
+## 14. Verified integration findings (19 December 2026)
+
+The current `main` branch was inspected before proposing a runtime change.
+
+### Local tutor API
+
+- `local-ai/server.mjs` exposes `POST /api/tutor`.
+- The endpoint checks the configured Worker secret, validates the tutor request contract, applies child-safety and response-quality checks, and calls the local model.
+- The tutor endpoint does **not** currently verify a child Leo-session token or derive a trusted child ID for the request.
+- The tutor endpoint is therefore not yet a safe place to persist child-scoped conversations. A Worker-level secret proves that the request came through the gateway; it does not, by itself, identify which child is speaking.
+
+### Local data API and proxy
+
+- `local-ai/data-proxy.mjs` forwards a fixed allowlist of data API routes and authenticates the gateway with server-side secrets.
+- The allowlist currently includes `POST /leo-session/verify`, but has no conversation or message routes.
+- `local-data/server.mjs` implements `POST /api/leo-session/verify`. It validates the short-lived Leo session token against the stored session and parent-session records and returns the associated `childId` only when valid.
+- Leo-session tokens are issued for a child through the authenticated parent/guardian flow and have a limited lifetime.
+- The data API's existing `progress` table is child-scoped. No conversation tables or transcript-retention controls were found in the inspected API.
+
+### Consequence for implementation
+
+Do not add transcript writes to `/api/tutor` yet. Before any persistence is implemented, the gateway-to-tutor request must carry a verifiable child session in a way that does not expose the token to the language model. The local tutor service must resolve the token through the authenticated data-proxy path and use only the returned child ID; it must never trust a child ID supplied in the JSON body.
+
+The first runtime increment should remain non-persistent:
+1. Define and test the trusted child-session handoff from the gateway.
+2. Add a bounded in-memory conversation context keyed by the verified child session and course language.
+3. Enforce maximum turns, message length, expiry, and isolation between child profiles and Polish/English courses.
+4. Ensure the context is discarded on expiry, logout/session invalidation, and process restart.
+5. Keep transcript persistence disabled until parent controls, retention, inspection, and deletion endpoints are implemented and tested.
+
+This finding updates the implementation order: authentication and identity binding must precede even server-side ephemeral memory. The current stateless tutor request remains the safe fallback until that boundary is established.
