@@ -41,3 +41,11 @@ export function getLeoTutorLessonStage(state = {}, options = {}) {
       : null;
   return stageName(declared);
 }
+
+ 
+export function getLeoSpeechLanguage(text, preferredLanguage = 'ru') {
+  if (/[А-Яа-яЁё]/.test(String(text || ''))) return 'ru-RU';
+  if (preferredLanguage === 'en') return 'en-US';
+  if (preferredLanguage === 'pl') return 'pl-PL';
+  return 'ru-RU';
+}
