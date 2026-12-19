@@ -1,0 +1,33 @@
+name: Site origin sync validation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Parse site origin PowerShell script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            'tools/Update-CloudflareSiteOrigin.ps1',
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            foreach ($parseError in $errors) {
+              Write-Host ("Line {0}, column {1}: {2} [{3}]" -f $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message, $parseError.Extent.Text)
+            }
+            exit 1
+          }
+          Write-Host 'PowerShell syntax OK.'
+      - name: Run site origin sync contract tests
+        run: node --test cloudflare-worker/tests/site-origin-sync-contract.test.mjs
