@@ -102,3 +102,21 @@ test('allows the exact next English lesson recommendation', () => {
   });
   assert.equal(result.ok, true);
 });
+
+test('uses stored completion IDs only as advisory warnings, not proof',()=>{
+ const result=validateTeachingQuality({
+  language:'English',userMessage:'What is the next lesson?',
+  reply:'Your next lesson is lesson 2.',
+  progress:{source:'local-data-api',evidenceQuality:'tentative-browser-origin',targetLanguage:'English',completedLessonIds:[2]}
+ });
+ assert.equal(result.ok,true);
+ assert.ok(result.warnings.some(item=>item.code==='possible-completed-lesson-from-stored-hint'));
+});
+test('does not mix Polish stored lesson hints into English quality checks',()=>{
+ const result=validateTeachingQuality({
+  language:'English',userMessage:'What is the next lesson?',
+  reply:'Your next lesson is lesson 2.',
+  progress:{source:'local-data-api',evidenceQuality:'tentative-browser-origin',targetLanguage:'Polish',completedLessonIds:[2]}
+ });
+ assert.equal(result.warnings.some(item=>item.code==='possible-completed-lesson-from-stored-hint'),false);
+});

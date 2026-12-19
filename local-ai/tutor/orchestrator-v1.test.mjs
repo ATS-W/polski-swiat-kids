@@ -94,11 +94,16 @@ test('only internally verified local data API progress is accepted', () => {
   });
   assert.equal(result.plan.learnerContext.progressAuthority, 'local-data-api');
   assert.deepEqual(result.plan.learnerContext.trustedProgress, {
-    verified: true,
-    source: 'local-data-api',
+    targetLanguage: null,
     currentLessonId: 'polish-a1-02',
     completedLessonCount: 4,
+    completedLessonIds: [],
+    evidenceQuality: 'tentative-browser-origin',
+    verified: true,
+    source: 'local-data-api',
   });
+  assert.equal(result.plan.learnerContext.progressEvidenceQuality, 'tentative-browser-origin');
+  assert.equal(result.plan.learnerContext.progressMayGuideContinuityOnly, true);
   assert.equal('childName' in result.plan.learnerContext.trustedProgress, false);
 });
 
@@ -168,4 +173,17 @@ test('intent catalogue is stable and complete', () => {
     'explanation',
     'general',
   ]);
+});
+
+test('planner carries only bounded numeric completion hints for the matching course',()=>{
+  const result=buildLeoExecutionPlan({
+    request:request({targetLanguage:'English'}),
+    trustedProgress:{
+      verified:true,source:'local-data-api',targetLanguage:'English',
+      completedLessonIds:[1,'2',-1,'bad',3,3],completedLessonCount:3
+    }
+  });
+  assert.deepEqual(result.plan.learnerContext.trustedProgress.completedLessonIds,[1,2,3]);
+  assert.equal(result.plan.learnerContext.trustedProgress.targetLanguage,'English');
+  assert.equal(result.plan.learnerContext.progressMayGuideContinuityOnly,true);
 });

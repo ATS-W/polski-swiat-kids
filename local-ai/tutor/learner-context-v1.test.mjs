@@ -9,11 +9,11 @@ test('loads only the active language progress summary from an authenticated chil
  }});
  assert.equal(captured.url,'http://127.0.0.1:8789/api/leo-session/context');
  assert.equal(captured.init.headers['X-Data-Proxy-Secret'],secret);
- assert.deepEqual(result,{verified:true,source:'local-data-api',currentLessonId:null,completedLessonCount:3,progressRevision:7});
+ assert.deepEqual(result,{verified:true,source:'local-data-api',evidenceQuality:'tentative-browser-origin',targetLanguage:'Polish',currentLessonId:null,completedLessonIds:[1,2,3],completedLessonCount:3,progressRevision:7});
 });
 test('English context never reads Polish completion data',async()=>{
  const result=await fetchLeoLearnerProgress({token,targetLanguage:'English',dataProxySecret:secret,fetchImpl:async()=>Response.json({valid:true,revision:2,data:{'psk-completed-lessons':'[1,2,3]','psk-english-completed':'[1]'}})});
- assert.equal(result.completedLessonCount,1); assert.equal(result.currentLessonId,null);
+ assert.equal(result.completedLessonCount,1); assert.deepEqual(result.completedLessonIds,[1]); assert.equal(result.targetLanguage,'English'); assert.equal(result.currentLessonId,null);
 });
 test('rejects invalid tokens, missing secrets and non-loopback origins without fetching',async()=>{
  let calls=0; const fetchImpl=async()=>{calls++;throw Error('must not fetch');};
@@ -25,4 +25,11 @@ test('rejects invalid tokens, missing secrets and non-loopback origins without f
 test('treats expired or malformed context responses as unavailable',async()=>{
  const result=await fetchLeoLearnerProgress({token,dataProxySecret:secret,fetchImpl:async()=>Response.json({valid:false})});
  assert.equal(result,null);
+});
+
+test('normalises stored lesson IDs without exposing unrelated values',async()=>{
+ const result=await fetchLeoLearnerProgress({token,targetLanguage:'Polish',dataProxySecret:secret,fetchImpl:async()=>Response.json({valid:true,revision:9,data:{'psk-completed-lessons':'[1,"2",{"id":3},"bad",0,-1,2]','psk-english-completed':'[99]'}})});
+ assert.deepEqual(result.completedLessonIds,[1,2,3]);
+ assert.equal(result.completedLessonCount,7);
+ assert.equal('childId' in result,false);
 });

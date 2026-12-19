@@ -60,6 +60,18 @@ export function validateTeachingQuality({
   const nextLessonId = Number(language === 'Polish'
     ? progress?.nextPolishLesson?.id
     : progress?.nextEnglishLesson?.id) || 0;
+  const storedHintIds = progress?.source === 'local-data-api' &&
+    progress?.evidenceQuality === 'tentative-browser-origin' &&
+    progress?.targetLanguage === language &&
+    Array.isArray(progress?.completedLessonIds)
+      ? normaliseIds(progress.completedLessonIds)
+      : [];
+  if (asksNext && storedHintIds.length && lessonMentions.some(id => storedHintIds.includes(id))) {
+    warnings.push({
+      code: 'possible-completed-lesson-from-stored-hint',
+      detail: 'The recommendation mentions a lesson listed in stored progress hints. These browser-originated values are not authoritative; verify the next lesson in the application UI.'
+    });
+  }
   if (asksNext && lessonMentions.some(id => completed.includes(id)) &&
       (!nextLessonId || !lessonMentions.includes(nextLessonId))) {
     failures.push({

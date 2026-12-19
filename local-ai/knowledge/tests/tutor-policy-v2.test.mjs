@@ -27,11 +27,21 @@ test('hint mode asks for a small clue rather than revealing the full answer', ()
   assert.match(policy,/Give one small clue/);
   assert.match(policy,/Do not reveal the complete answer immediately/);
 });
-test('review recommendations cannot invent next lessons without verified progress', () => {
+test('review recommendations cannot invent next lessons when no stored snapshot exists', () => {
   const policy = buildTutorPolicyV2({targetLanguage:'English',explanationLanguage:'ru',mode:'review_recommendation',stage:'A1'});
-  assert.match(policy,/no server-verified learner progress/i);
-  assert.match(policy,/Do not name a next lesson/);
-  assert.match(policy,/choose the lesson shown there/);
+  assert.match(policy,/No authenticated child-scoped progress snapshot/i);
+  assert.match(policy,/Do not invent or name a next lesson/i);
+  assert.match(policy,/choose the lesson shown there/i);
+});
+test('authenticated stored progress is explicitly limited to tentative continuity hints', () => {
+  const policy = buildTutorPolicyV2({
+    targetLanguage:'Polish',explanationLanguage:'ru',mode:'review_recommendation',stage:'A1',
+    learnerContext:{progressAuthority:'local-data-api',trustedProgress:{verified:true,source:'local-data-api'}}
+  });
+  assert.match(policy,/authenticated child-scoped snapshot/i);
+  assert.match(policy,/tentative continuity hints/i);
+  assert.match(policy,/not proof of completion, mastery, unlock eligibility/i);
+  assert.match(policy,/do not infer which lesson comes next/i);
 });
 test('missing stage uses conservative beginner-safe instructions', () => {
   const policy = buildTutorPolicyV2({targetLanguage:'Polish',explanationLanguage:'en',mode:'lesson_coach',stage:null});
@@ -42,4 +52,5 @@ test('policy explicitly overrides conflicting language context and forbids progr
   const policy = buildTutorPolicyV2({targetLanguage:'English',explanationLanguage:'pl',mode:'dialogue',stage:'A2'});
   assert.match(policy,/this V2 policy wins/);
   assert.match(policy,/Never claim that the learner completed, unlocked, mastered/);
+  assert.match(policy,/No authenticated child-scoped progress snapshot/i);
 });

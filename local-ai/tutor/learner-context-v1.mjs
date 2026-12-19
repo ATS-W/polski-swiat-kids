@@ -4,6 +4,15 @@ function parseStoredArray(value) {
   if (typeof value !== 'string' || value.length > 12000) return null;
   try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : null; } catch { return null; }
 }
+function normaliseCompletedIds(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(item => {
+    const candidate = item && typeof item === 'object' ? item.id ?? item.lessonId : item;
+    const id = typeof candidate === 'string' && /^\d{1,6}$/.test(candidate.trim())
+      ? Number(candidate.trim()) : candidate;
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }).filter(Boolean))].slice(0, 100);
+}
 function storedLessonId(value) {
   if (typeof value !== 'string' || value.length > 200) return null;
   let candidate = value.trim();
@@ -29,7 +38,17 @@ export async function fetchLeoLearnerProgress({ token, targetLanguage = 'Polish'
     if (payload?.valid !== true || !Number.isSafeInteger(payload.revision) || !payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) return null;
     const key = targetLanguage === 'English' ? 'psk-english-completed' : 'psk-completed-lessons';
     const completed = parseStoredArray(payload.data[key]);
+    const completedLessonIds = normaliseCompletedIds(completed);
     const lesson = targetLanguage === 'Polish' ? storedLessonId(payload.data['psk-current-lesson']) : null;
-    return { verified: true, source: 'local-data-api', currentLessonId: lesson, completedLessonCount: completed ? Math.min(completed.length, 10000) : null, progressRevision: payload.revision };
+    return {
+      verified: true,
+      source: 'local-data-api',
+      evidenceQuality: 'tentative-browser-origin',
+      targetLanguage,
+      currentLessonId: lesson,
+      completedLessonIds,
+      completedLessonCount: completed ? Math.min(completed.length, 10000) : null,
+      progressRevision: payload.revision
+    };
   } catch { return null; }
 }

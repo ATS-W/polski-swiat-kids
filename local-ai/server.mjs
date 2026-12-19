@@ -349,7 +349,9 @@ const server = http.createServer(async (req, res) => {
     });
     const knowledgeContext = formatKnowledgeContext(references);
     const language = tutorRequest.targetLanguage;
-    const tutorPolicy = isV2Request ? buildTutorPolicyV2(tutorRequest) : '';
+    const tutorPolicy = isV2Request
+      ? buildTutorPolicyV2({ ...tutorRequest, learnerContext: planned.plan.learnerContext })
+      : '';
     const baseSystem = [BASE_SYSTEM_PROMPT, context, orchestratorContext, contractContext, knowledgeContext, tutorPolicy].filter(Boolean).join('\n\n');
 
     const tutorResponseFormatV2 = {
@@ -420,7 +422,7 @@ const server = http.createServer(async (req, res) => {
       language,
       responseLanguage,
       userMessage: messages[messages.length - 1].content
-    }, references, null);
+    }, references, storedProgress);
 
     if (!quality.ok) {
       console.warn('[Leo quality control] Rejected first draft:', quality.failures.map(item => item.code).join(', '));
@@ -442,7 +444,7 @@ const server = http.createServer(async (req, res) => {
         language,
         responseLanguage,
         userMessage: messages[messages.length - 1].content
-      }, references, null) : { ok: false, failures: [{ code: 'retry-empty' }] };
+      }, references, storedProgress) : { ok: false, failures: [{ code: 'retry-empty' }] };
 
       if (retryQuality.ok) {
         reply = retryReply;
