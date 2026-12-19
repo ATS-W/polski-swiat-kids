@@ -181,7 +181,7 @@ export default {
         headers: {
           'Content-Type': 'application/json',
           'X-Worker-Secret': env.LOCAL_AI_SECRET,
-          'X-Child-Code': env.CHILD_ACCESS_CODE
+          'X-Child-Code': suppliedCode
         },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(190_000)

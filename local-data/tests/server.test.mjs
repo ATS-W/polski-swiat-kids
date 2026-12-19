@@ -89,10 +89,18 @@ test('first parent requires the local one-time setup code and creates an isolate
   assert.equal(verifiedLeoSession.status, 200);
   assert.equal(verifiedLeoSession.data.valid, true);
   assert.equal(verifiedLeoSession.data.childId, childId);
+  const emptyLeoContext = await call('/api/leo-session/context', { method: 'POST', body: { token: leoSession.data.token } });
+  assert.equal(emptyLeoContext.status, 200);
+  assert.equal(emptyLeoContext.data.valid, true);
+  assert.equal(emptyLeoContext.data.childId, childId);
+  assert.deepEqual(emptyLeoContext.data.data, {});
   const rejectedLeoSession = await call('/api/leo-session/verify', {
     method: 'POST', body: { token: 'not-a-valid-session' }
   });
   assert.deepEqual(rejectedLeoSession.data, { valid: false });
+  const rejectedLeoContext = await call('/api/leo-session/context', { method: 'POST', body: { token: 'not-a-valid-session' } });
+  assert.equal(rejectedLeoContext.status, 401);
+  assert.equal(rejectedLeoContext.data.error, 'leo_session_invalid');
   const deniedLeoSession = await call('/api/children/' + childId + '/leo-session', {
     method: 'POST', body: {}
   });
@@ -116,6 +124,10 @@ test('first parent requires the local one-time setup code and creates an isolate
   assert.equal(saved.status, 200);
   assert.equal(saved.data.revision, 1);
   assert.deepEqual(saved.data.data, data);
+  const storedLeoContext = await call('/api/leo-session/context', { method: 'POST', body: { token: leoSession.data.token } });
+  assert.equal(storedLeoContext.status, 200);
+  assert.equal(storedLeoContext.data.revision, 1);
+  assert.deepEqual(storedLeoContext.data.data, { 'psk-completed-lessons': '[1,2]' });
 
   const duplicate = await call('/api/children/' + childId + '/progress', {
     method: 'PUT', token, body: { baseRevision: 0, operationId, data }

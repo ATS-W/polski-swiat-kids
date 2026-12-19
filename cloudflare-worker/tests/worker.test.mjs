@@ -237,7 +237,7 @@ test('scoped child session is verified through the authenticated local data prox
     assert.equal(calls[0].url, 'https://local-ai.example/api/data/leo-session/verify');
     assert.equal(calls[0].init.headers['X-Worker-Secret'], env.LOCAL_AI_SECRET);
     assert.equal(calls[1].url, 'https://local-ai.example/api/tutor');
-    assert.equal(calls[1].init.headers['X-Child-Code'], env.CHILD_ACCESS_CODE);
+    assert.equal(calls[1].init.headers['X-Child-Code'], 'a'.repeat(43));
   } finally {
     globalThis.fetch = originalFetch;
   }

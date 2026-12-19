@@ -62,6 +62,19 @@ test('proxies Worker-only child Leo session verification to the SQLite data API'
   assert.equal(captured.init.headers['X-Data-Proxy-Secret'], 'data-proxy-secret');
 });
 
+test('proxies child-scoped Leo learning context to the SQLite data API', async () => {
+  let captured;
+  const proxy = createDataProxy({
+    workerSecret: 'worker-secret', dataProxySecret: 'data-proxy-secret', dataApiUrl: 'http://127.0.0.1:8789',
+    fetchImpl: async (url, init) => { captured = { url: String(url), init }; return new Response('{"valid":true,"revision":0,"data":{}}', { status: 200 }); }
+  });
+  const res = responseCapture();
+  await proxy(request('/leo-session/context', { token: 'a'.repeat(43) }), res);
+  assert.equal(res.status, 200);
+  assert.equal(captured.url, 'http://127.0.0.1:8789/api/leo-session/context');
+  assert.equal(captured.init.headers['X-Data-Proxy-Secret'], 'data-proxy-secret');
+});
+
 test('rejects a request without the Worker secret before reaching SQLite', async () => {
   let calls = 0;
   const proxy = createDataProxy({
