@@ -260,6 +260,7 @@ export function mountParentAccountPanel(app, options) {
           if (typeof getOptions().onChildReady !== 'function') throw new Error('First-run child setup is unavailable.');
           await getOptions().onChildReady(child);
           notifyProgressSync();
+          return;
         } else if (form.matches('[data-parent-first-run-create-form]')) {
           const rawName = String(form.elements.childName.value || '');
           const normalize = getOptions().normalizeChildName;
@@ -269,6 +270,7 @@ export function mountParentAccountPanel(app, options) {
           if (typeof getOptions().onChildReady !== 'function') throw new Error('First-run child setup is unavailable.');
           await getOptions().onChildReady(child);
           notifyProgressSync();
+          return;
         } else {
           const profile = getOptions().profiles.find(item => item.id === getOptions().activeProfileId);
           const remoteId = String(form.elements.remoteChildId.value || '');
