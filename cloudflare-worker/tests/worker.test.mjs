@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 
-const origin = 'https://ats-w.github.io';
+const origin = 'https://family-site-example.trycloudflare.com';
 const env = {
   LOCAL_AI_ORIGIN: 'https://local-ai.example',
+  SITE_ORIGIN: origin,
   LOCAL_AI_SECRET: 'worker-shared-secret',
   CHILD_ACCESS_CODE: 'parent-configured-test-code'
 };
@@ -63,8 +64,8 @@ test('data API CORS preflight permits authenticated cross-origin sync methods', 
   assert.match(response.headers.get('Access-Control-Allow-Headers'), /Content-Type/i);
 });
 
-test('current Cloudflare Quick Tunnel app origins are accepted for sync preflight', async () => {
-  const tunnelOrigin = 'https://msgid-applicant-provisions-looked.trycloudflare.com';
+test('only the configured Cloudflare Quick Tunnel origin is accepted for sync preflight', async () => {
+  const tunnelOrigin = origin;
   const request = new Request('https://worker.example/api/data/auth/register', {
     method: 'OPTIONS',
     headers: {
@@ -76,6 +77,15 @@ test('current Cloudflare Quick Tunnel app origins are accepted for sync prefligh
   const response = await worker.fetch(request, env);
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), tunnelOrigin);
+  const otherTunnel = new Request('https://worker.example/api/data/auth/register', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://another-random-tunnel.trycloudflare.com',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type'
+    }
+  });
+  assert.equal((await worker.fetch(otherTunnel, env)).status, 403);
 });
 
 test('local Vite preview on the IPv4 loopback address is accepted for parent account CORS', async () => {
@@ -92,6 +102,14 @@ test('local Vite preview on the IPv4 loopback address is accepted for parent acc
     assert.equal(response.status, 204, localOrigin);
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), localOrigin);
   }
+});
+
+test('gateway rejects missing site origin configuration for production browser requests', async () => {
+  const unconfigured = { ...env, SITE_ORIGIN: '' };
+  const request = new Request('https://worker.example/api/data/auth/me', {
+    headers: { Origin: origin }
+  });
+  assert.equal((await worker.fetch(request, unconfigured)).status, 403);
 });
 
 test('data API gateway rejects unapproved browser origins', async () => {
