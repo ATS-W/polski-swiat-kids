@@ -1,4 +1,3 @@
-const GITHUB_PAGES_ORIGIN = 'https://ats-w.github.io';
 const MAX_BODY_BYTES = 10_000;
 const MAX_DATA_BODY_BYTES = 256 * 1024;
 const RATE_WINDOW_MS = 60_000;
@@ -7,11 +6,19 @@ const AUTH_FAILURE_LIMIT = 5;
 const DATA_RATE_LIMIT = 120;
 const buckets = new Map();
 
-function isAllowedOrigin(origin) {
-  if (origin === GITHUB_PAGES_ORIGIN) return true;
-  if (['http://localhost:5173', 'http://localhost:4173', 'http://127.0.0.1:5173', 'http://127.0.0.1:4173'].includes(origin)) return true;
-  // Cloudflare Quick Tunnels use a single hostname directly under trycloudflare.com.
-  return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin);
+function isAllowedOrigin(origin, env) {
+  const developmentOrigins = [
+    'http://localhost:5173', 'http://localhost:4173', 'http://localhost:4174',
+    'http://127.0.0.1:5173', 'http://127.0.0.1:4173', 'http://127.0.0.1:4174'
+  ];
+  if (developmentOrigins.includes(origin)) return true;
+  if (typeof env.SITE_ORIGIN !== 'string' || !env.SITE_ORIGIN) return false;
+  try {
+    const configured = new URL(env.SITE_ORIGIN);
+    return configured.protocol === 'https:' && configured.origin === env.SITE_ORIGIN && origin === configured.origin;
+  } catch {
+    return false;
+  }
 }
 
 function cors(origin) {
@@ -55,7 +62,7 @@ function noStore(headers) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
-    if (!isAllowedOrigin(origin)) return new Response('Forbidden', { status: 403 });
+    if (!isAllowedOrigin(origin, env)) return new Response('Forbidden', { status: 403 });
 
     const headers = cors(origin);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });

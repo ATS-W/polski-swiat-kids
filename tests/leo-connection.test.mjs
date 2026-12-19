@@ -59,6 +59,7 @@ test('connection endpoint rejects an incorrect family code', async () => {
     headers: { Origin: 'https://ats-w.github.io', 'X-Child-Code': 'wrong-code' }
   });
   const response = await gatewayWorker.fetch(request, {
+    SITE_ORIGIN: 'https://ats-w.github.io',
     CHILD_ACCESS_CODE: 'correct-family-code',
     LOCAL_AI_SECRET: 'test-secret',
     LOCAL_AI_ORIGIN: 'https://local-ai.example'
@@ -79,6 +80,7 @@ test('connection endpoint confirms the local model is ready without exposing sec
       headers: { Origin: 'https://ats-w.github.io', 'X-Child-Code': 'correct-family-code' }
     });
     const response = await gatewayWorker.fetch(request, {
+      SITE_ORIGIN: 'https://ats-w.github.io',
       CHILD_ACCESS_CODE: 'correct-family-code',
       LOCAL_AI_SECRET: 'test-secret',
       LOCAL_AI_ORIGIN: 'https://local-ai.example/'
@@ -100,6 +102,7 @@ test('connection endpoint reports unavailable when the local model is not ready'
       headers: { Origin: 'https://ats-w.github.io', 'X-Child-Code': 'correct-family-code' }
     });
     const response = await gatewayWorker.fetch(request, {
+      SITE_ORIGIN: 'https://ats-w.github.io',
       CHILD_ACCESS_CODE: 'correct-family-code',
       LOCAL_AI_SECRET: 'test-secret',
       LOCAL_AI_ORIGIN: 'https://local-ai.example'
