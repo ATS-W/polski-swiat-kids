@@ -138,7 +138,7 @@ try {
     $snapshot = Get-MonitorSnapshot
     $previous = @{}
     if (Test-Path -LiteralPath $StatePath) {
-        try { $previous = Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json -AsHashtable } catch { $previous = @{} }
+        try { $previous = Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json } catch { $previous = @{} }
     }
     $currentJson = $snapshot | ConvertTo-Json -Compress
     $previousJson = if ($previous.Snapshot) { $previous.Snapshot | ConvertTo-Json -Compress } else { '' }
