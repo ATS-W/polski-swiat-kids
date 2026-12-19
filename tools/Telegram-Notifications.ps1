@@ -22,75 +22,45 @@ function Send-TelegramNotification([string]$Message) {
 }
 
 
-function Send-TelegramLogReport {
+function Get-TelegramLogExcerpt {
     param(
         [Parameter(Mandatory)][string]$LogPath,
-        [string]$Caption = 'Automatic updater diagnostic log.'
+        [Parameter(Mandatory)][datetime]$EventTime,
+        [int]$MaxLines = 12,
+        [int]$WindowMinutes = 5
     )
 
-    $configPath = Join-Path $StateDir 'telegram-notifications.json'
-    if (-not (Test-Path -LiteralPath $configPath) -or -not (Test-Path -LiteralPath $LogPath)) { return $false }
+    if (-not (Test-Path -LiteralPath $LogPath -PathType Leaf)) {
+        return '[No local log is available for this event.]'
+    }
 
-    $token = $null
-    $tokenPointer = [IntPtr]::Zero
-    $client = $null
-    $multipart = $null
-    $fileContent = $null
-    $response = $null
     try {
-        $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
-        if ([string]::IsNullOrWhiteSpace($config.BotTokenProtected) -or [string]::IsNullOrWhiteSpace($config.ChatId)) { return $false }
+        $lines = @(Get-Content -LiteralPath $LogPath -Tail 300 -ErrorAction Stop)
+        $windowStart = $EventTime.AddMinutes(-$WindowMinutes)
+        $windowEnd = $EventTime.AddMinutes(1)
+        $matching = @($lines | Where-Object {
+            if ($_ -match '^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})') {
+                try {
+                    $lineTime = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
+                    return ($lineTime -ge $windowStart -and $lineTime -le $windowEnd)
+                } catch { return $false }
+            }
+            return $false
+        })
 
-        $secureToken = ConvertTo-SecureString -String $config.BotTokenProtected
-        $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
-        $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPointer)
-
-        # Send only the most recent 200,000 characters to keep reports bounded.
-        # Remove recognizable credentials before any log content leaves this PC.
-        $logText = [IO.File]::ReadAllText($LogPath)
-        if ($logText.Length -gt 200000) {
-            $logText = '[Earlier log content omitted; latest 200,000 characters follow.]' + [Environment]::NewLine + $logText.Substring($logText.Length - 200000)
-        }
-        $logText = [regex]::Replace($logText, '(?i)bot\d{6,}:[A-Za-z0-9_-]{20,}', '[REDACTED_TELEGRAM_TOKEN]')
-        $logText = [regex]::Replace($logText, '(?i)(Authorization\s*:\s*Bearer\s+)\S+', '$1[REDACTED]')
-        $logText = [regex]::Replace($logText, '(?im)^.*(?:AI_PROXY_SECRET|PSK_DATA_PROXY_SECRET|BotTokenProtected).*$','[REDACTED_SECRET_SETTING]')
-
-        Add-Type -AssemblyName System.Net.Http
-        $client = [System.Net.Http.HttpClient]::new()
-        $client.Timeout = [TimeSpan]::FromSeconds(20)
-        $multipart = [System.Net.Http.MultipartFormDataContent]::new()
-        [void]$multipart.Add([System.Net.Http.StringContent]::new([string]$config.ChatId), 'chat_id')
-        $safeCaption = if ($Caption.Length -gt 900) { $Caption.Substring(0, 900) } else { $Caption }
-        [void]$multipart.Add([System.Net.Http.StringContent]::new($safeCaption), 'caption')
-
-        $bytes = [Text.Encoding]::UTF8.GetBytes($logText)
-        $fileContent = [System.Net.Http.ByteArrayContent]::new($bytes)
-        $fileContent.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::new('text/plain')
-        [void]$multipart.Add($fileContent, 'document', 'auto-update-report.log')
-
-        $uri = "https://api.telegram.org/bot$token/sendDocument"
-        $response = $client.PostAsync($uri, $multipart).GetAwaiter().GetResult()
-        $responseText = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        $telegramResult = $responseText | ConvertFrom-Json
-        if ($response.IsSuccessStatusCode -and $telegramResult.ok) {
-            Write-Log 'Telegram diagnostic log report sent.'
-            return $true
+        if ($matching.Count -eq 0) {
+            $matching = @($lines | Select-Object -Last ([math]::Min(6, $MaxLines)))
+        } elseif ($matching.Count -gt $MaxLines) {
+            $matching = @($matching | Select-Object -Last $MaxLines)
         }
 
-        Write-Log 'Telegram diagnostic log report was rejected; updater continues.'
-        return $false
+        $excerpt = $matching -join [Environment]::NewLine
+        $excerpt = [regex]::Replace($excerpt, '(?i)bot\d{6,}:[A-Za-z0-9_-]{20,}', '[REDACTED_TELEGRAM_TOKEN]')
+        $excerpt = [regex]::Replace($excerpt, '(?i)(Authorization\s*:\s*Bearer\s+)\S+', '$1[REDACTED]')
+        $excerpt = [regex]::Replace($excerpt, '(?im)^.*(?:AI_PROXY_SECRET|PSK_DATA_PROXY_SECRET|BotTokenProtected).*$','[REDACTED_SECRET_SETTING]')
+        if ($excerpt.Length -gt 1800) { $excerpt = $excerpt.Substring($excerpt.Length - 1800) }
+        return $excerpt
     } catch {
-        # Never log exception text here: HTTP exceptions can contain the bot-token URL.
-        Write-Log 'Telegram diagnostic log report failed (network/API error); updater continues.'
-        return $false
-    } finally {
-        if ($tokenPointer -ne [IntPtr]::Zero) {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPointer)
-        }
-        if ($fileContent) { $fileContent.Dispose() }
-        if ($multipart) { $multipart.Dispose() }
-        if ($response) { $response.Dispose() }
-        if ($client) { $client.Dispose() }
-        $token = $null
+        return '[The event log excerpt could not be read.]'
     }
 }

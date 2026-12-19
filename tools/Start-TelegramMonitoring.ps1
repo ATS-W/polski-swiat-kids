@@ -243,7 +243,12 @@ try {
 
     if ($statusChanged -or $dailyDue -or -not $previousJson) {
         $heading = if (-not $previousJson) { 'Leo Language World — monitoring started' } elseif ($statusChanged) { 'Leo Language World — status changed' } else { 'Leo Language World — daily report' }
+        $eventTime = Get-Date
+        Write-Log ("EVENT: {0} at {1}." -f $heading, $eventTime.ToString('yyyy-MM-dd HH:mm:ss'))
         $message = Format-MonitorReport -Snapshot $snapshot -Heading $heading
+        $excerpt = Get-TelegramLogExcerpt -LogPath $LogPath -EventTime $eventTime -MaxLines 8 -WindowMinutes 2
+        $message += "`n`nRecent event log ($($eventTime.ToString('yyyy-MM-dd HH:mm:ss'))):`n$excerpt"
+        if ($message.Length -gt 3900) { $message = $message.Substring(0, 3900) }
         if (Send-TelegramNotification $message) {
             $state = [ordered]@{
                 Snapshot = $snapshot
